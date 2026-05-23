@@ -1,7 +1,7 @@
 using BookActivity.Api.Common.Extensions;
 using BookActivity.Api.Middleware;
 using BookActivity.Shared.Models;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Serilog;
 using System.Reflection;
 
@@ -41,6 +41,7 @@ namespace BookActivity.Api
             services.AddCors();
             services.AddSignalR();
             services.AddLogging();
+            services.AddHttpLogging();
             services.AddEndpointsApiExplorer();
         }
 

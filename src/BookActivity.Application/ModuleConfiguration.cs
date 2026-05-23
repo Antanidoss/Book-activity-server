@@ -1,5 +1,3 @@
-﻿using AutoMapper;
-using BookActivity.Application.AutoMapper;
 using BookActivity.Application.Implementation.Services;
 using BookActivity.Application.Interfaces.Services;
 using BookActivity.Shared.Interfaces;
@@ -33,22 +31,7 @@ namespace BookActivity.Application
 
         private void AddAutoMapper(IServiceCollection services)
         {
-            MapperConfigurationExpression mapperConfigureExpression = new();
-            AddMapperProfiles(mapperConfigureExpression);
-            MapperConfiguration mappingConfig = new(mapperConfigureExpression);
-            IMapper mapper = mappingConfig.CreateMapper();
-            services.AddSingleton(mapper);
-        }
-
-        private void AddMapperProfiles(MapperConfigurationExpression mapperConfigureExpression)
-        {
-            mapperConfigureExpression.AddProfile(new ActiveBookDtoProfile());
-            mapperConfigureExpression.AddProfile(new BookDtoProfile());
-            mapperConfigureExpression.AddProfile(new AppUserDtoProfile());
-            mapperConfigureExpression.AddProfile(new BookNoteDtoProfile());
-            mapperConfigureExpression.AddProfile(new AuthorDtoProfile());
-            mapperConfigureExpression.AddProfile(new BookOpinionDtoProfile());
-            mapperConfigureExpression.AddProfile(new UserNotificationDtoProfile());
+            services.AddAutoMapper(_ => { }, typeof(ModuleConfiguration).Assembly);
         }
     }
 }

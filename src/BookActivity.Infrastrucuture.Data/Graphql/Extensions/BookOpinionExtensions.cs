@@ -12,12 +12,12 @@ namespace BookActivity.Infrastructure.Data.Graphql.Extensions
     [ExtendObjectType(typeof(BookOpinion))]
     public class BookOpinionExtensions
     {
-        public int GetLikesCount([Parent] BookOpinion bookOpinion, [Service(ServiceKind.Synchronized)] BookActivityContext context)
+        public int GetLikesCount([Parent] BookOpinion bookOpinion, [Service] BookActivityContext context)
         {
             return context.BookOpinionLikes.Count(l => l.BookId == bookOpinion.BookId && l.UserIdOpinion == bookOpinion.User.Id);
         }
 
-        public int GetDislikesCount([Parent] BookOpinion bookOpinion, [Service(ServiceKind.Synchronized)] BookActivityContext context)
+        public int GetDislikesCount([Parent] BookOpinion bookOpinion, [Service] BookActivityContext context)
         {
             return context.BookOpinionDislikes.Count(d => d.BookId == bookOpinion.BookId && d.UserIdOpinion == bookOpinion.User.Id);
         }

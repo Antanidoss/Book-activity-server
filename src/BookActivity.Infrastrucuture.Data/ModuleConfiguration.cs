@@ -18,6 +18,7 @@ using BookActivity.Infrastructure.Data.Graphql.Queries;
 using BookActivity.Domain.Interfaces;
 using System;
 using Serilog;
+using HotChocolate.CostAnalysis;
 
 namespace BookActivity.Infrastructure.Data
 {
@@ -65,6 +66,7 @@ namespace BookActivity.Infrastructure.Data
         {
             services.AddGraphQLServer()
                 .ModifyRequestOptions(opt => opt.IncludeExceptionDetails = true)
+                .ModifyCostOptions(opt => opt.MaxFieldCost = 10000)
                 .AddQueryType(q => q.Name("Query"))
                 .AddType<BookQuery>()
                 .AddType<BookNoteQuery>()
@@ -86,7 +88,6 @@ namespace BookActivity.Infrastructure.Data
         {
             var connectionString = configuration.GetConnectionString("EventStoreConnection");
             MongoClientSettings settings = MongoClientSettings.FromConnectionString(connectionString);
-            settings.LinqProvider = LinqProvider.V3;
 
             services.AddSingleton(new MongoClient(settings).GetDatabase("BookActivityEvent"));
 

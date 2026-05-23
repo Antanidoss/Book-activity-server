@@ -10,9 +10,9 @@
 - You can give your assessment of the review or quote from.
 
 # Technologies implemented:
-- .NET 6
-- ASP.NET 6
-- Entity Framework Core 6
+- .NET 10
+- ASP.NET Core 10
+- Entity Framework Core 10
 - Identity
 - AutoMapper
 - MediatR

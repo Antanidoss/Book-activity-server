@@ -10,7 +10,7 @@ namespace BookActivity.Application.Extensions
         {
             return validationResult.IsValid
                 ? new Result<T>(value)
-                : Result<T>.Error(validationResult.Errors.Select(e => e.ErrorMessage).ToArray());
+                : Result<T>.Error(string.Join(",", validationResult.Errors.Select(e => e.ErrorMessage)));
         }
     }
 }
