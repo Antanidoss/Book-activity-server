@@ -31,16 +31,16 @@ namespace BookActivity.Domain.Queries.AppUserQueries.GetCurrentUser
                 return currentUser;
 
             AppUserByIdSpec specification = new(request.UserId);
-            currentUser = await _efContext.Users
+            var user = await _efContext.Users
                 .Where(specification)
-                .Select(u => new CurrentUser
-                {
-                    Id = u.Id,
-                    AvatarImage = u.AvatarImage,
-                    UserName = u.UserName,
-                    Roles = _userManager.GetRolesAsync(u).GetAwaiter().GetResult().ToArray()
-                })
-                .FirstAsync();
+                .FirstAsync(cancellationToken);
+            currentUser = new CurrentUser
+            {
+                Id = user.Id,
+                AvatarImage = user.AvatarImage,
+                UserName = user.UserName,
+                Roles = (await _userManager.GetRolesAsync(user)).ToArray()
+            };
 
             _userCache.AddCurrentUser(currentUser);
 
