@@ -78,6 +78,8 @@ namespace BookActivity.Common.Test
                 try
                 {
                     await runBodyAsync();
+                    if (!withRollback)
+                        await tran.CommitAsync();
                 }
                 finally
                 {

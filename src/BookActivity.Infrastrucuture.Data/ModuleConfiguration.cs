@@ -26,8 +26,8 @@ namespace BookActivity.Infrastructure.Data
     {
         public IServiceCollection ConfigureDI(IServiceCollection services, IConfiguration configuration)
         {
-            services.AddScoped<IDbContext, BookActivityContext>();
             services.AddDbContext<BookActivityContext>();
+            services.AddScoped<IDbContext>(provider => provider.GetRequiredService<BookActivityContext>());
 
             services.AddIdentity<AppUser, AppRole>(option =>
             {

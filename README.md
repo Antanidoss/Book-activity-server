@@ -45,6 +45,8 @@
 ### `dotnet restore`
 ---
 #### 4. Change connection strings in appsettings.Development.json
+
+The JWT key in the configuration files is for local development only. For deployment, set `TokenInfo__SecretKey` to a unique, randomly generated secret of at least 32 ASCII bytes; keep it outside the repository. Changing the key invalidates existing tokens.
 ---
 #### 5. Next, build the solution by running:
 ### `dotnet build`
