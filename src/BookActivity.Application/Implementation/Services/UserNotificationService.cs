@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+using FluentValidation.Results;
+using AutoMapper;
 using BookActivity.Application.Interfaces.Services;
 using BookActivity.Application.Models.Dto.Read;
 using BookActivity.Domain.Commands.UserNotificationCommands.RemoveUserNotifications;
@@ -33,11 +34,11 @@ namespace BookActivity.Application.Implementation.Services
             return _mapper.Map<IEnumerable<UserNotificationDto>>(notifications);
         }
 
-        public async Task RemoveUserNotifications(Guid notificationId)
+        public async Task<ValidationResult> RemoveUserNotifications(Guid notificationId)
         {
             RemoveUserNotificationsCommand command = new(notificationId);
 
-            await _mediatorHandler.SendCommandAsync(command);
+            return await _mediatorHandler.SendCommandAsync(command);
         }
     }
 }

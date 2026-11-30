@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Linq;
+using HotChocolate;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries
 {
@@ -22,7 +23,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
             var curUser = serviceProvider.GetService<CurrentUser>();
 
             if (curUser == null)
-                return Enumerable.Empty<Notification>().AsQueryable();
+                throw new GraphQLException(ErrorBuilder.New().SetMessage("Sign in to continue.").SetCode("UNAUTHENTICATED").Build());
 
             return context.Notifications.Where(n => n.ToUserId == curUser.Id);
         }

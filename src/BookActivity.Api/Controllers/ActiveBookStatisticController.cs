@@ -21,14 +21,16 @@ namespace BookActivity.Api.Controllers
         }
 
         [HttpGet(ApiConstants.GetActiveBooksStaticMethod)]
-        public async Task<ActiveBooksStatistic> GetActiveBooksStatisticsAsync(Guid? userId)
+        public async Task<ActionResult<ActiveBooksStatistic>> GetActiveBooksStatisticsAsync(Guid? userId)
         {
+            if (!userId.HasValue && _currentUser == null) return Unauthorized();
             return await _activeBookStatisticService.GetActiveBookStatisticsAsync(userId ?? _currentUser.Id);
         }
 
         [HttpGet(ApiConstants.GetActiveBooksStatisticByDayMethod)]
-        public async Task<ApiResult<IEnumerable<ActiveBookStatisticByDay>>> GetActiveBooksStatisticByDayAsync(DateTime day, Guid? userId)
+        public async Task<ActionResult<ApiResult<IEnumerable<ActiveBookStatisticByDay>>>> GetActiveBooksStatisticByDayAsync(DateTime day, Guid? userId)
         {
+            if (!userId.HasValue && _currentUser == null) return Unauthorized();
             return (await _activeBookStatisticService.GetActiveBookStatisticByDayAsync(day, userId ?? _currentUser.Id)).ToApiResult();
         }
     }

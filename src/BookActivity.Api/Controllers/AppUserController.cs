@@ -1,4 +1,5 @@
-﻿using BookActivity.Api.Attributes;
+using Microsoft.AspNetCore.Authorization;
+using BookActivity.Api.Attributes;
 using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
 using BookActivity.Api.Common.Models;
@@ -8,10 +9,14 @@ using BookActivity.Application.Models.Dto.Create;
 using BookActivity.Application.Models.Dto.Update;
 using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using BookActivity.Domain.Models;
 
 namespace BookActivity.Api.Controllers
 {
     [Route(ApiConstants.AppUserService)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public sealed class AppUserController : BaseController
     {
         private readonly IAppUserService _appUserService;
@@ -22,6 +27,7 @@ namespace BookActivity.Api.Controllers
         }
 
         [HttpPost(ApiConstants.AddUserMethod)]
+        [EnableRateLimiting("account")]
         [DtoValidator]
         public async Task<IActionResult> AddAsync([FromForm] CreateUserDto createUserModel)
         {
@@ -29,6 +35,7 @@ namespace BookActivity.Api.Controllers
         }
 
         [HttpPost(ApiConstants.AuthenticationMethod)]
+        [EnableRateLimiting("account")]
         public async Task<ApiResult<AuthenticationResult>> AuthenticationAsync([FromBody] AuthenticationModel authenticationModel)
         {
             return (await _appUserService.AuthenticationAsync(authenticationModel)).ToApiResult();
@@ -42,9 +49,24 @@ namespace BookActivity.Api.Controllers
         }
 
         [HttpGet(ApiConstants.GetCurrentUserMethod)]
+        [Authorize]
         public ApiResult<CurrentUser> GetCurrentUserAsync()
         {
             return _currentUser.ToApiResult();
+        }
+
+        [HttpPost("logout")]
+        [Authorize]
+        public async Task<IActionResult> LogoutAsync([FromServices] UserManager<AppUser> userManager,
+            [FromServices] SignInManager<AppUser> signIn)
+        {
+            var user = await userManager.GetUserAsync(User);
+            if (user == null) return Unauthorized();
+            var result = await userManager.UpdateSecurityStampAsync(user);
+            if (!result.Succeeded)
+                return StatusCode(500);
+            await signIn.SignOutAsync();
+            return NoContent();
         }
 
         [HttpPut(ApiConstants.UpdateUserMethod)]

@@ -2,6 +2,8 @@
 using BookActivity.Domain.Models;
 using FluentValidation.Results;
 using MediatR;
+using BookActivity.Shared.Models;
+using Microsoft.EntityFrameworkCore;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -11,16 +13,25 @@ namespace BookActivity.Domain.Commands.BookNoteCommands.AddBookNote
          IRequestHandler<AddBookNoteCommand, ValidationResult>
     {
         private readonly IDbContext _efContext;
+        private readonly CurrentUser _currentUser;
 
-        public AddBookNoteCommandHandler(IDbContext efContext)
+        public AddBookNoteCommandHandler(IDbContext efContext, CurrentUser currentUser = null)
         {
             _efContext = efContext;
+            _currentUser = currentUser;
         }
 
         public async Task<ValidationResult> Handle(AddBookNoteCommand request, CancellationToken cancellationToken)
         {
             if (!request.IsValid())
                 return request.ValidationResult;
+
+            if (_currentUser == null || !await _efContext.ActiveBooks.AnyAsync(
+                b => b.Id == request.ActiveBookId && b.UserId == _currentUser.Id, cancellationToken))
+            {
+                AddError("Active book not found or access denied.");
+                return ValidationResult;
+            }
 
             BookNote newBookNote = new(request.Note, request.NoteColor, request.ActiveBookId, request.NoteTextColor);
 

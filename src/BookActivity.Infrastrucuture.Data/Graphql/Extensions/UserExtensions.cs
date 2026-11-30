@@ -56,7 +56,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Extensions
         [BindMember(nameof(AppUser.AvatarImage))]
         public string GetAvatarDataBase64([Parent] AppUser user)
         {
-            return Convert.ToBase64String(user.AvatarImage);
+            return user.AvatarImage == null ? null : Convert.ToBase64String(user.AvatarImage);
         }
     }
 }

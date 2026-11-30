@@ -1,4 +1,7 @@
-﻿using BookActivity.Domain.Models;
+using HotChocolate.Data;
+using HotChocolate.Data.Filters;
+using HotChocolate.Data.Sorting;
+using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Infrastructure.Data.Intefaces;
 using BookActivity.Shared.Interfaces;
@@ -19,6 +22,8 @@ using BookActivity.Domain.Interfaces;
 using System;
 using Serilog;
 using HotChocolate.CostAnalysis;
+using Microsoft.AspNetCore.Http;
+using System.Threading.Tasks;
 
 namespace BookActivity.Infrastructure.Data
 {
@@ -33,10 +38,40 @@ namespace BookActivity.Infrastructure.Data
             {
                 option.User.RequireUniqueEmail = true;
                 option.Password.RequireDigit = false;
-                option.Password.RequiredLength = 6;
+                option.Password.RequiredLength = 12;
                 option.Password.RequireUppercase = false;
                 option.Password.RequireLowercase = false;
+                option.Password.RequireNonAlphanumeric = false;
+                option.Lockout.MaxFailedAccessAttempts = 5;
+                option.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             }).AddEntityFrameworkStores<BookActivityContext>().AddDefaultTokenProviders();
+
+            services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
+            services.ConfigureApplicationCookie(options =>
+            {
+                options.Cookie.Name = "__Host-BookActivity.Session";
+                options.Cookie.HttpOnly = true;
+                options.Cookie.Path = "/";
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                options.Cookie.SameSite = SameSiteMode.None;
+                options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+                options.SlidingExpiration = false;
+                options.Events.OnRedirectToLogin = context => { context.Response.StatusCode = 401; return Task.CompletedTask; };
+                options.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = 403; return Task.CompletedTask; };
+                options.Events.OnValidatePrincipal = async context =>
+                {
+                    await SecurityStampValidator.ValidatePrincipalAsync(context);
+                    if (context.Principal?.Identity?.IsAuthenticated == true)
+                    {
+                        var manager = context.HttpContext.RequestServices.GetRequiredService<UserManager<AppUser>>();
+                        var user = await manager.GetUserAsync(context.Principal);
+                        if (user == null || await manager.IsLockedOutAsync(user))
+                            context.RejectPrincipal();
+                    }
+                    // Refresh claims without extending the explicitly bounded session lifetime.
+                    context.ShouldRenew = false;
+                };
+            });
 
             ConfigureMongoDb(services, configuration);
             ConfigureGraphQL(services);
@@ -65,20 +100,21 @@ namespace BookActivity.Infrastructure.Data
         private void ConfigureGraphQL(IServiceCollection services)
         {
             services.AddGraphQLServer()
-                .ModifyRequestOptions(opt => opt.IncludeExceptionDetails = true)
+                .ModifyRequestOptions(opt => opt.IncludeExceptionDetails = false)
                 .ModifyCostOptions(opt => opt.MaxFieldCost = 10000)
                 .AddQueryType(q => q.Name("Query"))
                 .AddType<BookQuery>()
                 .AddType<BookNoteQuery>()
                 .AddType<ActiveBookQuery>()
                 .AddType<UserQuery>()
+                .AddType<BookActivity.Infrastructure.Data.Graphql.PublicUserType>()
                 .AddType<BookOpinionQuery>()
                 .AddType<AuthorQuery>()
                 .AddType<NotificationQuery>()
                 .AddType<BookCategoryQuery>()
                 .AddProjections()
-                .AddFiltering()
-                .AddSorting()
+                .AddFiltering(f => f.AddDefaults().BindRuntimeType<AppUser, BookActivity.Infrastructure.Data.Graphql.PublicUserFilter>())
+                .AddSorting(s => s.AddDefaults().BindRuntimeType<AppUser, BookActivity.Infrastructure.Data.Graphql.PublicUserSort>())
                 .AddTypeExtension<BookExtensions>()
                 .AddTypeExtension<BookOpinionExtensions>()
                 .AddTypeExtension<UserExtensions>();

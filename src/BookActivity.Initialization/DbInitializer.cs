@@ -1,20 +1,32 @@
-﻿using BookActivity.Domain.Models;
+using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Infrastructure.Data.Intefaces;
 using BookActivity.Shared.Constants;
 using BookActivity.Shared.Helpers;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
 namespace BookActivity.Initialization
 {
     internal sealed class DbInitializer : IDbInitializer
     {
+        private readonly IHostEnvironment _environment;
+        private readonly IConfiguration _configuration;
+
+        public DbInitializer(IHostEnvironment environment, IConfiguration configuration)
+        {
+            _environment = environment;
+            _configuration = configuration;
+        }
+
         public async Task InitializeAsync(BookActivityContext context, UserManager<AppUser> userManager, RoleManager<AppRole> roleManager)
         {
             AddBookCategories(context);
             AddBooks(context);
 
-            await AddUsersAsync(userManager, roleManager);
+            if (_environment.IsDevelopment() && _configuration.GetValue<bool>("SeedDemoUsers"))
+                await AddUsersAsync(userManager, roleManager);
             await context.SaveChangesAsync();
         }
 

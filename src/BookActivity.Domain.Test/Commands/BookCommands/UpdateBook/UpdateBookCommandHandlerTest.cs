@@ -1,4 +1,4 @@
-﻿using BookActivity.Common.Test;
+using BookActivity.Common.Test;
 using BookActivity.Domain.Commands.BookCommands.UpdateBook;
 using BookActivity.Domain.Commands.BookCommands.Validations;
 using FluentValidation.Results;
@@ -16,7 +16,7 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.UpdateBook
         [Test]
         public async Task UpdateBook_Ok_Async()
         {
-            await BeginTransactionAsync(async (serviceProvider, dbContext) =>
+            await WithServicesAsync(async (serviceProvider, dbContext) =>
             {
                 var book = await DbDataCreator.CreateBookAsync(dbContext);
 
@@ -32,6 +32,7 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.UpdateBook
 
                 await updateBookCommandHandler.Handle(updateBookCommand, cancellationToken: default);
 
+                dbContext.ClearChangeTracker();
                 book = await dbContext.Books.FirstOrDefaultAsync(b => b.Id == book.Id);
 
                 Assert.NotNull(book);
@@ -43,7 +44,7 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.UpdateBook
         [Test]
         public async Task UpdateBook_CheckValidation_Failure_Async()
         {
-            await BeginTransactionAsync(async (serviceProvider, dbContext) =>
+            await WithServicesAsync(async (serviceProvider, dbContext) =>
             {
                 var book = await DbDataCreator.CreateBookAsync(dbContext);
 
@@ -57,6 +58,7 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.UpdateBook
 
                 var validationResult = await updateBookCommandHandler.Handle(updateBookCommand, cancellationToken: default);
 
+                dbContext.ClearChangeTracker();
                 book = await dbContext.Books.FirstOrDefaultAsync(b => b.Id == book.Id);
 
                 Assert.NotNull(book);

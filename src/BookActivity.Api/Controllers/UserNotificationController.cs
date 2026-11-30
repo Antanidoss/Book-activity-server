@@ -1,9 +1,11 @@
-﻿using BookActivity.Api.Attributes;
+using Microsoft.AspNetCore.Authorization;
+using BookActivity.Api.Attributes;
 using BookActivity.Api.Common.Constants;
 using BookActivity.Application.Interfaces.Services;
 using BookActivity.Application.Models.Dto.Read;
 using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Mvc;
+using BookActivity.Api.Common.Extansions;
 
 namespace BookActivity.Api.Controllers
 {
@@ -25,9 +27,9 @@ namespace BookActivity.Api.Controllers
         }
 
         [HttpDelete(ApiConstants.RemoveUserNotificationsMethod)]
-        public async Task RemoveUserNotifications(Guid notificationId)
+        public async Task<IActionResult> RemoveUserNotifications(Guid notificationId)
         {
-            await _userNotificationService.RemoveUserNotifications(notificationId);
+            return (await _userNotificationService.RemoveUserNotifications(notificationId)).ToActionResult();
         }
     }
 }

@@ -19,6 +19,8 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseSorting]
         public IQueryable<BookNote> GetBookNotes([Service] BookActivityContext context, [Service] CurrentUser curUser, Guid? userId)
         {
+            if (!userId.HasValue && curUser == null)
+                throw new GraphQLException(ErrorBuilder.New().SetMessage("Sign in to continue.").SetCode("UNAUTHENTICATED").Build());
             userId = userId ?? curUser.Id;
 
             return context.BookNotes.Where(n => n.ActiveBook.UserId == userId);

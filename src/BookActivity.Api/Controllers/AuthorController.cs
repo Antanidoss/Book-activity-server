@@ -1,4 +1,5 @@
-﻿using BookActivity.Api.Common.Constants;
+using Microsoft.AspNetCore.Authorization;
+using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
 using BookActivity.Api.Common.Models;
 using BookActivity.Application.Interfaces.Services;
@@ -10,7 +11,7 @@ using BookActivity.Shared.Constants;
 namespace BookActivity.Api.Controllers
 {
     [Route(ApiConstants.AuthorService)]
-    [Authorize(RoleNamesConstants.Admin)]
+    [Authorize(Roles = RoleNamesConstants.Admin)]
     public sealed class AuthorController : BaseController
     {
         private readonly IAuthorService _authorService;

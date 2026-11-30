@@ -46,7 +46,7 @@
 ---
 #### 4. Change connection strings in appsettings.Development.json
 
-The JWT key in the configuration files is for local development only. For deployment, set `TokenInfo__SecretKey` to a unique, randomly generated secret of at least 32 ASCII bytes; keep it outside the repository. Changing the key invalidates existing tokens.
+Authentication uses an HTTPS-only HttpOnly Identity cookie. Set `ClientAddress` to the exact frontend origin; write requests require a matching browser `Origin`. JWT keys are no longer used. Session lifetime, CSRF protection, deployment and demo-account settings are described in [authentication.md](docs/authentication.md).
 ---
 #### 5. Next, build the solution by running:
 ### `dotnet build`
@@ -56,6 +56,14 @@ The JWT key in the configuration files is for local development only. For deploy
 ---
 #### 7. Copy the address and go to the site
 
+
+# Running tests
+
+## Test execution
+
+Run `dotnet test BookActivity.sln` with PostgreSQL and MongoDB running. The defaults are in `src/BookActivity.Common.Test/appsettings.json`; override them with `ConnectionStrings__PostgresSQL` and `ConnectionStrings__EventStoreConnection` environment variables when needed. The PostgreSQL user needs permission to create and drop databases.
+
+Each integration test creates uniquely named `BookActivityTest_<id>` databases in PostgreSQL and MongoDB and deletes them afterward. A forcibly interrupted run may leave those databases behind; check their names and contents before deleting them. Tests do not clean up data left by older test runs.
 
 # How to start a project with docker
 

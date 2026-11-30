@@ -4,6 +4,8 @@ using BookActivity.Shared.Models;
 using Microsoft.OpenApi;
 using Serilog;
 using System.Reflection;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 
 namespace BookActivity.Api
 {
@@ -29,13 +31,11 @@ namespace BookActivity.Api
             services.AddScoped(s =>
             {
                 var httpContextAccessor = s.GetRequiredService<IHttpContextAccessor>();
-                var user = httpContextAccessor.HttpContext.Items["User"];
+                var user = httpContextAccessor.HttpContext?.Items["User"];
 
                 return user as CurrentUser;
             });
 
-            services.ConfigureAuthentication(Configuration);
-            services.Configure<TokenInfo>(Configuration.GetSection(typeof(TokenInfo).Name));
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly()));
             services.ConfigureModules(Configuration);
             services.AddCors();
@@ -43,6 +43,13 @@ namespace BookActivity.Api
             services.AddLogging();
             services.AddHttpLogging();
             services.AddEndpointsApiExplorer();
+            services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.AddPolicy("account", context => RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            });
         }
 
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
@@ -57,15 +64,18 @@ namespace BookActivity.Api
             CreateDatabasesIfNotExist(app);
 
             app.UseHttpsRedirection();
+            app.UseRouting();
             app.UseCors(x => x.WithOrigins(Configuration.GetValue<string>("ClientAddress"))
                               .AllowAnyMethod()
                               .AllowAnyHeader()
                               .AllowCredentials());
 
-            app.UseRouting();
+            app.UseMiddleware<TrustedOriginMiddleware>();
+            app.UseRateLimiter();
+            app.UseAuthentication();
             app.UseAuthorization();
             app.UseHttpLogging();
-            app.UseMiddleware<JwtMiddleware>();
+            app.UseMiddleware<CurrentUserMiddleware>();
             app.UseSerilogRequestLogging();
             app.UseEndpoints(endpoints =>
             {

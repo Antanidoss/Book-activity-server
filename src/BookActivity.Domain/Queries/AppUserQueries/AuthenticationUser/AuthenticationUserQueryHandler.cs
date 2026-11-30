@@ -1,76 +1,47 @@
-﻿using Ardalis.Result;
-using BookActivity.Domain.Constants;
-using BookActivity.Domain.Interfaces;
+using Ardalis.Result;
 using BookActivity.Domain.Models;
-using BookActivity.Domain.Specifications.AppUserSpecs;
 using BookActivity.Shared.Models;
 using MediatR;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
 using System;
-using System.IdentityModel.Tokens.Jwt;
-using System.Linq;
-using System.Security.Claims;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace BookActivity.Domain.Queries.AppUserQueries.AuthenticationUser
+namespace BookActivity.Domain.Queries.AppUserQueries.AuthenticationUser;
+
+internal sealed class AuthenticationUserQueryHandler : IRequestHandler<AuthenticationUserQuery, Result<AuthenticationResult>>
 {
-    internal sealed class AuthenticationUserQueryHandler : IRequestHandler<AuthenticationUserQuery, Result<AuthenticationResult>>
+    private readonly UserManager<AppUser> _userManager;
+    private readonly SignInManager<AppUser> _signInManager;
+
+    public AuthenticationUserQueryHandler(UserManager<AppUser> userManager, SignInManager<AppUser> signInManager)
     {
-        private readonly IDbContext _efContext;
-        private readonly UserManager<AppUser> _userManager;
-        private readonly SignInManager<AppUser> _signInManager;
-        private readonly TokenInfo _tokenInfo;
+        _userManager = userManager;
+        _signInManager = signInManager;
+    }
 
-        public AuthenticationUserQueryHandler(IDbContext efContext, UserManager<AppUser> userManger, IOptions<TokenInfo> tokenInfo, SignInManager<AppUser> signInManager)
+    public async Task<Result<AuthenticationResult>> Handle(AuthenticationUserQuery request, CancellationToken cancellationToken)
+    {
+        const string failure = "Invalid email or password.";
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password))
+            return Result<AuthenticationResult>.Error(failure);
+
+        var user = await _userManager.FindByEmailAsync(request.Email.Trim());
+        if (user == null)
+            return Result<AuthenticationResult>.Error(failure);
+
+        var result = await _signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
+        if (!result.Succeeded)
+            return Result<AuthenticationResult>.Error(failure);
+
+        await _signInManager.SignInAsync(user, new AuthenticationProperties
         {
-            _efContext = efContext;
-            _userManager = userManger;
-            _tokenInfo = tokenInfo.Value;
-            _signInManager = signInManager;
-        }
-
-        public async Task<Result<AuthenticationResult>> Handle(AuthenticationUserQuery request, CancellationToken cancellationToken)
-        {
-            AppUserByEmailSpec specification = new(request.Email);
-            var appUser = await _efContext.Users.FirstOrDefaultAsync(specification);
-
-            if (appUser is null)
-                return Result<AuthenticationResult>.Error(ValidationErrorConstants.IncorrectEmail);
-
-            var isCorrectPassword = await _userManager.CheckPasswordAsync(appUser, request.Password);
-            if (!isCorrectPassword)
-                return Result<AuthenticationResult>.Error(ValidationErrorConstants.IncorrectPassword);
-
-            var signResult = await _signInManager.PasswordSignInAsync(appUser, request.Password, request.RememberMe, lockoutOnFailure: false);
-
-            if (!signResult.Succeeded)
-                return Result<AuthenticationResult>.Error(ValidationErrorConstants.FailedSign);
-
-            string token = GenerateJwtToken(appUser.Id.ToString());
-            var roles = (await _userManager.GetRolesAsync(appUser)).ToArray();
-
-            return new Result<AuthenticationResult>(new AuthenticationResult(appUser.Id, appUser.UserName, appUser.Email, token, appUser.AvatarImage, roles));
-        }
-
-        private string GenerateJwtToken(string userId)
-        {
-            JwtSecurityTokenHandler tokenHandler = new();
-            var key = Encoding.ASCII.GetBytes(_tokenInfo.SecretKey);
-            SecurityTokenDescriptor tokenDescriptor = new()
-            {
-                Subject = new ClaimsIdentity(new[] { new Claim(nameof(userId), userId.ToString()) }),
-                Expires = DateTime.UtcNow.AddDays(7),
-                SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
-            };
-
-            var token = tokenHandler.CreateToken(tokenDescriptor);
-
-            return tokenHandler.WriteToken(token);
-        }
+            IsPersistent = request.RememberMe,
+            ExpiresUtc = DateTimeOffset.UtcNow.Add(request.RememberMe ? TimeSpan.FromDays(7) : TimeSpan.FromMinutes(30)),
+            AllowRefresh = false
+        });
+        var roles = await _userManager.GetRolesAsync(user);
+        return new AuthenticationResult(user.Id, user.UserName, user.Email, user.AvatarImage, System.Linq.Enumerable.ToArray(roles));
     }
 }

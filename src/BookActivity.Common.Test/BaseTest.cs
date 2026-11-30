@@ -1,126 +1,104 @@
-﻿using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
+using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using MongoDB.Driver;
+using Npgsql;
 using System.Reflection;
-using Microsoft.EntityFrameworkCore;
-using BookActivity.Shared.Models;
 
-namespace BookActivity.Common.Test
+namespace BookActivity.Common.Test;
+
+public class BaseTest
 {
-    public class BaseTest
+    protected CurrentUser _currentUser;
+    private ServiceProvider _serviceProvider;
+    private MongoClient _mongoClient;
+    private string _databaseName;
+    private bool _postgresCreated;
+
+    [SetUp]
+    public async Task SetUp()
     {
-        public delegate Task TestAction(IServiceProvider serviceProvider, IDbContext dbContext);
-        public IConfiguration Configuration { get; private set; }
-        public IServiceProvider ServiceProvider { get; private set; }
-        protected static bool _initDbData; 
-        protected static CurrentUser _currentUser { get; private set; }
-
-        [OneTimeSetUp]
-        public virtual async Task SetUp()
+        _serviceProvider = null;
+        _mongoClient = null;
+        _currentUser = null;
+        _postgresCreated = false;
+        _databaseName = $"BookActivityTest_{Guid.NewGuid():N}";
+        var configuration = new ConfigurationBuilder()
+            .AddJsonFile("appsettings.json")
+            .AddEnvironmentVariables()
+            .Build();
+        var postgres = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("PostgresSQL"))
         {
-            ConfigurationBuilder configurationBuilder = new();
-            configurationBuilder.AddJsonFile("appsettings.json");
-            Configuration = configurationBuilder.Build();
+            Database = _databaseName,
+            Pooling = false
+        };
+        configuration["ConnectionStrings:PostgresSQL"] = postgres.ConnectionString;
+        configuration["DbProvider"] = "PostgresSQL";
+        _mongoClient = new MongoClient(configuration.GetConnectionString("EventStoreConnection"));
 
-            ServiceCollection services = new();
-            ServiceProvider = ConfigureServices(services);
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly()));
+        new Domain.ModuleConfiguration().ConfigureDI(services, configuration);
+        new Infrastructure.ModuleConfiguration().ConfigureDI(services, configuration);
+        new Infrastructure.Data.ModuleConfiguration().ConfigureDI(services, configuration);
+        new Application.ModuleConfiguration().ConfigureDI(services, configuration);
+        services.Replace(ServiceDescriptor.Singleton<IMongoDatabase>(_mongoClient.GetDatabase(_databaseName)));
+        services.AddScoped(_ => _currentUser);
+        ConfigureServices(services);
+        _serviceProvider = services.BuildServiceProvider();
 
-            if (!_initDbData)
-                await InitDbDataAsync();
-        }
+        using var scope = _serviceProvider.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<IDbContext>();
+        _postgresCreated = await dbContext.Database.EnsureCreatedAsync();
+        if (!_postgresCreated)
+            throw new InvalidOperationException("The generated test database already exists.");
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var user = new AppUser("Test", "test@example.com");
+        var result = await userManager.CreateAsync(user);
+        if (!result.Succeeded)
+            throw new InvalidOperationException(string.Join(", ", result.Errors.Select(error => error.Description)));
+        _currentUser = new CurrentUser { Id = user.Id, AvatarImage = user.AvatarImage, UserName = user.UserName };
+    }
 
-        public virtual IServiceProvider ConfigureServices(IServiceCollection services)
+    protected virtual void ConfigureServices(IServiceCollection services) { }
+
+    protected async Task WithServicesAsync(Func<IServiceProvider, IDbContext, Task> action)
+    {
+        using var scope = _serviceProvider.CreateScope();
+        await action(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<IDbContext>());
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        try
         {
-            services.AddLogging();
-            services.AddSingleton(Configuration);
-            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly()));
-
-            Domain.ModuleConfiguration domainModuleConfigure = new();
-            domainModuleConfigure.ConfigureDI(services, Configuration);
-
-            Infrastructure.ModuleConfiguration infrastructureModuleConfigure = new();
-            infrastructureModuleConfigure.ConfigureDI(services, Configuration);
-
-            Infrastructure.Data.ModuleConfiguration infrastructureDataModuleConfigure = new();
-            infrastructureDataModuleConfigure.ConfigureDI(services, Configuration);
-
-            Application.ModuleConfiguration applicationModuleConfigure = new();
-            applicationModuleConfigure.ConfigureDI(services, Configuration);
-
-            services.AddScoped(_ => _currentUser);
-
-            var serviceProvider = services.BuildServiceProvider();
-            using var scope = serviceProvider.CreateScope();
-            infrastructureDataModuleConfigure.CreateDatabasesIfNotExist(scope);
-
-            return serviceProvider;
-        }
-
-        protected async Task BeginTransactionAsync(TestAction actionAsync, bool withRollback = true)
-        {
-            using var scope = ServiceProvider.CreateScope();
-            var localServiceProvider = scope.ServiceProvider;
-            var dataContext = localServiceProvider.GetRequiredService<IDbContext>();
-            var connection = dataContext.Database.GetDbConnection();
-            if (connection?.State == System.Data.ConnectionState.Open)
-                await connection.CloseAsync();
-
-            var strategy = dataContext.Database.CreateExecutionStrategy();
-
-            await strategy.ExecuteAsync(async () =>
+            if (_serviceProvider != null && _postgresCreated)
             {
-                async Task runBodyAsync() => await actionAsync(localServiceProvider, dataContext);
-
-                await using var tran = await dataContext.Database.BeginTransactionAsync();
-
-                try
-                {
-                    await runBodyAsync();
-                    if (!withRollback)
-                        await tran.CommitAsync();
-                }
-                finally
-                {
-                    if (withRollback)
-                        await tran.RollbackAsync();
-                }
-            });
-
-            await connection.CloseAsync();
+                using var scope = _serviceProvider.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<IDbContext>().Database.EnsureDeletedAsync();
+            }
         }
-
-        private async Task InitDbDataAsync()
+        finally
         {
-            if (_initDbData)
-                return;
-
-            await BeginTransactionAsync(async (serviceProvider, dbContext) =>
+            try
             {
-                var currentUser = await dbContext.Users.FirstOrDefaultAsync();
-                if (currentUser != null)
-                {
-                    _initDbData = true;
-                    return;
-                }
-
-                var userManager = serviceProvider.GetRequiredService<UserManager<AppUser>>();
-                await userManager.CreateAsync(new AppUser("Anton", DbConstants.CurrentUserEmail));
-            }, withRollback: false);
-
-            using var scope = ServiceProvider.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<IDbContext>();
-
-            var currentUser = await dbContext.Users.FirstAsync();
-            _currentUser = new()
+                if (_mongoClient != null && _databaseName != null)
+                    await _mongoClient.DropDatabaseAsync(_databaseName);
+            }
+            finally
             {
-                Id = currentUser.Id,
-                AvatarImage = currentUser.AvatarImage,
-                UserName = currentUser.UserName,
-            };
-
-            _initDbData = true;
+                _mongoClient?.Dispose();
+                if (_serviceProvider != null)
+                    await _serviceProvider.DisposeAsync();
+            }
         }
     }
 }

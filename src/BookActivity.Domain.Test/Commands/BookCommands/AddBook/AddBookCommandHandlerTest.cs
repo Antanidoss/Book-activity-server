@@ -1,4 +1,4 @@
-﻿using BookActivity.Common.Test;
+using BookActivity.Common.Test;
 using BookActivity.Domain.Commands.BookCommands.AddBook;
 using BookActivity.Domain.Commands.BookCommands.Validations;
 using FluentValidation.Results;
@@ -13,7 +13,7 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.AddBook
         [Test]
         public async Task AddBook_Ok_Async()
         {
-            await BeginTransactionAsync(async (serviceProvider, dbContext) =>
+            await WithServicesAsync(async (serviceProvider, dbContext) =>
             {
                 var author = await DbDataCreator.CreateAuthorAsync(dbContext, DbConstants.AuthorFirstName, DbConstants.AuthorFirstName);
                 var category = await DbDataCreator.CreateCategoryAsync(dbContext, DbConstants.CategoryTitle);
@@ -22,9 +22,11 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.AddBook
 
                 AddBookCommand addBookCommand = new(DbConstants.BookTitle, DbConstants.BookDescription, new[] { author.Id }, new[] { category.Id }, DbConstants.ImageData);
 
-                await addBookCommandHandler.Handle(addBookCommand, cancellationToken: default);
+                var result = await addBookCommandHandler.Handle(addBookCommand, cancellationToken: default);
 
-                var book = await dbContext.Books.FirstOrDefaultAsync(b => b.Title == DbConstants.BookTitle);
+                Assert.That(result.IsValid, Is.True);
+                dbContext.ClearChangeTracker();
+                var book = await dbContext.Books.Include(b => b.BookAuthors).FirstOrDefaultAsync(b => b.Title == DbConstants.BookTitle);
 
                 Assert.IsNotNull(book);
                 Assert.That(book.Description, Is.EqualTo(DbConstants.BookDescription));
@@ -35,7 +37,7 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.AddBook
         [Test]
         public async Task AddBook_CheckValidation_Failure_Async()
         {
-            await BeginTransactionAsync(async (serviceProvider, dbContext) =>
+            await WithServicesAsync(async (serviceProvider, dbContext) =>
             {
                 var addBookCommandHandler = serviceProvider.GetRequiredService<IRequestHandler<AddBookCommand, ValidationResult>>();
 

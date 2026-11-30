@@ -4,8 +4,6 @@ namespace BookActivity.Common.Test
 {
     public static class DbConstants
     {
-        public const string CurrentUserEmail = "antonBookActivity@gmail.com";
-
         public const string AuthorFirstName = "Jack";
         public const string AuthorSurname = "London";
 

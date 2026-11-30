@@ -1,4 +1,5 @@
-﻿using BookActivity.Application.Models.Dto.Read;
+using FluentValidation.Results;
+using BookActivity.Application.Models.Dto.Read;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -9,6 +10,6 @@ namespace BookActivity.Application.Interfaces.Services
     {
         Task<IEnumerable<UserNotificationDto>> GetUserNotificationsAsync(Guid userId);
 
-        Task RemoveUserNotifications(Guid notificationId);
+        Task<ValidationResult> RemoveUserNotifications(Guid notificationId);
     }
 }

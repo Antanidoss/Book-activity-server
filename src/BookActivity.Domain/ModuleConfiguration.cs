@@ -1,4 +1,4 @@
-﻿using Ardalis.Result;
+using Ardalis.Result;
 using BookActivity.Domain.Cache;
 using BookActivity.Domain.Commands.ActiveBookCommands;
 using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
@@ -104,7 +104,7 @@ namespace BookActivity.Domain
         {
             services.AddMemoryCache();
             services.AddSingleton<ActiveBookStatisticCache>();
-            services.AddSingleton<UserCache>();
+
         }
     }
 }

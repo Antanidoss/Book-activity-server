@@ -1,4 +1,5 @@
-﻿using BookActivity.Api.Attributes;
+using Microsoft.AspNetCore.Authorization;
+using BookActivity.Api.Attributes;
 using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
 using BookActivity.Application.Interfaces.Services;
@@ -11,7 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BookActivity.Api.Controllers
 {
     [Route(ApiConstants.BookService)]
-    [Authorize(RoleNamesConstants.Admin)]
+    [Authorize(Roles = RoleNamesConstants.Admin)]
     public sealed class BookController : BaseController
     {
         private readonly IBookService _bookService;
