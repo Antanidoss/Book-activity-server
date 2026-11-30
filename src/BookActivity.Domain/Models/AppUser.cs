@@ -7,7 +7,7 @@ namespace BookActivity.Domain.Models
 {
     public sealed class AppUser : IdentityUser<Guid>, IAggregateRoot
     {
-        public ICollection<Subscriber> Subscribers { get; set; }
+        public ICollection<Subscription> Subscribers { get; set; }
         public ICollection<Subscription> Subscriptions { get; set; }
         public IEnumerable<BookOpinion> BookOpinions { get; set; }
         public ICollection<Notification> Notifications { get; set; }

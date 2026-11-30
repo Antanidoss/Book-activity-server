@@ -28,7 +28,6 @@ namespace BookActivity.Infrastructure.Data.EF
         public DbSet<BookOpinion> BookOpinions { get; set; }
         public DbSet<BookNote> BookNotes { get; set; }
         public DbSet<Notification> Notifications { get; set; }
-        public DbSet<Subscriber> Subscribers { get; set; }
         public DbSet<Subscription> Subscriptions { get; set; }
         public DbSet<BookNoteLike> BookNoteLikes { get; set; }
         public DbSet<BookNoteDislike> BookNoteDislikes { get; set; }
@@ -90,7 +89,6 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Ignore<Event>();
 
             builder.ApplyConfiguration(new AppUserConfiguration());
-            builder.ApplyConfiguration(new SubscriberConfiguration());
             builder.ApplyConfiguration(new SubscriptionConfiguration());
             builder.ApplyConfiguration(new BookConfiguration());
             builder.ApplyConfiguration(new AuthorConfiguration());

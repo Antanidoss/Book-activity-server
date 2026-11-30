@@ -17,7 +17,6 @@ namespace BookActivity.Domain.Interfaces
         DbSet<BookOpinion> BookOpinions { get; set; }
         DbSet<BookNote> BookNotes { get; set; }
         DbSet<Notification> Notifications { get; set; }
-        DbSet<Subscriber> Subscribers { get; set; }
         DbSet<Subscription> Subscriptions { get; set; }
         DbSet<BookNoteLike> BookNoteLikes { get; set; }
         DbSet<BookNoteDislike> BookNoteDislikes { get; set; }

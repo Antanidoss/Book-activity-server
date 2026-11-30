@@ -26,14 +26,13 @@ namespace BookActivity.Domain.Commands.AppUserCommands.SubscribeAppUser
             if (!request.IsValid())
                 return request.ValidationResult;
 
-            Subscriber subscriber = new(request.UserIdWhoSubscribed, request.SubscribedUserId);
+            Subscription subscription = new(request.UserIdWhoSubscribed, request.SubscribedUserId);
 
             AppUserByIdSpec specification = new(request.UserIdWhoSubscribed);
             var userName = await _efContext.Users.Where(specification).Select(u => u.UserName).FirstAsync();
-            subscriber.AddDomainEvent(new SubscribeAppUserEvent(request.SubscribedUserId, request.UserIdWhoSubscribed, userName));
+            subscription.AddDomainEvent(new SubscribeAppUserEvent(request.SubscribedUserId, request.UserIdWhoSubscribed, userName));
 
-            await _efContext.Subscribers.AddAsync(subscriber, cancellationToken);
-            await _efContext.Subscriptions.AddAsync(new Subscription(request.UserIdWhoSubscribed, request.SubscribedUserId), cancellationToken);
+            await _efContext.Subscriptions.AddAsync(subscription, cancellationToken);
 
             return await Commit(_efContext);
         }

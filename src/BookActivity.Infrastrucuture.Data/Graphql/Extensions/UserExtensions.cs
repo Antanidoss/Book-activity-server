@@ -15,7 +15,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Extensions
     {
         public int GetSubscribersCount([Parent] AppUser user, [FromServices] BookActivityContext context)
         {
-            return context.Subscribers.Count(s => s.SubscribedUserId == user.Id);
+            return context.Subscriptions.Count(s => s.SubscribedUserId == user.Id);
         }
 
         public int GetSubscriptionsCount([Parent] AppUser user, [FromServices] BookActivityContext context)
@@ -30,7 +30,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Extensions
             if (curUser == null || user.Id == curUser.Id)
                 return false;
 
-            return context.Subscribers.Any(s => s.SubscribedUserId == user.Id && s.UserIdWhoSubscribed == curUser.Id);
+            return context.Subscriptions.Any(s => s.SubscribedUserId == user.Id && s.UserIdWhoSubscribed == curUser.Id);
         }
 
         public bool GetIsSubscription([Parent] AppUser user, [FromServices] BookActivityContext context, [FromServices] IServiceProvider serviceProvider)
