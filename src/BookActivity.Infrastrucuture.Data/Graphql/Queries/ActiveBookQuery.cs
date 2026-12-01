@@ -16,7 +16,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseProjection]
         [UseFiltering]
         [UseSorting]
-        public IQueryable<ActiveBook> GetActiveBooks([Service] BookActivityContext context, [Service] CurrentUser curUser, Guid? userId, bool withFullRead = true)
+        public IQueryable<ActiveBook> GetActiveBooks([Service] BookActivityContext context, [Service] CurrentUser curUser, Guid? userId, bool withFullRead = true, bool? completed = null)
         {
             if (!userId.HasValue && curUser == null)
                 throw new GraphQLException(ErrorBuilder.New().SetMessage("Sign in to continue.").SetCode("UNAUTHENTICATED").Build());
@@ -26,6 +26,11 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
 
             if (!withFullRead)
                 query = query.Where(a => a.TotalNumberPages != a.NumberPagesRead);
+
+            if (completed.HasValue)
+                query = completed.Value
+                    ? query.Where(a => a.TotalNumberPages == a.NumberPagesRead)
+                    : query.Where(a => a.TotalNumberPages != a.NumberPagesRead);
 
             return query;
         }
