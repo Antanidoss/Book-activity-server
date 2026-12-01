@@ -7,17 +7,12 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.Validations
     {
         protected void ValidateNumberPagesRead()
         {
-            RuleFor(a => a.NumberPagesRead)
-                .NotEqual(0).WithMessage("The current page in the book cannot be equal to 0")
-                .When(a => a.NumberPagesRead > a.TotalNumberPages).WithMessage("The current page in the book cannot be greater than the total number of pages in the book")
-                .When(a => a.NumberPagesRead < 0).WithMessage("The current page in the book cannot be less than 0");
+            RuleFor(a => a.NumberPagesRead).GreaterThanOrEqualTo(0);
         }
 
         protected void ValidateTotalNumberPages()
         {
-            RuleFor(a => a.TotalNumberPages)
-                .NotEqual(0).WithMessage("The current page in the book cannot be equal to 0")
-                .When(a => a.TotalNumberPages < 0).WithMessage("The total pages in the book cannot be less than 0");
+            RuleFor(a => a.TotalNumberPages).GreaterThan(0);
         }
 
         protected void ValidateActiveBookId()

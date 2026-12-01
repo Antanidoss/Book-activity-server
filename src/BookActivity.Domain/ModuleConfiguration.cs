@@ -20,7 +20,6 @@ using BookActivity.Domain.Commands.BookOpinionCommads.RemoveDislike;
 using BookActivity.Domain.Commands.BookOpinionCommads.RemoveLike;
 using BookActivity.Domain.Commands.UserNotificationCommands.RemoveUserNotifications;
 using BookActivity.Domain.Events.ActiveBookEvent;
-using BookActivity.Domain.Events.ActiveBookEvents;
 using BookActivity.Domain.Events.ActiveBookStatisticEvents;
 using BookActivity.Domain.Events.AppUserEvents;
 using BookActivity.Domain.Events.NotificationsEvents;
@@ -92,10 +91,10 @@ namespace BookActivity.Domain
 
         private void ConfigureEventHandlers(IServiceCollection services)
         {
-            services.AddScoped<INotificationHandler<AddActiveBookAfterOperationEvent>, NotificationsEventHandler>();
+            services.AddScoped<INotificationHandler<AddActiveBookEvent>, NotificationsEventHandler>();
             services.AddScoped<INotificationHandler<SubscribeAppUserEvent>, NotificationsEventHandler>();
 
-            services.AddScoped<INotificationHandler<AddActiveBookAfterOperationEvent>, ActiveBookStatisticEventHandler>();
+            services.AddScoped<INotificationHandler<AddActiveBookEvent>, ActiveBookStatisticEventHandler>();
             services.AddScoped<INotificationHandler<UpdateActiveBookEvent>, ActiveBookStatisticEventHandler>();
             services.AddScoped<INotificationHandler<RemoveActiveBookEvent>, ActiveBookStatisticEventHandler>();
         }

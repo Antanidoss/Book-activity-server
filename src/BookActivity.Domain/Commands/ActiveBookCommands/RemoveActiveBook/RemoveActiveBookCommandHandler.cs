@@ -1,8 +1,9 @@
-﻿using BookActivity.Domain.Events.ActiveBookEvent;
+using BookActivity.Domain.Events.ActiveBookEvent;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using FluentValidation.Results;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -23,14 +24,19 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook
             if (!request.IsValid())
                 return request.ValidationResult;
 
-            ActiveBook activeBook = new(request.Id);
-            _efContext.ActiveBooks.Attach(activeBook);
+            var activeBook = await _efContext.ActiveBooks.FirstOrDefaultAsync(
+                b => b.Id == request.Id && b.UserId == request.UserId, cancellationToken);
+            if (activeBook == null)
+            {
+                AddError("Active book not found or access denied.");
+                return ValidationResult;
+            }
             _efContext.ActiveBooks.Remove(activeBook);
 
             RemoveActiveBookEvent removeActiveBookEvent = new(activeBook.Id, request.UserId);
-            activeBook.AddDomainEvent(removeActiveBookEvent);
+            _efContext.OutboxMessages.Add(OutboxMessage.Create(removeActiveBookEvent));
 
-            return await Commit(_efContext);
+            return await Commit(_efContext, cancellationToken);
         }
     }
 }

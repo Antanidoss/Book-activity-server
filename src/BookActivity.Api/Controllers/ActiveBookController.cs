@@ -3,47 +3,44 @@ using BookActivity.Api.Attributes;
 using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
 using BookActivity.Api.Common.Models;
-using BookActivity.Application.Interfaces.Services;
+using BookActivity.Application.Extensions;
 using BookActivity.Application.Models.Dto.Create;
 using BookActivity.Application.Models.Dto.Update;
+using BookActivity.Domain.Commands.ActiveBookCommands;
+using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
+using BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook;
+using BookActivity.Domain.Interfaces;
 using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Mvc;
 
-namespace BookActivity.Api.Controllers
+namespace BookActivity.Api.Controllers;
+
+[Route(ApiConstants.ActiveBookService)]
+[Authorize]
+public sealed class ActiveBookController(IMediatorHandler mediator, CurrentUser currentUser) : BaseController(currentUser)
 {
-    [Route(ApiConstants.ActiveBookService)]
-    [Authorize]
-    public sealed class ActiveBookController : BaseController
+    [HttpPost(ApiConstants.AddActiveBookMethod)]
+    [DtoValidator]
+    public async Task<ApiResult<Guid>> AddActiveBookAsync([FromBody] CreateActiveBookDto dto, CancellationToken cancellationToken = default)
     {
-        private readonly IActiveBookService _activeBookService;
-
-        public ActiveBookController(IActiveBookService activeBookService, CurrentUser currentUser) : base(currentUser)
+        var command = new AddActiveBookCommand
         {
-            _activeBookService = activeBookService;
-        }
-
-        [HttpPost(ApiConstants.AddActiveBookMethod)]
-        [DtoValidator]
-        public async Task<ApiResult<Guid>> AddActiveBookAsync([FromBody] CreateActiveBookDto createActiveBookModel)
-        {
-            createActiveBookModel.UserId = _currentUser.Id;
-
-            return (await _activeBookService.AddActiveBookAsync(createActiveBookModel)).ToApiResult();
-        }
-
-        [HttpPut(ApiConstants.UpdateNumberPagesReadMethod)]
-        [DtoValidator]
-        public async Task<ActionResult> UpdateNumberPagesReadAsync([FromBody] UpdateNumberPagesReadDto updateActiveBookModel)
-        {
-            updateActiveBookModel.UserId = _currentUser.Id;
-
-            return (await _activeBookService.UpdateActiveBookAsync(updateActiveBookModel)).ToActionResult();
-        }
-
-        [HttpDelete(ApiConstants.RemoveActiveBookMethod)]
-        public async Task<ActionResult> RemoveActiveBookAsync([FromQuery] Guid activeBookId)
-        {
-            return (await _activeBookService.RemoveActiveBookAsync(activeBookId, _currentUser.Id)).ToActionResult();
-        }
+            BookId = dto.BookId, TotalNumberPages = dto.TotalNumberPages,
+            NumberPagesRead = dto.NumberPagesRead, UserId = _currentUser.Id
+        };
+        var result = await mediator.SendCommandAsync(command, cancellationToken);
+        return result.ToResult(command.Id).ToApiResult();
     }
+
+    [HttpPut(ApiConstants.UpdateNumberPagesReadMethod)]
+    [DtoValidator]
+    public async Task<ActionResult> UpdateNumberPagesReadAsync([FromBody] UpdateNumberPagesReadDto dto, CancellationToken cancellationToken = default) =>
+        (await mediator.SendCommandAsync(new UpdateActiveBookCommand
+        {
+            Id = dto.ActiveBookId, NumberPagesRead = dto.NumberPagesRead, UserId = _currentUser.Id
+        }, cancellationToken)).ToActionResult();
+
+    [HttpDelete(ApiConstants.RemoveActiveBookMethod)]
+    public async Task<ActionResult> RemoveActiveBookAsync([FromQuery] Guid activeBookId, CancellationToken cancellationToken = default) =>
+        (await mediator.SendCommandAsync(new RemoveActiveBookCommand(activeBookId, _currentUser.Id), cancellationToken)).ToActionResult();
 }

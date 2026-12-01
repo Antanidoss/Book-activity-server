@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatistic;
+using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatistic;
 using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay;
 using Microsoft.Extensions.Caching.Memory;
 using System;
@@ -18,13 +18,13 @@ namespace BookActivity.Domain.Cache
         public void AddActiveBookStatistic(Guid userId, ActiveBooksStatistic statistic)
         {
             var key = GetActiveBookStatisticCacheKey(userId);
-            _cache.Set(key, statistic);
+            _cache.Set(key, statistic, TimeSpan.FromSeconds(30));
         }
 
         public void AddActiveBookStatisticByDay(Guid userId, DateTime date, IEnumerable<ActiveBookStatisticByDay> activeBookStatisticByDays)
         {
             var key = GetActiveBookStatisticByDayCacheKey(userId, date);
-            _cache.Set(key, activeBookStatisticByDays);
+            _cache.Set(key, activeBookStatisticByDays, TimeSpan.FromSeconds(30));
         }
 
         public ActiveBooksStatistic GetActiveBookStatistic(Guid userId)

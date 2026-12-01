@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Models;
+using BookActivity.Domain.Models;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -12,8 +12,6 @@ using BookActivity.Domain.Core;
 using FluentValidation.Results;
 using Microsoft.Extensions.Configuration;
 using BookActivity.Shared.Extensions;
-using System.Data;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace BookActivity.Infrastructure.Data.EF
 {
@@ -21,6 +19,7 @@ namespace BookActivity.Infrastructure.Data.EF
     {
         private const string _postgresSQLProviderName = "PostgresSQL";
         private const string _mSSQLProviderName = "MSSQL";
+        public DbSet<OutboxMessage> OutboxMessages { get; set; }
         public DbSet<Book> Books { get; set; }
         public DbSet<ActiveBook> ActiveBooks { get; set; }
         public DbSet<Category> Categories { get; set; }
@@ -43,20 +42,30 @@ namespace BookActivity.Infrastructure.Data.EF
             _configuration = configuration;
         }
 
-        public async Task SaveCommandChangesAsync(string savePoint = null, CancellationToken cancellationToken = default)
+        public async Task SaveCommandChangesAsync(CancellationToken cancellationToken = default)
         {
-            var domainEntities = ChangeTracker
-                .Entries<BaseEntity>()
-                .Where(x => x.State != EntityState.Unchanged && x.Entity.DomainEvents != null && x.Entity.DomainEvents.Any());
+            var entities = ChangeTracker.Entries<BaseEntity>()
+                .Where(e => e.State != EntityState.Unchanged && e.Entity.DomainEvents?.Count > 0)
+                .Select(e => e.Entity).ToArray();
+            var events = entities.SelectMany(e => e.DomainEvents).ToArray();
 
-            var domainEvents = domainEntities
-                .SelectMany(x => x.Entity.DomainEvents)
-                .ToList();
+            async Task SaveAsync()
+            {
+                // Handlers only prepare SQL rows; external delivery belongs to the outbox worker.
+                await _mediatorHandler.PublishEventsAsync(events, cancellationToken);
+                await SaveChangesAsync(cancellationToken);
+            }
 
-            var beforeSaveEvents = domainEvents.Where(e => e.WhenCallHandler == WhenCallHandler.BeforeSave).ToArray();
-            var afterSaveEvents = domainEvents.Where(e => e.WhenCallHandler == WhenCallHandler.AfterSave).ToArray();
-
-            await SaveAsTransactionAsync(beforeSaveEvents, afterSaveEvents, savePoint, cancellationToken);
+            if (Database.CurrentTransaction != null)
+                await SaveAsync();
+            else
+            {
+                await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+                await SaveAsync();
+                await transaction.CommitAsync(cancellationToken);
+            }
+            foreach (var entity in entities)
+                entity.ClearDomainEvents();
         }
 
         public override int SaveChanges()
@@ -64,11 +73,6 @@ namespace BookActivity.Infrastructure.Data.EF
             UpdateCreationAndUpdateTime();
 
             return base.SaveChanges();
-        }
-
-        public async Task SaveNotificationChangesAsync(CancellationToken cancellationToken = default)
-        {
-            await SaveAsTransactionAsync(cancellationToken: cancellationToken);
         }
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -87,6 +91,9 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             builder.Ignore<ValidationResult>();
             builder.Ignore<Event>();
+            builder.Entity<ActiveBook>().Property(b => b.NumberPagesRead).IsConcurrencyToken();
+            builder.Entity<OutboxMessage>().Property(m => m.MessageType).HasMaxLength(100).IsRequired();
+            builder.Entity<OutboxMessage>().Property(m => m.Payload).IsRequired();
 
             builder.ApplyConfiguration(new AppUserConfiguration());
             builder.ApplyConfiguration(new SubscriptionConfiguration());
@@ -122,108 +129,15 @@ namespace BookActivity.Infrastructure.Data.EF
 
         private void UpdateCreationAndUpdateTime()
         {
-            var addedEntities = ChangeTracker
-                .Entries()
-                .Where(e => e.State == EntityState.Added && e.Entity is BaseEntity);
-
-            foreach (var entry in addedEntities)
+            var now = DateTime.UtcNow;
+            foreach (var entry in ChangeTracker.Entries<BaseEntity>())
             {
-                var timeOfCreate = entry.Property(nameof(BaseEntity.TimeOfCreation)).CurrentValue;
-
-                if (timeOfCreate == null || DateTime.Parse(timeOfCreate.ToString()).Year < DateTime.UtcNow.Year)
-                    entry.Property(nameof(BaseEntity.TimeOfCreation)).CurrentValue = DateTime.UtcNow;
-            }
-
-            var updateEntities = ChangeTracker
-                .Entries()
-                .Where(e => e.State == EntityState.Modified && e.Entity is BaseEntity);
-
-            foreach (var entry in updateEntities)
-            {
-                var timeOfUpdate = entry.Property(nameof(BaseEntity.TimeOfUpdate)).CurrentValue;
-
-                if (timeOfUpdate == null || DateTime.Parse(timeOfUpdate.ToString()).Year < DateTime.UtcNow.Year)
-                    entry.Property(nameof(BaseEntity.TimeOfUpdate)).CurrentValue = DateTime.UtcNow;
+                if (entry.State == EntityState.Added && entry.Entity.TimeOfCreation == default)
+                    entry.Entity.TimeOfCreation = now;
+                if (entry.State == EntityState.Modified)
+                    entry.Entity.TimeOfUpdate = now;
             }
         }
 
-        private async Task SaveAsTransactionAsync(Event[] beforeSaveEvents = null, Event[] afterSaveEvents = null, string savePoint = null, CancellationToken cancellationToken = default)
-        {
-            var transaction = Database.CurrentTransaction;
-
-            var publishBeforeSaveEventsAsync = async () =>
-            {
-                if (beforeSaveEvents != null)
-                    await _mediatorHandler.PublishEventsAsync(beforeSaveEvents, cancellationToken);
-            };
-
-            var publishAfterSaveEventsAsync = async () =>
-            {
-                if (afterSaveEvents != null)
-                    await _mediatorHandler.PublishEventsAsync(afterSaveEvents, cancellationToken);
-            };
-
-            if (transaction != null)
-            {
-                if (string.IsNullOrEmpty(savePoint))
-                    await SaveChangesAsync(publishBeforeSaveEventsAsync, publishAfterSaveEventsAsync, cancellationToken);
-                else
-                    await SaveAsSavePointAsync(transaction, publishBeforeSaveEventsAsync, publishAfterSaveEventsAsync, savePoint, cancellationToken);
-            }
-            else
-            {
-                var strategy = Database.CreateExecutionStrategy();
-
-                await strategy.ExecuteAsync(async () =>
-                {
-                    await using (transaction = await Database.BeginTransactionAsync(cancellationToken))
-                    {
-                        await publishBeforeSaveEventsAsync();
-
-                        await SaveChangesAsync(cancellationToken);
-                        await transaction.CommitAsync(cancellationToken);
-
-                        await publishAfterSaveEventsAsync();
-                    }
-                });
-            }
-        }
-
-        private async Task SaveAsSavePointAsync(
-            IDbContextTransaction transaction,
-            Func<Task> publishBeforeSaveEventsAsync,
-            Func<Task> publishAfterSaveEventsAsync,
-            string savePoint,
-            CancellationToken cancellationToken)
-        {
-            if (!transaction.SupportsSavepoints)
-                throw new NotSupportedException();
-
-            await transaction.CreateSavepointAsync(savePoint, cancellationToken);
-
-            try
-            {
-                await publishBeforeSaveEventsAsync();
-
-                await SaveChangesAsync(cancellationToken);
-                await transaction.ReleaseSavepointAsync(savePoint, cancellationToken);
-
-                await publishAfterSaveEventsAsync();
-            }
-            catch
-            {
-                await transaction.RollbackToSavepointAsync(savePoint, cancellationToken);
-                throw;
-            }
-        }
-        private async Task SaveChangesAsync(
-            Func<Task> publishBeforeSaveEventsAsync,
-            Func<Task> publishAfterSaveEventsAsync,
-            CancellationToken cancellationToken)
-        {
-            await publishBeforeSaveEventsAsync();
-            await SaveChangesAsync(cancellationToken);
-            await publishAfterSaveEventsAsync();
-        }
     }
 }

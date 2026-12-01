@@ -18,7 +18,6 @@ namespace BookActivity.Application
 
         private void AddServices(IServiceCollection services)
         {
-            services.AddScoped<IActiveBookService, ActiveBookService>();
             services.AddScoped<IBookService, BookService>();
             services.AddScoped<IAppUserService, AppUserService>();
             services.AddScoped<IBookNoteService, BookNoteService>();

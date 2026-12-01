@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Models;
+using BookActivity.Domain.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -9,6 +9,7 @@ namespace BookActivity.Domain.Interfaces
 {
     public interface IDbContext
     {
+        DbSet<OutboxMessage> OutboxMessages { get; set; }
         DbSet<Book> Books { get; set; }
         DbSet<AppUser> Users { get; set; }
         DbSet<ActiveBook> ActiveBooks { get; set; }
@@ -23,8 +24,7 @@ namespace BookActivity.Domain.Interfaces
         DbSet<BookOpinionLike> BookOpinionLikes { get; set; }
         DbSet<BookOpinionDislike> BookOpinionDislikes { get; set; }
         DatabaseFacade Database { get; }
-        Task SaveNotificationChangesAsync(CancellationToken cancellationToken = default);
-        Task SaveCommandChangesAsync(string savePoint = null, CancellationToken cancellationToken = default);
+        Task SaveCommandChangesAsync(CancellationToken cancellationToken = default);
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
         void ClearChangeTracker();
         EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;

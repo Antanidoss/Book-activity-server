@@ -1,62 +1,34 @@
-﻿using BookActivity.Domain.Models;
-using BookActivity.Infrastructure.Data.EF;
-using BookActivity.Shared.Models;
+using BookActivity.Domain.Models;
 using HotChocolate;
 using HotChocolate.Types;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.DependencyInjection;
 using System;
-using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
-namespace BookActivity.Infrastructure.Data.Graphql.Extensions
+namespace BookActivity.Infrastructure.Data.Graphql.Extensions;
+
+[ExtendObjectType(typeof(AppUser))]
+public sealed class UserExtensions
 {
-    [ExtendObjectType(typeof(AppUser))]
-    public sealed class UserExtensions
-    {
-        public int GetSubscribersCount([Parent] AppUser user, [FromServices] BookActivityContext context)
-        {
-            return context.Subscriptions.Count(s => s.SubscribedUserId == user.Id);
-        }
+    public async Task<int> GetSubscribersCount([Parent] AppUser user, UserSummaryDataLoader loader, CancellationToken ct) =>
+        (await loader.LoadAsync(user.Id, ct)).Subscribers;
 
-        public int GetSubscriptionsCount([Parent] AppUser user, [FromServices] BookActivityContext context)
-        {
-            return context.Subscriptions.Count(s => s.UserIdWhoSubscribed == user.Id);
-        }
+    public async Task<int> GetSubscriptionsCount([Parent] AppUser user, UserSummaryDataLoader loader, CancellationToken ct) =>
+        (await loader.LoadAsync(user.Id, ct)).Subscriptions;
 
-        public bool GetIsSubscribed([Parent] AppUser user, [FromServices] BookActivityContext context, [FromServices] IServiceProvider serviceProvider)
-        {
-            var curUser = serviceProvider.GetService<CurrentUser>();
+    public async Task<bool> GetIsSubscribed([Parent] AppUser user, UserSummaryDataLoader loader, CancellationToken ct) =>
+        (await loader.LoadAsync(user.Id, ct)).IsSubscribed;
 
-            if (curUser == null || user.Id == curUser.Id)
-                return false;
+    public async Task<bool> GetIsSubscription([Parent] AppUser user, UserSummaryDataLoader loader, CancellationToken ct) =>
+        (await loader.LoadAsync(user.Id, ct)).IsSubscription;
 
-            return context.Subscriptions.Any(s => s.SubscribedUserId == user.Id && s.UserIdWhoSubscribed == curUser.Id);
-        }
+    public async Task<int> GetBookOpinionCount([Parent] AppUser user, UserSummaryDataLoader loader, CancellationToken ct) =>
+        (await loader.LoadAsync(user.Id, ct)).Opinions;
 
-        public bool GetIsSubscription([Parent] AppUser user, [FromServices] BookActivityContext context, [FromServices] IServiceProvider serviceProvider)
-        {
-            var curUser = serviceProvider.GetService<CurrentUser>();
+    public async Task<int> GetActiveBookCount([Parent] AppUser user, UserSummaryDataLoader loader, CancellationToken ct) =>
+        (await loader.LoadAsync(user.Id, ct)).ActiveBooks;
 
-            if (curUser == null || user.Id == curUser.Id)
-                return false;
-
-            return context.Subscriptions.Any(s => s.SubscribedUserId == user.Id && s.UserIdWhoSubscribed == curUser.Id);
-        }
-
-        public int GetBookOpinionCount([Parent] AppUser user, [FromServices] BookActivityContext context)
-        {
-            return context.BookOpinions.Count(o => o.UserId == user.Id);
-        }
-
-        public int GetActiveBookCount([Parent] AppUser user, [FromServices] BookActivityContext context)
-        {
-            return context.ActiveBooks.Count(o => o.UserId == user.Id);
-        }
-
-        [BindMember(nameof(AppUser.AvatarImage))]
-        public string GetAvatarDataBase64([Parent] AppUser user)
-        {
-            return user.AvatarImage == null ? null : Convert.ToBase64String(user.AvatarImage);
-        }
-    }
+    [BindMember(nameof(AppUser.AvatarImage))]
+    public string GetAvatarDataBase64([Parent] AppUser user) =>
+        user.AvatarImage == null ? null : Convert.ToBase64String(user.AvatarImage);
 }

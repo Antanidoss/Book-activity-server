@@ -14,14 +14,7 @@ namespace BookActivity.Domain.Models.SendNotificationModels
 
         public readonly string FromUserAvatarDataBase64;
 
-        public NotificationModel(Guid notificationId, Guid toUserId, string messageNotification)
-        {
-            NotificationId = notificationId;
-            ToUserId = toUserId;
-            MessageNotification = messageNotification;
-        }
-
-        public NotificationModel(Guid notificationId, Guid toUserId, string messageNotification, Guid fromUserId, string fromUserAvatarDataBase64)
+        public NotificationModel(Guid notificationId, Guid toUserId, string messageNotification, Guid? fromUserId = null, string fromUserAvatarDataBase64 = null)
         {
             NotificationId = notificationId;
             ToUserId = toUserId;

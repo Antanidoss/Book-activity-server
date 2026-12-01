@@ -78,3 +78,7 @@ Each integration test creates uniquely named `BookActivityTest_<id>` databases i
 ---
 #### 3. If everything went well, then go to the website at http://localhost:5001/books
 
+
+## Надёжность и обновление схемы
+
+Изменения прогресса и уведомления используют транзакционную очередь SQL. Перед обновлением существующей установки прочитайте [порядок миграции и ограничения доставки](docs/reliability.md).

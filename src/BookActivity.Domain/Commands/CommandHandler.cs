@@ -1,6 +1,8 @@
-﻿using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Interfaces;
 using FluentValidation.Results;
 using System.Threading.Tasks;
+using System.Threading;
+using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Domain.Commands
 {
@@ -18,9 +20,17 @@ namespace BookActivity.Domain.Commands
             ValidationResult.Errors.Add(new ValidationFailure(string.Empty, mensagem));
         }
 
-        protected async Task<ValidationResult> Commit(IDbContext dbContext)
+        protected async Task<ValidationResult> Commit(IDbContext dbContext, CancellationToken cancellationToken = default)
         {
-            await dbContext.SaveCommandChangesAsync();
+            try
+            {
+                await dbContext.SaveCommandChangesAsync(cancellationToken: cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                dbContext.ClearChangeTracker();
+                AddError("The record changed. Reload it and try again.");
+            }
 
             return ValidationResult;
         }

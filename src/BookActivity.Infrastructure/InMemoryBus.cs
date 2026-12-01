@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Commands;
+using BookActivity.Domain.Commands;
 using BookActivity.Domain.Core;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Queries;
@@ -21,7 +21,8 @@ namespace BookActivity.Infrastructure
 
         public async Task PublishEventsAsync<T>(IEnumerable<T> events, CancellationToken cancellationToken = default) where T : Event
         {
-            await Parallel.ForEachAsync(events, cancellationToken, async (e, c) => await _mediator.Publish(e, c));
+            foreach (var domainEvent in events)
+                await _mediator.Publish(domainEvent, cancellationToken);
         }
 
         public async Task<ValidationResult> SendCommandAsync<T>(T command, CancellationToken cancellationToken = default) where T : Command

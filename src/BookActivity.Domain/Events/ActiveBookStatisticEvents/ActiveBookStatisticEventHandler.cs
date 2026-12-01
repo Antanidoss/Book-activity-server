@@ -1,7 +1,6 @@
-﻿using BookActivity.Domain.Cache;
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Constants;
 using BookActivity.Domain.Events.ActiveBookEvent;
-using BookActivity.Domain.Events.ActiveBookEvents;
 using MediatR;
 using MongoDB.Driver;
 using System;
@@ -12,7 +11,7 @@ using System.Threading.Tasks;
 namespace BookActivity.Domain.Events.ActiveBookStatisticEvents
 {
     internal sealed class ActiveBookStatisticEventHandler :
-        INotificationHandler<AddActiveBookAfterOperationEvent>,
+        INotificationHandler<AddActiveBookEvent>,
         INotificationHandler<UpdateActiveBookEvent>,
         INotificationHandler<RemoveActiveBookEvent>
     {
@@ -25,12 +24,12 @@ namespace BookActivity.Domain.Events.ActiveBookStatisticEvents
             _mongoDb = mongoDb;
         }
 
-        public Task Handle(AddActiveBookAfterOperationEvent notification, CancellationToken cancellationToken)
+        public Task Handle(AddActiveBookEvent notification, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             _cache.RemoveActiveBookStatistic(notification.UserId.Value);
-            _cache.RemoveActiveBookStatisticByDay(notification.UserId.Value, DateTime.Now.Date);
+            _cache.RemoveActiveBookStatisticByDay(notification.UserId.Value, notification.Timestamp.Date);
 
             return Task.CompletedTask;
         }
@@ -40,7 +39,7 @@ namespace BookActivity.Domain.Events.ActiveBookStatisticEvents
             cancellationToken.ThrowIfCancellationRequested();
 
             _cache.RemoveActiveBookStatistic(notification.UserId.Value);
-            _cache.RemoveActiveBookStatisticByDay(notification.UserId.Value, DateTime.Now.Date);
+            _cache.RemoveActiveBookStatisticByDay(notification.UserId.Value, notification.Timestamp.Date);
 
             return Task.CompletedTask;
         }

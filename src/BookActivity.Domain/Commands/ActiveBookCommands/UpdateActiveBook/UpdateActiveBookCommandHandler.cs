@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Constants;
+using BookActivity.Domain.Constants;
 using BookActivity.Domain.Events.ActiveBookEvent;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
@@ -6,7 +6,6 @@ using BookActivity.Domain.Specifications.ActiveBookSpecs;
 using FluentValidation.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using MongoDB.Driver;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -16,12 +15,10 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.UpdateActiveBook
         IRequestHandler<UpdateActiveBookCommand, ValidationResult>
     {
         private readonly IDbContext _efContext;
-        private readonly IMongoDatabase _mongoContext;
 
-        public UpdateActiveBookCommandHandler(IDbContext efContext, IMongoDatabase mongoContext)
+        public UpdateActiveBookCommandHandler(IDbContext efContext)
         {
             _efContext = efContext;
-            _mongoContext = mongoContext;
         }
 
         public async Task<ValidationResult> Handle(UpdateActiveBookCommand request, CancellationToken cancellationToken)
@@ -36,17 +33,24 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.UpdateActiveBook
             {
                 AddError(ValidationErrorConstants.GetEnitityNotFoundMessage(nameof(ActiveBook)));
 
-                return request.ValidationResult;
+                return ValidationResult;
             }
+
+            if (activeBook.UserId != request.UserId || request.NumberPagesRead < activeBook.NumberPagesRead || request.NumberPagesRead > activeBook.TotalNumberPages)
+            {
+                AddError("Invalid reading progress or access denied.");
+                return ValidationResult;
+            }
+            if (request.NumberPagesRead == activeBook.NumberPagesRead)
+                return ValidationResult;
 
             var prevNumberPagesRead = activeBook.NumberPagesRead;
             activeBook.NumberPagesRead = request.NumberPagesRead;
 
             UpdateActiveBookEvent updateActiveBookEvent = new(activeBook.Id, activeBook.NumberPagesRead, prevNumberPagesRead, request.UserId, activeBook.BookId);
-            activeBook.AddDomainEvent(updateActiveBookEvent);
-            await _mongoContext.GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook).InsertOneAsync(updateActiveBookEvent);
+            _efContext.OutboxMessages.Add(OutboxMessage.Create(updateActiveBookEvent));
 
-            return await Commit(_efContext);
+            return await Commit(_efContext, cancellationToken);
         }
     }
 }

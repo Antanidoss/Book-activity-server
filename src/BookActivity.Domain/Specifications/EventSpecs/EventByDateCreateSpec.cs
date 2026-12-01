@@ -17,7 +17,9 @@ namespace BookActivity.Domain.Specifications.EventSpecs
 
         public override Expression<Func<TEvent, bool>> ToExpression()
         {
-            return e => e.Timestamp.Truncate(DateTimeUnit.Year) == _dateCreated.Date.Truncate(DateTimeUnit.Year);
+            var start = DateTime.SpecifyKind(_dateCreated.Date, DateTimeKind.Utc);
+            var end = start.AddDays(1);
+            return e => e.Timestamp >= start && e.Timestamp < end;
         }
     }
 }

@@ -39,6 +39,7 @@ namespace BookActivity.Domain.Test.Commands.ActiveBookCommands.AddActiveBook
                 Assert.That(activeBook.BookId, Is.EqualTo(book.Id));
                 Assert.That(activeBook.UserId, Is.EqualTo(_currentUser.Id));
                 Assert.That(activeBook.TotalNumberPages, Is.EqualTo(580));
+                await serviceProvider.GetRequiredService<BookActivity.Infrastructure.Data.Outbox.OutboxDispatcher>().DispatchAsync();
                 var events = await serviceProvider.GetRequiredService<IMongoDatabase>()
                     .GetCollection<AddActiveBookEvent>(EventMessageTypeConstants.AddActiveBook)
                     .Find(x => x.BookId == book.Id).ToListAsync();

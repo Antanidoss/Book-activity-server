@@ -6,7 +6,6 @@ namespace BookActivity.Domain.Core
     public class Event : INotification
     {
         public Guid? UserId { get; private set; }
-        public virtual WhenCallHandler WhenCallHandler { get; }
         public DateTime Timestamp { get; private set; }
         public string MessageType { get; private set; }
         public Guid AggregateId { get; private set; }
@@ -33,9 +32,4 @@ namespace BookActivity.Domain.Core
         }
     }
 
-    public enum WhenCallHandler
-    {
-        BeforeSave,
-        AfterSave,
-    }
 }

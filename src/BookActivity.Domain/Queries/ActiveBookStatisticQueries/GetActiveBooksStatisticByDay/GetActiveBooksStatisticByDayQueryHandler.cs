@@ -35,28 +35,23 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
 
             var specification = new EventByUserIdSpec<UpdateActiveBookEvent>(request.AppUserId) & new EventByDateCreateSpec<UpdateActiveBookEvent>(request.Day);
 
-            activeBooksStatisticByDay = _mongoDbContext.GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook)
-                .AsQueryable()
-                .Where(specification)
-                .GroupBy(@event => @event.BookId)
-                .ToArray()
-                .Select(async groupping =>
+            var events = await MongoDB.Driver.Linq.MongoQueryable.ToListAsync(
+                _mongoDbContext.GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook)
+                    .AsQueryable().Where(specification), cancellationToken);
+            var totals = events.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.Sum(e => e.CountPagesRead));
+            var bookIds = totals.Keys.ToArray();
+            var books = await _efDbContext.Books.Where(b => bookIds.Contains(b.Id))
+                .Select(b => new { b.Id, b.Title }).ToDictionaryAsync(b => b.Id, cancellationToken);
+            activeBooksStatisticByDay = totals.Select(total =>
+            {
+                books.TryGetValue(total.Key, out var book);
+                return new ActiveBookStatisticByDay
                 {
-                    BookByIdSpec bookByIdSpec = new(groupping.Key);
-                    var book = await _efDbContext.Books
-                        .Where(bookByIdSpec)
-                        .Select(b => new { b.Id, b.Title })
-                        .FirstOrDefaultAsync();
-
-                    return new ActiveBookStatisticByDay
-                    {
-                        BookId = book?.Id,
-                        BookTitle = book?.Title,
-                        CountPagesRead = groupping.Sum(i => i.CountPagesRead)
-                    };
-                })
-                .Select(task => task.Result)
-                .ToArray();
+                    BookId = book?.Id,
+                    BookTitle = book?.Title,
+                    CountPagesRead = total.Value
+                };
+            }).ToArray();
 
             _cache.AddActiveBookStatisticByDay(request.AppUserId, request.Day, activeBooksStatisticByDay);
 

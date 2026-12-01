@@ -35,4 +35,7 @@
     <ProjectReference Include="..\BookActivity.Shared\BookActivity.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations/*.sql" />
+  </ItemGroup>
 </Project>

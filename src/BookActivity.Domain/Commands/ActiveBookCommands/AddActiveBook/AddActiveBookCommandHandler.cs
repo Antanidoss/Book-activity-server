@@ -1,13 +1,11 @@
-﻿using System.Threading;
+using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Constants;
 using BookActivity.Domain.Events.ActiveBookEvent;
-using BookActivity.Domain.Events.ActiveBookEvents;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using FluentValidation.Results;
 using MediatR;
-using MongoDB.Driver;
 
 namespace BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook
 {
@@ -15,12 +13,10 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook
         IRequestHandler<AddActiveBookCommand, ValidationResult>
     {
         private readonly IDbContext _efContext;
-        private readonly IMongoDatabase _mongoContext;
 
-        public AddActiveBookCommandHandler(IDbContext efContext, IMongoDatabase mongoContext)
+        public AddActiveBookCommandHandler(IDbContext efContext)
         {
             _efContext = efContext;
-            _mongoContext = mongoContext;
         }
 
         public async Task<ValidationResult> Handle(AddActiveBookCommand request, CancellationToken cancellationToken)
@@ -41,10 +37,10 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook
                 activeBook.BookId,
                 activeBook.UserId);
 
-            activeBook.AddDomainEvent(new AddActiveBookAfterOperationEvent(addActiveBookEvent));
-            await _mongoContext.GetCollection<AddActiveBookEvent>(EventMessageTypeConstants.AddActiveBook).InsertOneAsync(addActiveBookEvent);
+            activeBook.AddDomainEvent(addActiveBookEvent);
+            _efContext.OutboxMessages.Add(OutboxMessage.Create(addActiveBookEvent));
 
-            return await Commit(_efContext);
+            return await Commit(_efContext, cancellationToken);
         }
     }
 }

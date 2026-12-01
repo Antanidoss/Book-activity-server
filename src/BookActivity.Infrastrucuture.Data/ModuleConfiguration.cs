@@ -32,6 +32,8 @@ namespace BookActivity.Infrastructure.Data
         public IServiceCollection ConfigureDI(IServiceCollection services, IConfiguration configuration)
         {
             services.AddDbContext<BookActivityContext>();
+            services.AddScoped<Outbox.OutboxDispatcher>();
+            services.AddHostedService<Outbox.OutboxWorker>();
             services.AddScoped<IDbContext>(provider => provider.GetRequiredService<BookActivityContext>());
 
             services.AddIdentity<AppUser, AppRole>(option =>
@@ -83,6 +85,7 @@ namespace BookActivity.Infrastructure.Data
         {
             var context = serviceScope.ServiceProvider.GetRequiredService<IDbContext>() as DbContext;
             var dbCreated = context.Database.EnsureCreated();
+            SchemaMigrations.ApplyAsync((BookActivityContext)context).GetAwaiter().GetResult();
 
             if (dbCreated && context is BookActivityContext)
             {
@@ -103,6 +106,7 @@ namespace BookActivity.Infrastructure.Data
                 .ModifyRequestOptions(opt => opt.IncludeExceptionDetails = false)
                 .ModifyCostOptions(opt => opt.MaxFieldCost = 10000)
                 .AddQueryType(q => q.Name("Query"))
+                .AddDataLoader<BookActivity.Infrastructure.Data.Graphql.UserSummaryDataLoader>()
                 .AddType<BookQuery>()
                 .AddType<BookNoteQuery>()
                 .AddType<ActiveBookQuery>()
