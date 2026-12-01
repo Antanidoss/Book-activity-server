@@ -59,6 +59,10 @@ Authentication uses an HTTPS-only HttpOnly Identity cookie. Set `ClientAddress` 
 
 # Running tests
 
+## Catalog data
+
+The initial catalog is stored as JSON and cover files in `src/BookActivity.Initialization/SeedData/` and is included in build/publish output. New databases load it automatically. To add records to an existing database, run `dotnet run --project src/BookActivity.Api --no-launch-profile -- --import-catalog ./src/BookActivity.Initialization/SeedData` with the usual database configuration. Existing records are preserved. See [catalog import instructions](docs/catalog-import.md) for the format, image storage and reconciliation of older databases.
+
 ## Test execution
 
 Run `dotnet test BookActivity.sln` with PostgreSQL and MongoDB running. The defaults are in `src/BookActivity.Common.Test/appsettings.json`; override them with `ConnectionStrings__PostgresSQL` and `ConnectionStrings__EventStoreConnection` environment variables when needed. The PostgreSQL user needs permission to create and drop databases.

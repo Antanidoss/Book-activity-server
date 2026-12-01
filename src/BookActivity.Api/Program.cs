@@ -1,13 +1,38 @@
 using Serilog;
 using Serilog.Events;
+using BookActivity.Infrastructure.Data.EF;
+using BookActivity.Initialization;
 
 namespace BookActivity.Api
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task<int> Main(string[] args)
         {
+            if (args.FirstOrDefault() == "--import-catalog")
+            {
+                if (args.Length != 2)
+                {
+                    Console.Error.WriteLine("Usage: --import-catalog <directory containing authors.json, categories.json, books.json and covers/>");
+                    return 1;
+                }
+                try
+                {
+                    using var host = CreateHostBuilder(Array.Empty<string>()).Build();
+                    using var scope = host.Services.CreateScope();
+                    var context = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
+                    var count = await new CatalogImporter().ImportAsync(context, args[1]);
+                    Console.WriteLine($"Catalog imported: {count} books added. Existing records preserved.");
+                    return 0;
+                }
+                catch (Exception exception)
+                {
+                    Console.Error.WriteLine($"Catalog import failed: {exception.Message}");
+                    return 1;
+                }
+            }
             CreateHostBuilder(args).Build().Run();
+            return 0;
         }
 
         public static IHostBuilder CreateHostBuilder(string[] args) =>

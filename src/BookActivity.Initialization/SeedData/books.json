@@ -1,0 +1,150 @@
+[
+  {
+    "id": "134d1b35-5d4f-49e5-8237-9fcfb9e89bff",
+    "title": "CLR VIA C#",
+    "description": "Dig deep and master the intricacies of the common language runtime, C#, and .NET development. Led by programming expert Jeffrey Richter, a longtime consultant to the Microsoft .NET team - you’ll gain pragmatic insights for building robust, reliable, and responsive apps and components.",
+    "cover": "CLR VIA C#.jpg",
+    "authorIds": [
+      "955e4628-b457-44a2-9a87-0f61da85fc80"
+    ],
+    "categoryIds": [
+      "4ec911e1-d922-4956-8605-f3dfadb2b18b"
+    ]
+  },
+  {
+    "id": "f9e50aaf-4e5f-4e88-a9af-2d09c6bae7d5",
+    "title": "The House of Wolves",
+    "description": "Instant New York Times Bestseller! \r\n\r\nJames Patterson and Mike Lupica are the thriller dream team! Jenny Wolf’s murdered father leaves her in charge of a billion-dollar empire—and a family more ruthless than Succession's Roys and Yellowstone’s Duttons.\r\n \r\nThe Wolfs, the most powerful family in California, have a new head–thirty-six-year-old former high school teacher Jenny Wolf. \r\n\r\nThat means Jenny now runs the prestigious San Francisco Tribune.\r\n\r\nShe also controls the legendary pro football team, the Wolves.\r\n\r\nAnd she has a murdered father to avenge—if she can survive the killers all around her.\r\n\r\nAn unforgettable family drama by two writers at the top of their craft.",
+    "cover": "The House of Wolves.jpeg",
+    "authorIds": [
+      "e8804ab7-f23b-4822-96e8-5913c11f4acc",
+      "f94583e8-db1b-4328-a14e-cb1c5cb661ce"
+    ],
+    "categoryIds": [
+      "58ab6cc1-a649-4373-9b35-0de2bc887e57"
+    ]
+  },
+  {
+    "id": "baab0bb9-60f1-4377-87e9-45197e10be3b",
+    "title": "I Love You to the Moon and Back",
+    "description": "Show a child just how strong your love is every minute of the day! Features a \"To\" and \"From\" personalization page, making this sweet offering an ideal gift for baby showers, birthdays, and new parents. \r\n\r\nThe sun rises, and a bear and cub begin their day together. They splash in the water, climb mountains, watch the colorful lights in the shimmering sky, and play with friends. They show their love for each other by touching noses, chasing each other, and, of course, hugging and snuggling before bed. A sweet, gentle rhyme, perfect for sharing with a special little one that also includes a “To” and \"From” personalization page in the front of the book, making this heartwarming book an ideal gift.",
+    "cover": "I Love You to the Moon and Back.jpg",
+    "authorIds": [
+      "a147d54f-d60e-47b3-a549-bbf848d1a691"
+    ],
+    "categoryIds": [
+      "e4d62ca7-bcb1-4c32-97b5-42d036049451",
+      "d68ef489-4263-4ff2-a4c3-9478b09be278"
+    ]
+  },
+  {
+    "id": "5100fd1d-c133-497c-b1cf-b0aca939db7c",
+    "title": "Spare",
+    "description": "t was one of the most searing images of the twentieth century: two young boys, two princes, walking behind their mother’s coffin as the world watched in sorrow—and horror. As Princess Diana was laid to rest, billions wondered what Prince William and Prince Harry must be thinking and feeling—and how their lives would play out from that point on.",
+    "cover": "Spare.jpeg",
+    "authorIds": [
+      "e3cb541c-1e16-4e3c-9a9e-8e334ccf552a"
+    ],
+    "categoryIds": [
+      "e4d62ca7-bcb1-4c32-97b5-42d036049451",
+      "d68ef489-4263-4ff2-a4c3-9478b09be278"
+    ]
+  },
+  {
+    "id": "1b334f02-c587-439f-8975-629c510c9d69",
+    "title": "The Silent Patient",
+    "description": "Alicia Berenson’s life is seemingly perfect. A famous painter married to an in-demand fashion photographer, she lives in a grand house with big windows overlooking a park in one of London’s most desirable areas. One evening her husband Gabriel returns home late from a fashion shoot, and Alicia shoots him five times in the face, and then never speaks another word.\r\n\r\nAlicia’s refusal to talk, or give any kind of explanation, turns a domestic tragedy into something far grander, a mystery that captures the public imagination and casts Alicia into notoriety. The price of her art skyrockets, and she, the silent patient, is hidden away from the tabloids and spotlight at the Grove, a secure forensic unit in North London.\r\n\r\nTheo Faber is a criminal psychotherapist who has waited a long time for the opportunity to work with Alicia. His determination to get her to talk and unravel the mystery of why she shot her husband takes him down a twisting path into his own motivations―a search for the truth that threatens to consume him....",
+    "cover": "The Silent Patient.jpeg",
+    "authorIds": [
+      "b7e06af5-d36c-40ea-9a71-facfdae97a55"
+    ],
+    "categoryIds": [
+      "58ab6cc1-a649-4373-9b35-0de2bc887e57"
+    ]
+  },
+  {
+    "id": "19f85d70-79fb-437b-b91e-87ddfa795de2",
+    "title": "The Subtle Art of Not Giving a F*ck: A Counterintuitive",
+    "description": "In this generation-defining self-help guide, a superstar blogger cuts through the crap to show us how to stop trying to be \"positive\" all the time so that we can truly become better, happier people.",
+    "cover": "The Subtle Art of Not Giving.jpeg",
+    "authorIds": [
+      "10d0bba3-e9f2-46ec-9142-4d25fc3e5adc"
+    ],
+    "categoryIds": [
+      "58ab6cc1-a649-4373-9b35-0de2bc887e57"
+    ]
+  },
+  {
+    "id": "2fdabc0e-a83d-427e-b398-1d638c3db365",
+    "title": "A Man Called Ove: A Novel",
+    "description": "Meet Ove. He’s a curmudgeon—the kind of man who points at people he dislikes as if they were burglars caught outside his bedroom window. He has staunch principles, strict routines, and a short fuse. People call him “the bitter neighbor from hell.” But must Ove be bitter just because he doesn’t walk around with a smile plastered to his face all the time?",
+    "cover": "A Man Called Ove A Novel.jpg",
+    "authorIds": [
+      "0117d1c2-5740-4e76-b093-5aedf589b393",
+      "8026ace3-d89e-4465-b070-d3d980cf0625"
+    ],
+    "categoryIds": [
+      "58ab6cc1-a649-4373-9b35-0de2bc887e57"
+    ]
+  },
+  {
+    "id": "7a9e57f9-13b4-4b6e-9974-b392ccd9905a",
+    "title": "The Sea-Wolf",
+    "description": "The Sea-Wolf is a 1904 psychological adventure novel by American writer Jack London. The book's protagonist, Humphrey van Weyden, is a literary critic who is a survivor of an ocean collision and who comes under the dominance of Wolf Larsen, the powerful and amoral sea captain who rescues him.",
+    "cover": "The Sea-Wolf.jpg",
+    "authorIds": [
+      "ad9e4cbe-2844-4511-a3d4-002d0358805b"
+    ],
+    "categoryIds": [
+      "58ab6cc1-a649-4373-9b35-0de2bc887e57"
+    ]
+  },
+  {
+    "id": "3259e2d0-1195-43e9-bfd6-b1a942778e79",
+    "title": "Lady Tan's Circle of Women: A Novel Kindle Edition",
+    "description": "According to Confucius, “an educated woman is a worthless woman,” but Tan Yunxian—born into an elite family, yet haunted by death, separations, and loneliness—is being raised by her grandparents to be of use. Her grandmother is one of only a handful of female doctors in China, and she teaches Yunxian the pillars of Chinese medicine, the Four Examinations—looking, listening, touching, and asking—something a man can never do with a female patient.",
+    "cover": "Lady Tan's Circle of Women.jpg",
+    "authorIds": [
+      "dc722609-fc96-44db-bace-0be3c84d16c7"
+    ],
+    "categoryIds": [
+      "58ab6cc1-a649-4373-9b35-0de2bc887e57"
+    ]
+  },
+  {
+    "id": "625a564c-7dfa-4284-9782-80d309a462e3",
+    "title": "Good Night, Irene: A Novel Kindle Edition",
+    "description": "This “powerful, uplifting, and deeply personal novel” (Kristin Hannah, #1 NYT bestselling author of The Four Winds), at once “a heart-wrenching wartime drama” (Christina Baker Kline, #1 NYT bestselling author of Orphan Train) and “a moving and graceful tribute to heroic women” (Publishers Weekly, starred review), asks the question: What if a friendship forged on the front lines of war defines a life forever?",
+    "cover": "Good Night Irene.jpg",
+    "authorIds": [
+      "dfb898bc-b322-43e1-94ca-398d944788e9"
+    ],
+    "categoryIds": [
+      "58ab6cc1-a649-4373-9b35-0de2bc887e57"
+    ]
+  },
+  {
+    "id": "5065c311-c3b0-46b0-8855-1a68557861d1",
+    "title": "The Wager: A Tale of Shipwreck, Mutiny and Murder",
+    "description": "On January 28, 1742, a ramshackle vessel of patched-together wood and cloth washed up on the coast of Brazil. Inside were thirty emaciated men, barely alive, and they had an extraordinary tale to tell. They were survivors of His Majesty’s Ship the Wager, a British vessel that had left England in 1740 on a secret mission during an imperial war with Spain. While the Wager had been chasing a Spanish treasure-filled galleon known as “the prize of all the oceans,” it had wrecked on a desolate island off the coast of Patagonia. The men, after being marooned for months and facing starvation, built the flimsy craft and sailed for more than a hundred days, traversing nearly 3,000 miles of storm-wracked seas. They were greeted as heroes.",
+    "cover": "The Wager.jpg",
+    "authorIds": [
+      "76ca0263-3318-4a57-b563-0f5b16061c31"
+    ],
+    "categoryIds": [
+      "58ab6cc1-a649-4373-9b35-0de2bc887e57"
+    ]
+  },
+  {
+    "id": "6fb1c1b6-6d10-4824-9297-0a828186d436",
+    "title": "King: A Life Kindle Edition",
+    "description": "Vividly written and exhaustively researched, Jonathan Eig’s King: A Life is the first major biography in decades of the civil rights icon Martin Luther King Jr.—and the first to include recently declassified FBI files. In this revelatory new portrait of the preacher and activist who shook the world, the bestselling biographer gives us an intimate view of the courageous and often emotionally troubled human being who demanded peaceful protest for his movement but was rarely at peace with himself. He casts fresh light on the King family’s origins as well as MLK’s complex relationships with his wife, father, and fellow activists. King reveals a minister wrestling with his own human frailties and dark moods, a citizen hunted by his own government, and a man determined to fight for justice even if it proved to be a fight to the death. As he follows MLK from the classroom to the pulpit to the streets of Birmingham, Selma, and Memphis, Eig dramatically re-creates the journey of a man who recast American race relations and became our only modern-day founding father—as well as the nation’s most mourned martyr.",
+    "cover": "King a life.jpg",
+    "authorIds": [
+      "e553a99e-154d-467b-8f8e-06f7f8e741e5"
+    ],
+    "categoryIds": [
+      "58ab6cc1-a649-4373-9b35-0de2bc887e57"
+    ]
+  }
+]
