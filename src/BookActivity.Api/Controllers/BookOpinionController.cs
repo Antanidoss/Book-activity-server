@@ -22,11 +22,11 @@ namespace BookActivity.Api.Controllers
 
         [HttpPost(ApiConstants.AddBookOpinionMethod)]
         [DtoValidator]
-        public async Task AddBookOpinionAsync([FromBody] AddBookOpinionDto addBookOpinionDto)
+        public async Task<ActionResult> AddBookOpinionAsync([FromBody] AddBookOpinionDto addBookOpinionDto)
         {
             addBookOpinionDto.UserId = _currentUser.Id;
 
-            await _bookOpinionService.AddBookOpinionAsync(addBookOpinionDto);
+            return (await _bookOpinionService.AddBookOpinionAsync(addBookOpinionDto)).ToActionResult();
         }
 
         [HttpPost(ApiConstants.AddBookOpinionDislikeMethod)]

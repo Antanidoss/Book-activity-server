@@ -1,0 +1,45 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
+using FluentValidation.Results;
+using Microsoft.EntityFrameworkCore;
+
+namespace BookActivity.Domain.Commands.BookOpinionCommads;
+
+internal static class BookOpinionReaction
+{
+    public static async Task<ValidationResult> ChangeAsync(IDbContext db, Guid bookId, Guid authorId,
+        Guid userId, bool like, bool add, CancellationToken cancellationToken)
+    {
+        if (bookId == Guid.Empty || authorId == Guid.Empty || userId == Guid.Empty)
+            return new(new[] { new ValidationFailure("", "Book, review author and user are required.") });
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.AcquireLockAsync($"reaction:{bookId}:{authorId}:{userId}", cancellationToken);
+        if (add && !await db.BookOpinions.AnyAsync(o => o.BookId == bookId && o.UserId == authorId, cancellationToken))
+            return new(new[] { new ValidationFailure("", "Review not found.") });
+
+        var existingLike = await db.BookOpinionLikes.FirstOrDefaultAsync(
+            r => r.BookId == bookId && r.UserIdOpinion == authorId && r.UserIdWhoLike == userId, cancellationToken);
+        var existingDislike = await db.BookOpinionDislikes.FirstOrDefaultAsync(
+            r => r.BookId == bookId && r.UserIdOpinion == authorId && r.UserIdWhoDislike == userId, cancellationToken);
+
+        if (like)
+        {
+            if (add && existingDislike != null) db.BookOpinionDislikes.Remove(existingDislike);
+            if (add && existingLike == null) db.BookOpinionLikes.Add(new(bookId, authorId, userId));
+            if (!add && existingLike != null) db.BookOpinionLikes.Remove(existingLike);
+        }
+        else
+        {
+            if (add && existingLike != null) db.BookOpinionLikes.Remove(existingLike);
+            if (add && existingDislike == null) db.BookOpinionDislikes.Add(new(bookId, authorId, userId));
+            if (!add && existingDislike != null) db.BookOpinionDislikes.Remove(existingDislike);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new();
+    }
+}

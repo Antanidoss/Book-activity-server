@@ -1,48 +1,54 @@
-﻿version: "3.9"
-networks:
-  book-activity-network:
-    driver: bridge
 services:
-   backend:
-     image: anton11/book-activity-backend
-     environment:
-        - ASPNETCORE_ENVIRONMENT=Development
-        - "ConnectionStrings:EventStoreConnection=mongodb://mongo_db:27017"
-        - "ConnectionStrings:PostgresSQL=Host=postgres;Port=5432;Database=BookActivity;User id=postgres;Password=postgres"
-        - "ClientAddress=http://localhost:5001"
-     ports:
-         - 80:80
-     networks:
-        - book-activity-network
-     depends_on:
-        - postgres_db
-        - mongo_db
-   postgres_db:
-      container_name: postgres
-      image: postgres
-      environment:
-        POSTGRES_USER: postgres
-        POSTGRES_PASSWORD: postgres
-        POSTGRES_DB: BookActivity
-      networks:
-        - book-activity-network
-      volumes:
-        - postgres-data:/var/lib/postgressql/data
-   mongo_db:
-      container_name: mongo_db
-      image: mongo
-      networks:
-        - book-activity-network
-      volumes:
-        - mongodbdata:/var/lib/mongo/data
-      ports:
-        - "27017:27017"
-   client:
-      image: anton11/book-activity-client
-      ports:
-        - 5001:3000
-      environment:
-        - REACT_APP_SERVER_ADDRESS=http://localhost
+  postgres_db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: BookActivity
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d BookActivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  mongo_db:
+    image: mongo:8.0
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongodbdata:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 })"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  backend:
+    profiles: ["api"]
+    build: .
+    image: book-activity-backend:local
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: https://+:8443
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /https/server.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${HTTPS_CERT_PASSWORD:-}
+      DbProvider: PostgresSQL
+      ConnectionStrings__PostgresSQL: "Host=postgres_db;Port=5432;Database=BookActivity;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}"
+      ConnectionStrings__EventStoreConnection: mongodb://mongo_db:27017
+      ClientAddress: ${CLIENT_ADDRESS:-http://localhost:3000}
+    ports:
+      - "127.0.0.1:5001:8443"
+    volumes:
+      - ./.certs:/https:ro
+      - dataprotection:/root/.aspnet/DataProtection-Keys
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+      mongo_db:
+        condition: service_healthy
 volumes:
-   postgres-data:
-   mongodbdata:
+  postgres-data:
+  mongodbdata:
+  dataprotection:

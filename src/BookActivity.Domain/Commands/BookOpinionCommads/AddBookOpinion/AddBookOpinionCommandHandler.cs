@@ -1,32 +1,30 @@
-﻿using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using FluentValidation.Results;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace BookActivity.Domain.Commands.BookOpinionCommads.AddBookOpinion
+namespace BookActivity.Domain.Commands.BookOpinionCommads.AddBookOpinion;
+
+internal sealed class AddBookOpinionCommandHandler(IDbContext db) : IRequestHandler<AddBookOpinionCommand, ValidationResult>
 {
-    internal sealed class AddBookOpinionCommandHandler : CommandHandler,
-        IRequestHandler<AddBookOpinionCommand, ValidationResult>
-
+    public async Task<ValidationResult> Handle(AddBookOpinionCommand request, CancellationToken cancellationToken)
     {
-        private readonly IDbContext _efContext;
+        if (!request.IsValid()) return request.ValidationResult;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.AcquireLockAsync($"opinion:{request.BookId}:{request.UserId}", cancellationToken);
+        if (!await db.Books.AnyAsync(b => b.Id == request.BookId, cancellationToken))
+            return new(new[] { new ValidationFailure(nameof(request.BookId), "Book not found.") });
+        var existing = await db.BookOpinions.FirstOrDefaultAsync(o => o.BookId == request.BookId && o.UserId == request.UserId, cancellationToken);
+        if (existing != null)
+            return existing.Grade == request.Grade && existing.Description == request.Descriptions
+                ? new() : new(new[] { new ValidationFailure("", "You already reviewed this book.") });
 
-        public AddBookOpinionCommandHandler(IDbContext efContext)
-        {
-            _efContext = efContext;
-        }
-
-        public async Task<ValidationResult> Handle(AddBookOpinionCommand request, CancellationToken cancellationToken)
-        {
-            if (!request.IsValid())
-                return request.ValidationResult;
-
-            BookOpinion bookOpinion = new(request.Grade, request.Descriptions, request.UserId, request.BookId);
-            await _efContext.BookOpinions.AddAsync(bookOpinion);
-
-            return await Commit(_efContext);
-        }
+        db.BookOpinions.Add(new(request.Grade, request.Descriptions, request.UserId, request.BookId));
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new();
     }
 }

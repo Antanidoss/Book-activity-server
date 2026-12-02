@@ -149,12 +149,16 @@ public class ReliabilityTests : BaseTest
             await db.SaveChangesAsync();
         });
         _hub.Setup(h => h.SendAsync(It.IsAny<NotificationModel>())).ThrowsAsync(new IOException("offline"));
-        Assert.ThrowsAsync<IOException>(async () => await WithServicesAsync(async (services, _) =>
-            await services.GetRequiredService<OutboxDispatcher>().DispatchAsync()));
+        await WithServicesAsync(async (services, _) =>
+            await services.GetRequiredService<OutboxDispatcher>().DispatchAsync());
         _hub.Setup(h => h.SendAsync(It.IsAny<NotificationModel>())).Returns(Task.CompletedTask);
         await WithServicesAsync(async (services, db) =>
         {
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(2));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+            var pending = await db.OutboxMessages.SingleAsync();
+            Assert.That(pending.Attempts, Is.EqualTo(1));
+            pending.NextAttemptAt = null;
+            await db.SaveChangesAsync();
             await services.GetRequiredService<OutboxDispatcher>().DispatchAsync();
             var collection = services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(
                 EventMessageTypeConstants.UpdateActiveBook);

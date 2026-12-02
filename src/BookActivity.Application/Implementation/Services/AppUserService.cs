@@ -41,8 +41,6 @@ namespace BookActivity.Application.Implementation.Services
 
         public async Task<ValidationResult> SubscribeAsync(Guid currentUserId, Guid subscribedUserId)
         {
-            CommonValidator.ThrowExceptionIfEmpty(currentUserId, nameof(currentUserId));
-            CommonValidator.ThrowExceptionIfEmpty(subscribedUserId, nameof(subscribedUserId));
 
             SubscribeAppUserCommand subscribeAppUserCommand = new(subscribedUserId, currentUserId);
 
@@ -51,8 +49,6 @@ namespace BookActivity.Application.Implementation.Services
 
         public async Task<ValidationResult> UnsubscribeAsync(Guid currentUserId, Guid unsubscribedUserId)
         {
-            CommonValidator.ThrowExceptionIfEmpty(currentUserId, nameof(currentUserId));
-            CommonValidator.ThrowExceptionIfEmpty(unsubscribedUserId, nameof(unsubscribedUserId));
 
             UnsubscribeAppUserCommand subscribeAppUserCommand = new(unsubscribedUserId, currentUserId);
 

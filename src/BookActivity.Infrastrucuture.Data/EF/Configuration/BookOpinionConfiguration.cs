@@ -9,7 +9,7 @@ namespace BookActivity.Infrastructure.Data.EF.Configuration
         public void Configure(EntityTypeBuilder<BookOpinion> builder)
         {
             builder.Property(o => o.Description).HasMaxLength(1000).IsRequired();
-            builder.Property(o => o.Grade).HasMaxLength(BookOpinion.GradeMax);
+            builder.ToTable(t => t.HasCheckConstraint("CK_BookOpinions_Grade", "\"Grade\" >= 0 AND \"Grade\" <= 5"));
             builder.Ignore(s => s.Id).HasKey(o => new { o.BookId, o.UserId });
 
             builder.HasMany(o => o.Likes)

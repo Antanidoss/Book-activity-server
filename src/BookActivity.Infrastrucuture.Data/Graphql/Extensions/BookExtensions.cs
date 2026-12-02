@@ -1,55 +1,34 @@
-﻿using BookActivity.Domain.Models;
-using BookActivity.Infrastructure.Data.EF;
+using Microsoft.Extensions.DependencyInjection;
+using BookActivity.Domain.Models;
 using BookActivity.Shared.Models;
 using HotChocolate;
-using HotChocolate.Data;
 using HotChocolate.Types;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using System;
-using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
-namespace BookActivity.Infrastructure.Data.Graphql.Extensions
+namespace BookActivity.Infrastructure.Data.Graphql.Extensions;
+
+[ExtendObjectType(typeof(Book))]
+public sealed class BookExtensions
 {
-    [ExtendObjectType(typeof(Book))]
-    public sealed class BookExtensions
-    {
-        public bool GetIsActiveBook([Parent] Book book, [FromServices] BookActivityContext context, [FromServices] IServiceProvider serviceProvider)
-        {
-            var user = serviceProvider.GetService(typeof(CurrentUser)) as CurrentUser;
-            if (user == null)
-                return false;
+    public async Task<bool> GetIsActiveBook([Parent(requires: nameof(Book.Id))] Book book, BookSummaryDataLoader loader,
+        [Service] IServiceProvider services, CancellationToken ct) =>
+        (await loader.LoadAsync(new BookSummaryKey(book.Id, services.GetService<CurrentUser>()?.Id), ct)).IsActive;
 
-            return context.ActiveBooks.Any(a => a.UserId == user.Id && a.BookId == book.Id);
-        }
+    [BindMember(nameof(Book.ImageData))]
+    public string GetImageDataBase64([Parent] Book book) =>
+        book.ImageData == null ? null : Convert.ToBase64String(book.ImageData);
 
-        [BindMember(nameof(Book.ImageData))]
-        public string GetImageDataBase64([Parent] Book book)
-        {
-            return Convert.ToBase64String(book.ImageData);
-        }
+    public async Task<float> GetAverageRating([Parent(requires: nameof(Book.Id))] Book book, BookSummaryDataLoader loader,
+        [Service] IServiceProvider services, CancellationToken ct) =>
+        (await loader.LoadAsync(new BookSummaryKey(book.Id, services.GetService<CurrentUser>()?.Id), ct)).Rating;
 
-        public float GetAverageRating([Service] BookActivityContext context, [Parent] Book book)
-        {
-            return context.Books
-                .Include(r => r.BookOpinions)
-                .Where(b => b.Id == book.Id)
-                .Select(b => b.GetAverageRating())
-                .First();
-        }
+    public async Task<bool> GetHasOpinion([Parent(requires: nameof(Book.Id))] Book book, BookSummaryDataLoader loader,
+        [Service] IServiceProvider services, Guid? userId, CancellationToken ct) =>
+        (await loader.LoadAsync(new BookSummaryKey(book.Id, userId ?? services.GetService<CurrentUser>()?.Id), ct)).HasOpinion;
 
-        public bool GetHasOpinion([Service] BookActivityContext context, [Parent] Book book, [FromServices] IServiceProvider serviceProvider, Guid? userId)
-        {
-            userId = userId ?? serviceProvider.GetService<CurrentUser>()?.Id;
-
-            return userId != null && context.Books
-                .Any(b => b.Id == book.Id && b.BookOpinions.Any(o => o.UserId == userId.Value));
-        }
-
-        public int GetBookOpinionsCount([Service] BookActivityContext context, [Parent] Book book)
-        {
-            return context.BookOpinions.Count(b => b.BookId == book.Id);
-        }
-    }
+    public async Task<int> GetBookOpinionsCount([Parent(requires: nameof(Book.Id))] Book book, BookSummaryDataLoader loader,
+        [Service] IServiceProvider services, CancellationToken ct) =>
+        (await loader.LoadAsync(new BookSummaryKey(book.Id, services.GetService<CurrentUser>()?.Id), ct)).Opinions;
 }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System;
 using System.Linq;
 using System.Threading;
@@ -18,41 +19,74 @@ using Newtonsoft.Json;
 namespace BookActivity.Infrastructure.Data.Outbox;
 
 public sealed class OutboxDispatcher(BookActivityContext db, IMongoDatabase mongo,
-    IMediatorHandler mediator, INotificationsHub hub)
+    IMediatorHandler mediator, INotificationsHub hub, ILogger<OutboxDispatcher> logger)
 {
     public async Task<int> DispatchAsync(CancellationToken cancellationToken = default)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        // Serialize consumers across API instances so a delayed update cannot follow a deletion.
-        await DatabaseLock.AcquireAsync(db, 72431001, cancellationToken);
-        var messages = await db.OutboxMessages.OrderBy(m => m.Id).Take(100).ToListAsync(cancellationToken);
-        foreach (var message in messages)
+        var attempted = 0;
+        while (attempted < 100)
         {
-            switch (message.MessageType)
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await DatabaseLock.AcquireAsync(db, 72431001, cancellationToken);
+            var now = DateTime.UtcNow;
+            var message = await db.OutboxMessages
+                .Where(m => (m.NextAttemptAt == null || m.NextAttemptAt <= now) &&
+                    !db.OutboxMessages.Any(earlier => earlier.StreamKey == m.StreamKey && earlier.Id < m.Id))
+                .OrderBy(m => m.Id).FirstOrDefaultAsync(cancellationToken);
+            if (message == null) break;
+            attempted++;
+            try
             {
-                case nameof(AddActiveBookEvent):
-                    await StoreAsync(message, EventMessageTypeConstants.AddActiveBook, cancellationToken);
-                    break;
-                case nameof(UpdateActiveBookEvent):
-                    await StoreAsync(message, EventMessageTypeConstants.UpdateActiveBook, cancellationToken);
-                    await mediator.PublishEventsAsync(new[] { BsonSerializer.Deserialize<UpdateActiveBookEvent>(message.Payload) }, cancellationToken);
-                    break;
-                case nameof(RemoveActiveBookEvent):
-                    await mediator.PublishEventsAsync(new[] { BsonSerializer.Deserialize<RemoveActiveBookEvent>(message.Payload) }, cancellationToken);
-                    break;
-                case nameof(NotificationModel):
-                    var notification = JsonConvert.DeserializeObject<NotificationModel>(message.Payload);
-                    if (await db.Notifications.AnyAsync(n => n.Id == notification.NotificationId, cancellationToken))
-                        await hub.SendAsync(notification);
-                    break;
-                default:
-                    throw new InvalidOperationException($"Unknown outbox message: {message.MessageType}");
+                await DeliverAsync(message, cancellationToken);
+                db.OutboxMessages.Remove(message);
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
-            db.OutboxMessages.Remove(message);
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                await transaction.DisposeAsync();
+                db.ClearChangeTracker();
+                await using var retryTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                await DatabaseLock.AcquireAsync(db, 72431001, cancellationToken);
+                var pending = await db.OutboxMessages.FindAsync(new object[] { message.Id }, cancellationToken);
+                if (pending != null)
+                {
+                    pending.Attempts++;
+                    pending.LastError = error.GetType().Name;
+                    pending.NextAttemptAt = DateTime.UtcNow.AddSeconds(Math.Min(300, Math.Pow(2, Math.Min(pending.Attempts, 9))));
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+                await retryTransaction.CommitAsync(cancellationToken);
+                logger.LogError(error, "Outbox message {MessageId} failed; its stream waits for retry", message.Id);
+            }
+            db.ClearChangeTracker();
         }
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return messages.Count;
+        return attempted;
+    }
+
+    private async Task DeliverAsync(OutboxMessage message, CancellationToken cancellationToken)
+    {
+        switch (message.MessageType)
+        {
+            case nameof(AddActiveBookEvent):
+                await StoreAsync(message, EventMessageTypeConstants.AddActiveBook, cancellationToken);
+                break;
+            case nameof(UpdateActiveBookEvent):
+                await StoreAsync(message, EventMessageTypeConstants.UpdateActiveBook, cancellationToken);
+                await mediator.PublishEventsAsync(new[] { BsonSerializer.Deserialize<UpdateActiveBookEvent>(message.Payload) }, cancellationToken);
+                break;
+            case nameof(RemoveActiveBookEvent):
+                await mediator.PublishEventsAsync(new[] { BsonSerializer.Deserialize<RemoveActiveBookEvent>(message.Payload) }, cancellationToken);
+                break;
+            case nameof(NotificationModel):
+                var notification = JsonConvert.DeserializeObject<NotificationModel>(message.Payload);
+                if (await db.Notifications.AnyAsync(n => n.Id == notification.NotificationId, cancellationToken))
+                    await hub.SendAsync(notification).WaitAsync(cancellationToken);
+                break;
+            default:
+                throw new InvalidOperationException($"Unknown outbox message: {message.MessageType}");
+        }
     }
 
     private Task StoreAsync(OutboxMessage message, string collection, CancellationToken cancellationToken)

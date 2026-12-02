@@ -82,6 +82,9 @@ namespace BookActivity.Infrastructure.Data.EF
             return await base.SaveChangesAsync(cancellationToken);
         }
 
+        public Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default) =>
+            DatabaseLock.AcquireAsync(this, resource, cancellationToken);
+
         public void ClearChangeTracker()
         {
             ChangeTracker.Clear();
@@ -94,6 +97,9 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<ActiveBook>().Property(b => b.NumberPagesRead).IsConcurrencyToken();
             builder.Entity<OutboxMessage>().Property(m => m.MessageType).HasMaxLength(100).IsRequired();
             builder.Entity<OutboxMessage>().Property(m => m.Payload).IsRequired();
+            builder.Entity<OutboxMessage>().Property(m => m.StreamKey).HasMaxLength(200).IsRequired();
+            builder.Entity<OutboxMessage>().Property(m => m.LastError).HasMaxLength(1000);
+            builder.Entity<OutboxMessage>().HasIndex(m => new { m.StreamKey, m.Id });
 
             builder.ApplyConfiguration(new AppUserConfiguration());
             builder.ApplyConfiguration(new SubscriptionConfiguration());

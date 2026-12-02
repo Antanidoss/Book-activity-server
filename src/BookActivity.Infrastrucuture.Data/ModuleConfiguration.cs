@@ -107,6 +107,7 @@ namespace BookActivity.Infrastructure.Data
                 .ModifyCostOptions(opt => opt.MaxFieldCost = 10000)
                 .AddQueryType(q => q.Name("Query"))
                 .AddDataLoader<BookActivity.Infrastructure.Data.Graphql.UserSummaryDataLoader>()
+                .AddDataLoader<BookActivity.Infrastructure.Data.Graphql.BookSummaryDataLoader>()
                 .AddType<BookQuery>()
                 .AddType<BookNoteQuery>()
                 .AddType<ActiveBookQuery>()

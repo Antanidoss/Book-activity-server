@@ -24,6 +24,7 @@ namespace BookActivity.Domain.Interfaces
         DbSet<BookOpinionLike> BookOpinionLikes { get; set; }
         DbSet<BookOpinionDislike> BookOpinionDislikes { get; set; }
         DatabaseFacade Database { get; }
+        Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default);
         Task SaveCommandChangesAsync(CancellationToken cancellationToken = default);
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
         void ClearChangeTracker();
