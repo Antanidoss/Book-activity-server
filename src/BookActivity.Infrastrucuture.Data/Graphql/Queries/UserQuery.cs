@@ -20,6 +20,14 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
             return context.Users;
         }
 
+        [UseOffsetPaging(IncludeTotalCount = true)]
+        public IQueryable<AppUser> GetFollowUsers([Service] BookActivityContext context, Guid userId, bool followers)
+        {
+            return followers
+                ? context.Subscriptions.Where(s => s.SubscribedUserId == userId).Select(s => s.UserWhoSubscribed).OrderBy(u => u.Id)
+                : context.Subscriptions.Where(s => s.UserIdWhoSubscribed == userId).Select(s => s.SubscribedUser).OrderBy(u => u.Id);
+        }
+
         public AppUser GetUserById([Service] BookActivityContext context, Guid userId)
         {
             return context.Users.FirstOrDefault(new AppUserByIdSpec(userId));
