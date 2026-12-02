@@ -221,4 +221,54 @@ public class SessionTests : BaseTest
             Assert.CatchAsync<OperationCanceledException>(async () => await Receive(socket, noDelivery.Token));
         });
     }
+    [Test]
+    public async Task ReaderHttpWorkflowRequiresAuthenticationAndPersistsProgress()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<BookActivity.Infrastructure.Data.EF.BookActivityContext>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            await db.SaveChangesAsync();
+            string path = $"/api/reader/{active.Id}";
+            Assert.That((await client.GetAsync(path + "/position")).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            await Login(client);
+            using var form = new MultipartFormDataContent();
+            form.Add(new ByteArrayContent(Encoding.ASCII.GetBytes("%PDF-1.7\n")), "file", "book.pdf");
+            var uploaded = await client.PostAsync(path + "/file", form);
+            Assert.That(uploaded.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var state = await client.GetFromJsonAsync<System.Text.Json.JsonElement>(path + "/position");
+            var fileVersion = state.GetProperty("version").GetGuid();
+            var positionVersion = state.GetProperty("positionVersion").GetGuid();
+            var saved = await client.PutAsJsonAsync(path + "/position", new { fileVersion, positionVersion, position = "page:25", fraction = 0.25, page = 25 });
+            Assert.That(saved.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            db.ChangeTracker.Clear();
+            Assert.That((await db.ActiveBooks.FindAsync(active.Id)).NumberPagesRead, Is.EqualTo(25));
+            Assert.That((await client.GetAsync(path + "/file?version=" + fileVersion)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var note = await client.PostAsJsonAsync(path + "/notes", new { text = "Private thought", fileVersion, position = "page:25" });
+            Assert.That(note.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var created = await note.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            var noteId = created.GetProperty("id").GetGuid();
+            var noteVersion = created.GetProperty("version").GetGuid();
+            var edit = new { text = "Edited private thought", fileVersion, position = "page:25", version = noteVersion };
+            Assert.That((await client.PutAsJsonAsync(path + "/notes/" + noteId, edit)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That((await client.PutAsJsonAsync(path + "/notes/" + noteId, edit)).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(await client.GetStringAsync(path + "/notes"), Does.Contain("Edited private thought"));
+            Assert.That((await client.DeleteAsync(path + "/file")).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await client.DeleteAsync(path + "/file?version=" + Guid.NewGuid())).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That((await client.GetAsync(path + "/file?version=" + fileVersion)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That((await client.DeleteAsync(path + "/file?version=" + fileVersion)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That((await client.GetAsync(path + "/file")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            Assert.That(await client.GetStringAsync(path + "/notes"), Does.Contain("Edited private thought"));
+            Assert.That((await client.DeleteAsync(path + "/notes/" + noteId)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await client.DeleteAsync(path + "/notes/" + noteId + "?version=" + noteVersion)).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            var list = await client.GetFromJsonAsync<System.Text.Json.JsonElement>(path + "/notes");
+            Assert.That(list.GetArrayLength(), Is.EqualTo(1));
+            var latestNoteVersion = list[0].GetProperty("version").GetGuid();
+            Assert.That((await client.DeleteAsync(path + "/notes/" + noteId + "?version=" + latestNoteVersion)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That((await client.GetFromJsonAsync<System.Text.Json.JsonElement>(path + "/notes")).GetArrayLength(), Is.Zero);
+        });
+    }
 }

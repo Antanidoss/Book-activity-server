@@ -21,6 +21,8 @@ namespace BookActivity.Infrastructure.Data.EF
         private const string _mSSQLProviderName = "MSSQL";
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
         public DbSet<Book> Books { get; set; }
+        public DbSet<ReaderFile> ReaderFiles { get; set; }
+        public DbSet<ReaderNote> ReaderNotes { get; set; }
         public DbSet<ActiveBook> ActiveBooks { get; set; }
         public DbSet<Category> Categories { get; set; }
         public DbSet<Author> Authors { get; set; }
@@ -92,6 +94,16 @@ namespace BookActivity.Infrastructure.Data.EF
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            builder.Entity<ReaderNote>().HasOne(n => n.ActiveBook).WithMany().HasForeignKey(n => n.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<ReaderNote>().Property(n => n.Text).HasMaxLength(30000).IsRequired();
+            builder.Entity<ReaderNote>().Property(n => n.Position).HasMaxLength(2048);
+            builder.Entity<ReaderNote>().Property(n => n.Version).IsConcurrencyToken();
+            builder.Entity<ReaderFile>().Property(f => f.PositionVersion).IsConcurrencyToken();
+            builder.Entity<ReaderFile>().Property(f => f.Position).HasMaxLength(2048);
+            builder.Entity<ReaderFile>().HasKey(f => f.ActiveBookId);
+            builder.Entity<ReaderFile>().HasOne(f => f.ActiveBook).WithOne().HasForeignKey<ReaderFile>(f => f.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<ReaderFile>().Property(f => f.FileName).HasMaxLength(255).IsRequired();
+            builder.Entity<ReaderFile>().Property(f => f.Content).IsRequired();
             builder.Ignore<ValidationResult>();
             builder.Ignore<Event>();
             builder.Entity<ActiveBook>().Property(b => b.NumberPagesRead).IsConcurrencyToken();

@@ -1,0 +1,122 @@
+using System.Diagnostics;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using BookActivity.Api.Controllers;
+using BookActivity.Common.Test;
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
+using BookActivity.Infrastructure.Data.EF;
+using BookActivity.Shared.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BookActivity.Domain.Test;
+
+public class ReaderPositionTests : BaseTest
+{
+    [Test]
+    public async Task SavesPositionAndProgressAtomicallyAndRejectsStaleOrForeignUpdates()
+    {
+        await WithServicesAsync(async (services, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1 } };
+            db.ReaderFiles.Add(file);
+            await db.SaveChangesAsync();
+            var mediator = services.GetRequiredService<IMediatorHandler>();
+            var controller = new ReaderPositionController(db, _currentUser, mediator);
+            var other = new ReaderPositionController(db, new CurrentUser { Id = Guid.NewGuid() }, mediator);
+            var first = new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:50", .3, 50);
+            Assert.That(await other.Put(active.Id, first, default), Is.InstanceOf<NotFoundResult>());
+            Assert.That(await controller.Put(active.Id, first, default), Is.InstanceOf<OkObjectResult>());
+            Assert.That(active.NumberPagesRead, Is.EqualTo(50));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+            Assert.That(await controller.Put(active.Id, first, default), Is.InstanceOf<ConflictResult>());
+            var savedVersion = await db.ReaderFiles.AsNoTracking().Where(f => f.ActiveBookId == active.Id).Select(f => f.PositionVersion).SingleAsync();
+            var backwards = new ReaderPositionController.PositionUpdate(file.Version, savedVersion, "page:20", .2);
+            Assert.That(await controller.Put(active.Id, backwards, default), Is.InstanceOf<OkObjectResult>());
+            Assert.That(active.NumberPagesRead, Is.EqualTo(50));
+            Assert.That(await db.ReaderFiles.AsNoTracking().Where(f => f.ActiveBookId == active.Id).Select(f => f.Position).SingleAsync(), Is.EqualTo("page:20"));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+        });
+    }
+    [Test]
+    public async Task SavingPositionNeverReadsTheFileContent()
+    {
+        await WithServicesAsync(async (services, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1, 2, 3 } };
+            db.ReaderFiles.Add(file);
+            await db.SaveChangesAsync();
+            var update = new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:50", .5, 50);
+            db.ChangeTracker.Clear();
+            using (var capture = new SqlCapture(db.Database.GetDbConnection().Database))
+            {
+                await WithServicesAsync(async (otherServices, otherContext) =>
+                {
+                    var controller = new ReaderPositionController((BookActivityContext)otherContext, _currentUser, otherServices.GetRequiredService<IMediatorHandler>());
+                    Assert.That(await controller.Put(active.Id, update, default), Is.InstanceOf<OkObjectResult>());
+                });
+                Assert.That(capture.Commands, Is.Not.Empty);
+                Assert.That(capture.Commands.Any(sql => sql.Contains("\"Content\"", StringComparison.OrdinalIgnoreCase)), Is.False,
+                    "Saving a reading position must not load or update the uploaded file contents.");
+            }
+            db.ChangeTracker.Clear();
+            Assert.That((await db.ReaderFiles.SingleAsync()).Content, Is.EqualTo(new byte[] { 1, 2, 3 }));
+        });
+    }
+
+    [Test]
+    public async Task ConcurrentPositionUpdatesSaveExactlyOneVersionAndOneProgressEvent()
+    {
+        await WithServicesAsync(async (_, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 8, 9 } };
+            db.ReaderFiles.Add(file);
+            await db.SaveChangesAsync();
+            var first = new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:40", .4, 40);
+            var second = new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:50", .5, 50);
+            await WithServicesAsync(async (services1, context1) => await WithServicesAsync(async (services2, context2) =>
+            {
+                var a = new ReaderPositionController((BookActivityContext)context1, _currentUser, services1.GetRequiredService<IMediatorHandler>());
+                var b = new ReaderPositionController((BookActivityContext)context2, _currentUser, services2.GetRequiredService<IMediatorHandler>());
+                var outcomes = await Task.WhenAll(a.Put(active.Id, first, default), b.Put(active.Id, second, default));
+                Assert.That(outcomes.Count(result => result is OkObjectResult), Is.EqualTo(1));
+                Assert.That(outcomes.Count(result => result is ConflictResult), Is.EqualTo(1));
+            }));
+            db.ChangeTracker.Clear();
+            var saved = await db.ReaderFiles.SingleAsync();
+            var progress = (await db.ActiveBooks.SingleAsync()).NumberPagesRead;
+            Assert.That(saved.Position, Is.EqualTo($"page:{progress}"));
+            Assert.That(progress, Is.AnyOf(40, 50));
+            Assert.That(saved.Content, Is.EqualTo(new byte[] { 8, 9 }));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+        });
+    }
+
+    internal sealed class SqlCapture : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object>>, IDisposable
+    {
+        private readonly string _database;
+        private readonly List<IDisposable> _subscriptions = new();
+        private readonly IDisposable _all;
+        public List<string> Commands { get; } = new();
+        public SqlCapture(string database) { _database = database; _all = DiagnosticListener.AllListeners.Subscribe(this); }
+        public void OnNext(DiagnosticListener listener) { if (listener.Name == "Microsoft.EntityFrameworkCore") _subscriptions.Add(listener.Subscribe(this)); }
+        public void OnNext(KeyValuePair<string, object> value)
+        {
+            if (value.Value is CommandExecutedEventData data && data.Command.Connection?.Database == _database)
+                Commands.Add(data.Command.CommandText);
+        }
+        public void OnCompleted() { }
+        public void OnError(Exception error) { }
+        public void Dispose() { _all.Dispose(); foreach (var subscription in _subscriptions) subscription.Dispose(); }
+    }
+}
