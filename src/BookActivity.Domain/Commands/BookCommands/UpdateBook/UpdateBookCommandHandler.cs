@@ -1,5 +1,6 @@
 ﻿using BookActivity.Domain.Events.BookEvents;
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
 using BookActivity.Domain.Specifications.BookSpecs;
 using FluentValidation.Results;
 using MediatR;
@@ -27,10 +28,41 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
                 return request.ValidationResult;
 
             BookByIdSpec bookByIdSpec = new(request.BookId);
-            var book = await _efContext.Books.FirstOrDefaultAsync(bookByIdSpec);
+            var book = await _efContext.Books.Include(b => b.BookAuthors).Include(b => b.BookCategories)
+                .FirstOrDefaultAsync(bookByIdSpec, cancellationToken);
 
             if (book == null)
                 throw new Exception();
+
+            var authorIds = request.AuthorIds?.Distinct().ToArray();
+            var categoryIds = request.CategoryIds?.Distinct().ToArray();
+            if (authorIds != null && (authorIds.Length == 0 || await _efContext.Authors.CountAsync(a => authorIds.Contains(a.Id), cancellationToken) != authorIds.Length))
+            {
+                AddError("Select valid authors.");
+                return ValidationResult;
+            }
+            if (categoryIds != null && (categoryIds.Length == 0 || await _efContext.Categories.CountAsync(c => categoryIds.Contains(c.Id), cancellationToken) != categoryIds.Length))
+            {
+                AddError("Select valid categories.");
+                return ValidationResult;
+            }
+            if (authorIds != null)
+            {
+                foreach (var author in book.BookAuthors.Where(a => !authorIds.Contains(a.AuthorId)).ToArray())
+                    _efContext.Entry(author).State = EntityState.Deleted;
+                foreach (var id in authorIds.Where(id => !book.BookAuthors.Any(a => a.AuthorId == id)))
+                    _efContext.Entry(new BookAuthor(book.Id, id)).State = EntityState.Added;
+            }
+            if (categoryIds != null)
+            {
+                foreach (var category in book.BookCategories.Where(c => !categoryIds.Contains(c.CategoryId)).ToArray())
+                    _efContext.Entry(category).State = EntityState.Deleted;
+                foreach (var id in categoryIds.Where(id => !book.BookCategories.Any(c => c.CategoryId == id)))
+                {
+                    var category = new BookCategory(id) { BookId = book.Id };
+                    _efContext.Entry(category).State = EntityState.Added;
+                }
+            }
 
             if (!string.IsNullOrEmpty(request.Title))
                 book.Title = request.Title;

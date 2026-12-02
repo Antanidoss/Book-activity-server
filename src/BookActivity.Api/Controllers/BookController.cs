@@ -37,8 +37,9 @@ namespace BookActivity.Api.Controllers
 
         [HttpPut(ApiConstants.UpdateBookMethod)]
         [DtoValidator]
-        public async Task<ActionResult> UpdateBookAsync(UpdateBookDto updateBookModel)
+        public async Task<ActionResult> UpdateBookAsync([FromBody] UpdateBookDto updateBookModel)
         {
+            updateBookModel.UserId = _currentUser.Id;
             return (await _bookService.UpdateBookAsync(updateBookModel)).ToActionResult();
         }
     }

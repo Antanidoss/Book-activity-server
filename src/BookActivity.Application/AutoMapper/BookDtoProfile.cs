@@ -11,7 +11,10 @@ namespace BookActivity.Application.AutoMapper
     {
         public BookDtoProfile()
         {
-            CreateMap<UpdateBookDto, UpdateBookCommand>();
+            CreateMap<UpdateBookDto, UpdateBookCommand>()
+                .ForMember(b => b.ImageData, conf => conf.MapFrom(b => b.Image))
+                .ForMember(b => b.AuthorIds, conf => conf.AllowNull())
+                .ForMember(b => b.CategoryIds, conf => conf.AllowNull());
 
             CreateMap<CreateBookDto, AddBookCommand>()
                 .ForMember(b => b.ImageData, conf => conf.MapFrom(b => b.Image.ConvertToBuffer()));
