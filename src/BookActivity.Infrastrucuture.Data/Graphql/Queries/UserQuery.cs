@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Models;
+using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using HotChocolate.Data;
 using HotChocolate.Types;
@@ -13,7 +13,6 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
     public class UserQuery
     {
         [UseOffsetPaging(IncludeTotalCount = true)]
-        [UseProjection]
         [UseFiltering]
         [UseSorting]
         public IQueryable<AppUser> GetUsers([Service] BookActivityContext context)

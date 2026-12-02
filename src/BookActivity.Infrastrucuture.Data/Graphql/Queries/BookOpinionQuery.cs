@@ -1,9 +1,10 @@
-﻿using BookActivity.Domain.Models;
+using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using HotChocolate.Data;
 using HotChocolate.Types;
 using HotChocolate;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries
 {
@@ -11,12 +12,11 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
     public class BookOpinionQuery
     {
         [UseOffsetPaging(IncludeTotalCount = true)]
-        [UseProjection]
         [UseFiltering]
         [UseSorting]
         public IQueryable<BookOpinion> GetBookOpinions([Service] BookActivityContext context)
         {
-            return context.BookOpinions;
+            return context.BookOpinions.Include(o => o.User);
         }
     }
 }
