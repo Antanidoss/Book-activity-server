@@ -86,3 +86,5 @@ Each integration test creates uniquely named `BookActivityTest_<id>` databases i
 ## Отзывы, очередь и Docker
 
 Проверки отзывов, повторные реакции/подписки, миграция 002 и актуальный Docker/CI описаны в [audit-fixes.md](docs/audit-fixes.md). Для существующего Docker-развёртывания сначала выполните описанное резервное копирование: исправление путей томов не переносит старые данные.
+
+GitHub Actions runs the solution tests with PostgreSQL and MongoDB on every push and on pull requests targeting `master`.
