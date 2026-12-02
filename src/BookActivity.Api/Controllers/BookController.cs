@@ -24,9 +24,9 @@ namespace BookActivity.Api.Controllers
 
         [HttpPost(ApiConstants.AddActiveBookMethod)]
         [DtoValidator]
-        public async Task AddBookAsync([FromForm] CreateBookDto createBookModel)
+        public async Task<ActionResult> AddBookAsync([FromForm] CreateBookDto createBookModel)
         {
-            await _bookService.AddActiveBookAsync(createBookModel);
+            return (await _bookService.AddActiveBookAsync(createBookModel)).ToActionResult();
         }
 
         [HttpDelete(ApiConstants.RemoveBookMethod)]
