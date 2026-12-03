@@ -21,6 +21,7 @@ public sealed class CatalogImporter
             ValidateText(author.FirstName, 50, $"Author {author.Id}: firstName");
             ValidateText(author.Surname, 50, $"Author {author.Id}: surname");
         }
+
         foreach (var category in categories)
             ValidateText(category.Title, 100, $"Category {category.Id}: title");
         ValidateUnique(categories.Select(c => c.Title), "category title");
@@ -40,6 +41,7 @@ public sealed class CatalogImporter
                 throw new InvalidDataException($"Book {book.Id}: missing or empty cover: {path}");
             coverPaths.Add(book.Id, path);
         }
+
         ValidateUnique(books.Select(b => b.Title), "book title");
 
         // Read metadata only: existing cover bytes can be much larger than the catalog itself.
@@ -78,13 +80,18 @@ public sealed class CatalogImporter
                     throw new InvalidDataException($"Book {book.Id}: cover became empty during import.");
                 context.Books.Add(new Book(book.Title, book.Description, image,
                     book.AuthorIds.Select(id => new BookAuthor(id)),
-                    book.CategoryIds.Select(id => new BookCategory(id)).ToArray()) { Id = book.Id });
+                    book.CategoryIds.Select(id => new BookCategory(id)).ToArray())
+                {
+                    Id = book.Id
+                });
             }
+
             await context.SaveChangesAsync();
             // Release each batch's image bytes while retaining the transaction for the whole import.
             context.ChangeTracker.Clear();
             count += batch.Length;
         }
+
         await transaction.CommitAsync();
         return count;
     }

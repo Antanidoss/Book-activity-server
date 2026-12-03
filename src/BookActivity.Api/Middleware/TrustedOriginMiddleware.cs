@@ -27,6 +27,7 @@ public sealed class TrustedOriginMiddleware
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
+
         await _next(context);
     }
 }

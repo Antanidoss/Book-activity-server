@@ -2,8 +2,10 @@ using Microsoft.AspNetCore.Authorization;
 using BookActivity.Api.Attributes;
 using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
-using BookActivity.Application.Interfaces.Services;
+using AutoMapper;
 using BookActivity.Application.Models.Dto.Create;
+using BookActivity.Domain.Commands.BookNoteCommands.AddBookNote;
+using BookActivity.Domain.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookActivity.Api.Controllers
@@ -12,18 +14,22 @@ namespace BookActivity.Api.Controllers
     [Authorize]
     public sealed class BookNoteController : BaseController
     {
-        private readonly IBookNoteService _bookNoteService;
+        private readonly IMediatorHandler _mediator;
+        private readonly IMapper _mapper;
 
-        public BookNoteController(IBookNoteService bookNoteService)
+        public BookNoteController(IMediatorHandler mediator, IMapper mapper)
         {
-            _bookNoteService = bookNoteService;
+            _mediator = mediator;
+            _mapper = mapper;
         }
 
         [HttpPost(ApiConstants.AddBookNoteMethod)]
         [DtoValidator]
         public async Task<ActionResult> AddBookNote([FromBody] CreateBookNoteDto createBookNoteModel)
         {
-            return (await _bookNoteService.AddBookNoteAsync(createBookNoteModel)).ToActionResult();
+            createBookNoteModel.Validate();
+            var command = _mapper.Map<AddBookNoteCommand>(createBookNoteModel);
+            return (await _mediator.SendCommandAsync(command)).ToActionResult();
         }
     }
 }

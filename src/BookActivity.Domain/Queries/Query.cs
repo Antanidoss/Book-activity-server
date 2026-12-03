@@ -6,9 +6,15 @@ namespace BookActivity.Domain.Queries
 {
     public class Query<TResult> : IRequest<TResult>
     {
-        public DateTime Timestamp { get; private set; }
+        public DateTime Timestamp
+        {
+            get; private set;
+        }
 
-        public ValidationResult ValidationResult { get; set; }
+        public ValidationResult ValidationResult
+        {
+            get; set;
+        }
 
         protected Query()
         {

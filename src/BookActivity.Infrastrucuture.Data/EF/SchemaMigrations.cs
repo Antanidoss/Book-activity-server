@@ -26,6 +26,7 @@ public static class SchemaMigrations
             using var reader = new StreamReader(stream);
             await db.Database.ExecuteSqlRawAsync(await reader.ReadToEndAsync(cancellationToken), cancellationToken);
         }
+
         await using var command = db.Database.GetDbConnection().CreateCommand();
         command.Transaction = transaction.GetDbTransaction();
         command.CommandText = provider == "postgresql" ? "SELECT COUNT(*) FROM \"SchemaMigrations\" WHERE \"Version\" = 6" : "SELECT COUNT(*) FROM [SchemaMigrations] WHERE [Version] = 6";
@@ -48,6 +49,7 @@ public static class SchemaMigrations
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException) { /* Existing unreadable files keep their previous approximate progress. */ }
             }
+
             var epubs = await db.ReaderFiles.AsNoTracking().Where(file => file.FileName.ToLower().EndsWith(".epub"))
                 .Select(file => new { file.ActiveBookId, file.Position }).ToListAsync(cancellationToken);
             foreach (var epub in epubs)
@@ -56,17 +58,20 @@ public static class SchemaMigrations
                 await db.ActiveBooks.Where(book => book.Id == epub.ActiveBookId)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(book => book.ReadingFraction, 0).SetProperty(book => book.ProgressRestorePending, pending), cancellationToken);
             }
+
             var withoutFiles = await db.ActiveBooks.Where(book => !db.ReaderFiles.Any(file => file.ActiveBookId == book.Id)).ToListAsync(cancellationToken);
             var ids = withoutFiles.Select(book => book.Id).ToArray();
             var noteIds = db.BookNotes.Where(note => ids.Contains(note.ActiveBookId)).Select(note => note.Id);
             await db.Set<BookNoteLike>().Where(like => noteIds.Contains(like.BookNoteId)).ExecuteDeleteAsync(cancellationToken);
             await db.Set<BookNoteDislike>().Where(dislike => noteIds.Contains(dislike.BookNoteId)).ExecuteDeleteAsync(cancellationToken);
             await db.BookNotes.Where(note => ids.Contains(note.ActiveBookId)).ExecuteDeleteAsync(cancellationToken);
-            foreach (var book in withoutFiles) db.OutboxMessages.Add(OutboxMessage.Create(new RemoveActiveBookEvent(book.Id, book.UserId)));
+            foreach (var book in withoutFiles)
+                db.OutboxMessages.Add(OutboxMessage.Create(new RemoveActiveBookEvent(book.Id, book.UserId)));
             await db.ActiveBooks.Where(book => ids.Contains(book.Id)).ExecuteDeleteAsync(cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             await db.Database.ExecuteSqlRawAsync(provider == "postgresql" ? "INSERT INTO \"SchemaMigrations\" (\"Version\") VALUES (6)" : "INSERT INTO [SchemaMigrations] ([Version]) VALUES (6)", cancellationToken);
         }
+
         await transaction.CommitAsync(cancellationToken);
     }
 }

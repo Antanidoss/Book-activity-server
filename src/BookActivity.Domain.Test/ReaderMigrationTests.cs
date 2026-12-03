@@ -73,15 +73,19 @@ public class ReaderMigrationTests : BaseTest
             await db.Database.ExecuteSqlRawAsync("""CREATE TABLE IF NOT EXISTS "SchemaMigrations" ("Version" integer PRIMARY KEY); INSERT INTO "SchemaMigrations" ("Version") VALUES (6) ON CONFLICT DO NOTHING;""");
             var book = await DbDataCreator.CreateBookAsync(db);
             var active = new ActiveBook(100, 42, book.Id, _currentUser.Id);
-            db.ActiveBooks.Add(active); await db.SaveChangesAsync();
+            db.ActiveBooks.Add(active);
+            await db.SaveChangesAsync();
             await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "ActiveBooks" DROP COLUMN "ReadingFraction"; ALTER TABLE "ActiveBooks" ALTER COLUMN "TotalNumberPages" SET NOT NULL;""");
-            await SchemaMigrations.ApplyAsync(db); await SchemaMigrations.ApplyAsync(db);
+            await SchemaMigrations.ApplyAsync(db);
+            await SchemaMigrations.ApplyAsync(db);
             db.ChangeTracker.Clear();
             var restored = await db.ActiveBooks.SingleAsync();
             Assert.That(restored.TotalNumberPages, Is.EqualTo(100));
             Assert.That(restored.NumberPagesRead, Is.EqualTo(42));
             Assert.That(restored.ReadingFraction, Is.EqualTo(.42).Within(.0001));
-            restored.TotalNumberPages = null; restored.NumberPagesRead = 0; await db.SaveChangesAsync();
+            restored.TotalNumberPages = null;
+            restored.NumberPagesRead = 0;
+            await db.SaveChangesAsync();
         });
     }
 
@@ -109,7 +113,8 @@ public class ReaderMigrationTests : BaseTest
             await events.InsertManyAsync(new[] { new UpdateActiveBookEvent(old.Id, 42, 0, _currentUser.Id, first.Id), new UpdateActiveBookEvent(kept.Id, 25, 0, _currentUser.Id, second.Id) });
             var addedEvents = services.GetRequiredService<IMongoDatabase>().GetCollection<AddActiveBookEvent>(EventMessageTypeConstants.AddActiveBook);
             await addedEvents.InsertManyAsync(new[] { new AddActiveBookEvent(old.Id, 100, 42, first.Id, _currentUser.Id), new AddActiveBookEvent(kept.Id, 100, 25, second.Id, _currentUser.Id) });
-            await SchemaMigrations.ApplyAsync(db); await SchemaMigrations.ApplyAsync(db);
+            await SchemaMigrations.ApplyAsync(db);
+            await SchemaMigrations.ApplyAsync(db);
             db.ChangeTracker.Clear();
             Assert.That(await db.ActiveBooks.CountAsync(), Is.EqualTo(1));
             Assert.That((await db.ActiveBooks.SingleAsync()).Id, Is.EqualTo(kept.Id));
@@ -135,7 +140,8 @@ public class ReaderMigrationTests : BaseTest
             var pdfBook = new ActiveBook(100, 50, first.Id, _currentUser.Id);
             var epubBook = new ActiveBook(100, 80, second.Id, _currentUser.Id);
             var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
-            for (var i = 0; i < 200; i++) builder.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
+            for (var i = 0; i < 200; i++)
+                builder.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
             var epub = new ReaderFile { ActiveBook = epubBook, ActiveBookId = epubBook.Id, FileName = "book.epub", Content = new byte[] { 1 }, Position = "epubcfi(/6/2)", Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid() };
             db.ReaderFiles.AddRange(new ReaderFile { ActiveBook = pdfBook, ActiveBookId = pdfBook.Id, FileName = "book.pdf", Content = builder.Build(), Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid() }, epub);
             await db.SaveChangesAsync();
@@ -145,7 +151,7 @@ public class ReaderMigrationTests : BaseTest
             var migrated = await db.ActiveBooks.SingleAsync(b => b.Id == epubBook.Id);
             Assert.That(migrated.ReadingFraction, Is.Zero);
             Assert.That(migrated.ProgressRestorePending, Is.True);
-            var controller = new BookActivity.Api.Controllers.ReaderPositionController(db, _currentUser, services.GetRequiredService<BookActivity.Domain.Interfaces.IMediatorHandler>());
+            var controller = new BookActivity.Api.Controllers.ReaderPositionController(services.GetRequiredService<MediatR.ISender>(), _currentUser);
             Assert.That(await controller.Put(epubBook.Id, new BookActivity.Api.Controllers.ReaderPositionController.PositionUpdate(epub.Version, epub.PositionVersion, epub.Position, .3), default), Is.InstanceOf<Microsoft.AspNetCore.Mvc.OkObjectResult>());
             db.ChangeTracker.Clear();
             migrated = await db.ActiveBooks.SingleAsync(b => b.Id == epubBook.Id);
@@ -153,4 +159,5 @@ public class ReaderMigrationTests : BaseTest
             Assert.That(migrated.ProgressRestorePending, Is.False);
             Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
         });
-    }}
+    }
+}

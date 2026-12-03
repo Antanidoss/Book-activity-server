@@ -23,7 +23,8 @@ public class RequestValidationTests
         var arguments = new Dictionary<string, object>();
         if (scenario != "missing")
             arguments["dto"] = scenario == "null" ? null : new AddBookOpinionDto { BookId = Guid.NewGuid(), Grade = 100, Description = "review" };
-        if (scenario == "malformed") action.ModelState.AddModelError("dto", "Invalid JSON.");
+        if (scenario == "malformed")
+            action.ModelState.AddModelError("dto", "Invalid JSON.");
         var context = new ActionExecutingContext(action, new List<IFilterMetadata>(), arguments, new object());
         new DtoValidatorAttribute().OnActionExecuting(context);
         Assert.That(context.Result, Is.TypeOf<BadRequestObjectResult>());

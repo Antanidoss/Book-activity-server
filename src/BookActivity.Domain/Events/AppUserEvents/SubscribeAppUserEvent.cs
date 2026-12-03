@@ -5,9 +5,18 @@ namespace BookActivity.Domain.Events.AppUserEvents
 {
     public sealed class SubscribeAppUserEvent : Event
     {
-        public Guid SubscribedUserId { get; init; }
-        public Guid UserIdWhoSubscribed { get; init; }
-        public string UserNameWhoSubscribed { get; set; }
+        public Guid SubscribedUserId
+        {
+            get; init;
+        }
+        public Guid UserIdWhoSubscribed
+        {
+            get; init;
+        }
+        public string UserNameWhoSubscribed
+        {
+            get; set;
+        }
 
         public SubscribeAppUserEvent(Guid subscribedUserId, Guid userIdWhoSubscribed, string userNameWhoSubscribed) : base(subscribedUserId)
         {

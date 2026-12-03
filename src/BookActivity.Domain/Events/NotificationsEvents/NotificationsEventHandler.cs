@@ -38,7 +38,10 @@ namespace BookActivity.Domain.Events.NotificationsEvents
 
             foreach (var followedUser in user.Subscribers)
             {
-                Notification userNotification = new(notificationMessage, followedUser.UserIdWhoSubscribed, user.Id) { Id = Guid.NewGuid() };
+                Notification userNotification = new(notificationMessage, followedUser.UserIdWhoSubscribed, user.Id)
+                {
+                    Id = Guid.NewGuid()
+                };
                 await _dbContext.Notifications.AddAsync(userNotification, cancellationToken);
 
                 _dbContext.OutboxMessages.Add(OutboxMessage.Create(new NotificationModel(
@@ -59,7 +62,10 @@ namespace BookActivity.Domain.Events.NotificationsEvents
 
             string notificationMessage = $"{notification.UserNameWhoSubscribed} has subscribed to you";
 
-            Notification userNotification = new(notificationMessage, notification.SubscribedUserId, notification.UserIdWhoSubscribed) { Id = Guid.NewGuid() };
+            Notification userNotification = new(notificationMessage, notification.SubscribedUserId, notification.UserIdWhoSubscribed)
+            {
+                Id = Guid.NewGuid()
+            };
             await _dbContext.Notifications.AddAsync(userNotification, cancellationToken);
 
             AppUserByIdSpec userByIdSpec = new(notification.UserIdWhoSubscribed);

@@ -67,7 +67,9 @@ public class BaseTest
         _currentUser = new CurrentUser { Id = user.Id, AvatarImage = user.AvatarImage, UserName = user.UserName };
     }
 
-    protected virtual void ConfigureServices(IServiceCollection services) { }
+    protected virtual void ConfigureServices(IServiceCollection services)
+    {
+    }
 
     protected async Task WithServicesAsync(Func<IServiceProvider, IDbContext, Task> action)
     {

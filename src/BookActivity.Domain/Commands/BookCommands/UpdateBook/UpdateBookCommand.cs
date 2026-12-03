@@ -4,7 +4,10 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
 {
     public sealed class UpdateBookCommand : BookCommand
     {
-        public Guid UserId { get; init; }
+        public Guid UserId
+        {
+            get; init;
+        }
 
         public override bool IsValid()
         {

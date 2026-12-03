@@ -43,10 +43,12 @@ public class BookOpinionQueryTests : BaseTest
             var book = await DbDataCreator.CreateBookAsync(db);
             if (hasReview)
             {
-                if (hasAvatar) db.Users.Single(u => u.Id == _currentUser.Id).AvatarImage = new byte[] { 1, 2, 3 };
+                if (hasAvatar)
+                    db.Users.Single(u => u.Id == _currentUser.Id).AvatarImage = new byte[] { 1, 2, 3 };
                 db.BookOpinions.Add(new BookOpinion(4, "review", _currentUser.Id, book.Id));
                 await db.SaveChangesAsync();
             }
+
             var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
             var response = await executor.ExecuteAsync($"{{ bookOpinions(where: {{ bookId: {{ eq: \"{book.Id}\" }} }}, skip: 0, take: 8, order: {{ userId: ASC }}) {{ totalCount items {{ user {{ id userName avatarDataBase64 }} description hasLike hasDislike bookId grade likesCount dislikesCount }} }} }}");
             using var json = JsonDocument.Parse(response.ToJson());
@@ -54,7 +56,8 @@ public class BookOpinionQueryTests : BaseTest
             var opinions = json.RootElement.GetProperty("data").GetProperty("bookOpinions");
             Assert.That(opinions.GetProperty("totalCount").GetInt32(), Is.EqualTo(hasReview ? 1 : 0));
             Assert.That(opinions.GetProperty("items").GetArrayLength(), Is.EqualTo(hasReview ? 1 : 0));
-            if (hasReview) Assert.That(opinions.GetProperty("items")[0].GetProperty("user").GetProperty("avatarDataBase64").GetString(), Is.EqualTo(hasAvatar ? "AQID" : null));
+            if (hasReview)
+                Assert.That(opinions.GetProperty("items")[0].GetProperty("user").GetProperty("avatarDataBase64").GetString(), Is.EqualTo(hasAvatar ? "AQID" : null));
         });
     }
     [Test]

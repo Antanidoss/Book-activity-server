@@ -16,9 +16,21 @@ namespace BookActivity.Domain.Commands.BookOpinionCommads.AddBookOpinion
             return ValidationResult.IsValid;
         }
 
-        public Guid BookId { get; set; }
-        public Guid UserId { get; set; }
-        public float Grade { get; set; }
-        public string Descriptions {  get; set; }
+        public Guid BookId
+        {
+            get; set;
+        }
+        public Guid UserId
+        {
+            get; set;
+        }
+        public float Grade
+        {
+            get; set;
+        }
+        public string Descriptions
+        {
+            get; set;
+        }
     }
 }

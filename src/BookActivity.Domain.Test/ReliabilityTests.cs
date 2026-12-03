@@ -65,7 +65,12 @@ public class ReliabilityTests : BaseTest
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             var result = await services.GetRequiredService<IRequestHandler<UpdateActiveBookCommand, ValidationResult>>()
-                .Handle(new() { Id = active.Id, UserId = owner ? _currentUser.Id : Guid.NewGuid(), NumberPagesRead = pages }, default);
+                .Handle(new()
+                {
+                    Id = active.Id,
+                    UserId = owner ? _currentUser.Id : Guid.NewGuid(),
+                    NumberPagesRead = pages
+                }, default);
             Assert.That(result.IsValid, Is.EqualTo(valid));
             db.ClearChangeTracker();
             Assert.That((await db.ActiveBooks.SingleAsync()).NumberPagesRead, Is.EqualTo(valid ? pages : 10));
@@ -79,7 +84,12 @@ public class ReliabilityTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var result = await services.GetRequiredService<IRequestHandler<UpdateActiveBookCommand, ValidationResult>>()
-                .Handle(new() { Id = Guid.NewGuid(), UserId = _currentUser.Id, NumberPagesRead = 20 }, default);
+                .Handle(new()
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = _currentUser.Id,
+                    NumberPagesRead = 20
+                }, default);
             Assert.That(result.IsValid, Is.False);
             Assert.That(await db.OutboxMessages.AnyAsync(), Is.False);
         });
@@ -97,11 +107,21 @@ public class ReliabilityTests : BaseTest
             await WithServicesAsync(async (services, db) =>
             {
                 var result = await services.GetRequiredService<IRequestHandler<UpdateActiveBookCommand, ValidationResult>>()
-                    .Handle(new() { Id = active.Id, UserId = _currentUser.Id, NumberPagesRead = 50 }, default);
+                    .Handle(new()
+                    {
+                        Id = active.Id,
+                        UserId = _currentUser.Id,
+                        NumberPagesRead = 50
+                    }, default);
                 Assert.That(result.IsValid, Is.True);
             });
             var staleResult = await staleServices.GetRequiredService<IRequestHandler<UpdateActiveBookCommand, ValidationResult>>()
-                .Handle(new() { Id = active.Id, UserId = _currentUser.Id, NumberPagesRead = 20 }, default);
+                .Handle(new()
+                {
+                    Id = active.Id,
+                    UserId = _currentUser.Id,
+                    NumberPagesRead = 20
+                }, default);
             Assert.That(staleResult.IsValid, Is.False);
             Assert.That((await staleDb.ActiveBooks.SingleAsync()).NumberPagesRead, Is.EqualTo(50));
             Assert.That(await staleDb.OutboxMessages.CountAsync(), Is.EqualTo(1));
@@ -120,10 +140,16 @@ public class ReliabilityTests : BaseTest
             await using (var transaction = await db.Database.BeginTransactionAsync())
             {
                 var result = await services.GetRequiredService<IRequestHandler<UpdateActiveBookCommand, ValidationResult>>()
-                    .Handle(new() { Id = active.Id, UserId = _currentUser.Id, NumberPagesRead = 20 }, default);
+                    .Handle(new()
+                    {
+                        Id = active.Id,
+                        UserId = _currentUser.Id,
+                        NumberPagesRead = 20
+                    }, default);
                 Assert.That(result.IsValid, Is.True);
                 await transaction.RollbackAsync();
             }
+
             db.ClearChangeTracker();
             Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
             Assert.That((await db.ActiveBooks.SingleAsync()).NumberPagesRead, Is.EqualTo(10));
@@ -187,11 +213,17 @@ public class ReliabilityTests : BaseTest
             var handler = services.GetRequiredService<IRequestHandler<AddActiveBookCommand, ValidationResult>>();
             await using (var transaction = await db.Database.BeginTransactionAsync())
             {
-                await handler.Handle(new() { BookId = book.Id, UserId = _currentUser.Id, TotalNumberPages = 100 }, default);
+                await handler.Handle(new()
+                {
+                    BookId = book.Id,
+                    UserId = _currentUser.Id,
+                    TotalNumberPages = 100
+                }, default);
                 Assert.That(await db.Notifications.CountAsync(), Is.EqualTo(1));
                 _hub.Verify(h => h.SendAsync(It.IsAny<NotificationModel>()), Times.Never);
                 await transaction.RollbackAsync();
             }
+
             db.ClearChangeTracker();
             Assert.That(await db.Notifications.CountAsync(), Is.Zero);
             Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
@@ -244,8 +276,13 @@ public class ReliabilityTests : BaseTest
     [TestCase(100, 100, true)]
     public void AddProgressValidation(int total, int read, bool valid)
     {
-        var command = new AddActiveBookCommand { BookId = Guid.NewGuid(), UserId = Guid.NewGuid(),
-            TotalNumberPages = total, NumberPagesRead = read };
+        var command = new AddActiveBookCommand
+        {
+            BookId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
+            TotalNumberPages = total,
+            NumberPagesRead = read
+        };
         Assert.That(command.IsValid(), Is.EqualTo(valid));
     }
 

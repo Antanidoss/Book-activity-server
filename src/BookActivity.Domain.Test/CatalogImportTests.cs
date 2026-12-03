@@ -29,7 +29,15 @@ public class CatalogImportTests : BaseTest
     public void RemoveCatalog() => Directory.Delete(_directory, true);
 
     private object Book(Guid id, string title, string cover = "cover.jpg", Guid? authorId = null) =>
-        new { id, title, description = "Description", cover, authorIds = new[] { authorId ?? _authorId }, categoryIds = new[] { _categoryId } };
+        new
+        {
+            id,
+            title,
+            description = "Description",
+            cover,
+            authorIds = new[] { authorId ?? _authorId },
+            categoryIds = new[] { _categoryId }
+        };
 
     private void Write(string file, object data) => File.WriteAllText(Path.Combine(_directory, file), JsonSerializer.Serialize(data));
 
@@ -72,14 +80,29 @@ public class CatalogImportTests : BaseTest
     {
         switch (error)
         {
-            case "reference": Write("books.json", new[] { Book(_bookId, "Book", authorId: Guid.NewGuid()) }); break;
-            case "duplicate": Write("books.json", new[] { Book(_bookId, "Book"), Book(_bookId, "Other") }); break;
-            case "missing": Write("books.json", new[] { Book(_bookId, "Book", "missing.jpg") }); break;
-            case "empty": File.WriteAllBytes(Path.Combine(_directory, "covers", "cover.jpg"), []); break;
-            case "path": Write("books.json", new[] { Book(_bookId, "Book", "../authors.json") }); break;
-            case "length": Write("books.json", new[] { Book(_bookId, new string('x', 101)) }); break;
-            case "null": File.WriteAllText(Path.Combine(_directory, "books.json"), "[null]"); break;
+            case "reference":
+                Write("books.json", new[] { Book(_bookId, "Book", authorId: Guid.NewGuid()) });
+                break;
+            case "duplicate":
+                Write("books.json", new[] { Book(_bookId, "Book"), Book(_bookId, "Other") });
+                break;
+            case "missing":
+                Write("books.json", new[] { Book(_bookId, "Book", "missing.jpg") });
+                break;
+            case "empty":
+                File.WriteAllBytes(Path.Combine(_directory, "covers", "cover.jpg"), []);
+                break;
+            case "path":
+                Write("books.json", new[] { Book(_bookId, "Book", "../authors.json") });
+                break;
+            case "length":
+                Write("books.json", new[] { Book(_bookId, new string('x', 101)) });
+                break;
+            case "null":
+                File.WriteAllText(Path.Combine(_directory, "books.json"), "[null]");
+                break;
         }
+
         await WithServicesAsync(async (_, db) =>
         {
             var context = (BookActivityContext)db;

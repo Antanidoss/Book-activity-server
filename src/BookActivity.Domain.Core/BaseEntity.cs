@@ -5,9 +5,18 @@ namespace BookActivity.Domain.Core
 {
     public class BaseEntity : IAggregateRoot
     {
-        public Guid Id { get; set; }
-        public DateTime TimeOfCreation { get; set; }
-        public DateTime TimeOfUpdate { get; set; }
+        public Guid Id
+        {
+            get; set;
+        }
+        public DateTime TimeOfCreation
+        {
+            get; set;
+        }
+        public DateTime TimeOfUpdate
+        {
+            get; set;
+        }
         public IReadOnlyCollection<Event> DomainEvents => _domainEvents?.AsReadOnly();
         private List<Event> _domainEvents;
 

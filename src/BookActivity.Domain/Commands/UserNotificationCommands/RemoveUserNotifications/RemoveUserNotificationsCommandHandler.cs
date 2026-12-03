@@ -29,6 +29,7 @@ namespace BookActivity.Domain.Commands.UserNotificationCommands.RemoveUserNotifi
                 AddError("Authentication required.");
                 return ValidationResult;
             }
+
             var userNotifications = await _efContext.Notifications.Where(n =>
                 request.UserNotificationIds.Contains(n.Id) && n.ToUserId == _currentUser.Id).ToListAsync(cancellationToken);
             if (userNotifications.Count != request.UserNotificationIds.Distinct().Count())
@@ -36,6 +37,7 @@ namespace BookActivity.Domain.Commands.UserNotificationCommands.RemoveUserNotifi
                 AddError("Notification not found or access denied.");
                 return ValidationResult;
             }
+
             _efContext.Notifications.RemoveRange(userNotifications);
 
             return await Commit(_efContext);

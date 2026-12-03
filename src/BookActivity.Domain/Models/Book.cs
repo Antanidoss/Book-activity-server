@@ -7,13 +7,34 @@ namespace BookActivity.Domain.Models
 {
     public sealed class Book : BaseEntity
     {
-        public string Title { get; set; }
-        public string Description { get; set; }
-        public IEnumerable<BookAuthor> BookAuthors { get; init; }
-        public byte[] ImageData { get; set; }
-        public ICollection<ActiveBook> ActiveBooks { get; init; }
-        public ICollection<BookOpinion> BookOpinions { get; set; }
-        public ICollection<BookCategory> BookCategories { get; set; }
+        public string Title
+        {
+            get; set;
+        }
+        public string Description
+        {
+            get; set;
+        }
+        public IEnumerable<BookAuthor> BookAuthors
+        {
+            get; init;
+        }
+        public byte[] ImageData
+        {
+            get; set;
+        }
+        public ICollection<ActiveBook> ActiveBooks
+        {
+            get; init;
+        }
+        public ICollection<BookOpinion> BookOpinions
+        {
+            get; set;
+        }
+        public ICollection<BookCategory> BookCategories
+        {
+            get; set;
+        }
 
         public Book(string title, string description, byte[] imageData, IEnumerable<BookAuthor> bookAuthors, params BookCategory[] bookCategories)
         {
@@ -27,7 +48,9 @@ namespace BookActivity.Domain.Models
         public Book(Guid bookId) : base(bookId) { }
 
         //private, parameterless constructor used by EF Core
-        private Book() { }
+        private Book()
+        {
+        }
 
         public float GetAverageRating()
         {

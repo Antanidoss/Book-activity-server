@@ -6,6 +6,8 @@ using HotChocolate.Types;
 using HotChocolate;
 using System.Linq;
 using System;
+using System.Threading.Tasks;
+using MediatR;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries
 {
@@ -16,16 +18,9 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseProjection]
         [UseFiltering]
         [UseSorting]
-        public IQueryable<Book> GetBooks([Service] BookActivityContext context, int averageRatingFrom = BookOpinion.GradeMin, int averageRatingTo = BookOpinion.GradeMax)
+        public Task<IQueryable<Book>> GetBooks([Service] ISender mediator, int averageRatingFrom = BookOpinion.GradeMin, int averageRatingTo = BookOpinion.GradeMax)
         {
-            if (averageRatingFrom != BookOpinion.GradeMin || averageRatingTo != BookOpinion.GradeMax)
-            {
-                BookByRatingRange bookByRatingRangeSpec = new(averageRatingFrom, averageRatingTo);
-
-                return context.Books.Where(bookByRatingRangeSpec);
-            }
-
-            return context.Books;
+            return mediator.Send(new SearchBooks(averageRatingFrom, averageRatingTo));
         }
 
         [UseProjection]

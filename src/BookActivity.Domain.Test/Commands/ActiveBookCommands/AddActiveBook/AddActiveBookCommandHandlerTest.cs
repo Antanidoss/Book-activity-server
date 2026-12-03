@@ -30,7 +30,13 @@ namespace BookActivity.Domain.Test.Commands.ActiveBookCommands.AddActiveBook
 
                 var addActiveBookCommandHandler = serviceProvider.GetRequiredService<IRequestHandler<AddActiveBookCommand, ValidationResult>>();
 
-                AddActiveBookCommand addActiveBookCommand = new() { BookId = book.Id, NumberPagesRead = 0, TotalNumberPages = 580, UserId = _currentUser.Id };
+                AddActiveBookCommand addActiveBookCommand = new()
+                {
+                    BookId = book.Id,
+                    NumberPagesRead = 0,
+                    TotalNumberPages = 580,
+                    UserId = _currentUser.Id
+                };
                 var result = await addActiveBookCommandHandler.Handle(addActiveBookCommand, cancellationToken: default);
 
                 Assert.That(result.IsValid, Is.True);

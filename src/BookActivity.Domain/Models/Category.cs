@@ -5,8 +5,14 @@ namespace BookActivity.Domain.Models
 {
     public class Category : BaseEntity
     {
-        public string Title { get; set; }
-        public ICollection<BookCategory> BookCategories { get; set; }
+        public string Title
+        {
+            get; set;
+        }
+        public ICollection<BookCategory> BookCategories
+        {
+            get; set;
+        }
 
         public Category(string title) : base()
         {
@@ -21,6 +27,8 @@ namespace BookActivity.Domain.Models
         }
 
         //private, parameterless constructor used by EF Core
-        private Category() { }
+        private Category()
+        {
+        }
     }
 }

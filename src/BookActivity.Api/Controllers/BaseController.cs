@@ -12,6 +12,8 @@ namespace BookActivity.Api.Controllers
             _currentUser = currentUser;
         }
 
-        public BaseController() { }
+        public BaseController()
+        {
+        }
     }
 }

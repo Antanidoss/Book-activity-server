@@ -31,6 +31,7 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook
                 AddError("Active book not found or access denied.");
                 return ValidationResult;
             }
+
             _efContext.ActiveBooks.Remove(activeBook);
 
             RemoveActiveBookEvent removeActiveBookEvent = new(activeBook.Id, request.UserId);

@@ -6,6 +6,8 @@ using HotChocolate;
 using System;
 using System.Linq;
 using BookActivity.Domain.Specifications.AppUserSpecs;
+using System.Threading.Tasks;
+using MediatR;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries
 {
@@ -15,28 +17,15 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseOffsetPaging(IncludeTotalCount = true)]
         [UseFiltering]
         [UseSorting]
-        public IQueryable<AppUser> GetUsers([Service] BookActivityContext context, string name = null, string completedBook = null)
+        public Task<IQueryable<AppUser>> GetUsers([Service] ISender mediator, string name = null, string completedBook = null)
         {
-            var users = context.Users.AsQueryable();
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                var search = name.Trim().ToLower();
-                users = users.Where(u => u.UserName.ToLower().Contains(search));
-            }
-            if (!string.IsNullOrWhiteSpace(completedBook))
-            {
-                var search = completedBook.Trim().ToLower();
-                users = users.Where(u => u.ActiveBooks.Any(b => b.ReadingFraction >= 1 && b.Book.Title.ToLower().Contains(search)));
-            }
-            return users;
+            return mediator.Send(new SearchUsers(name, completedBook));
         }
 
         [UseOffsetPaging(IncludeTotalCount = true)]
-        public IQueryable<AppUser> GetFollowUsers([Service] BookActivityContext context, Guid userId, bool followers)
+        public Task<IQueryable<AppUser>> GetFollowUsers([Service] ISender mediator, Guid userId, bool followers)
         {
-            return followers
-                ? context.Subscriptions.Where(s => s.SubscribedUserId == userId).Select(s => s.UserWhoSubscribed).OrderBy(u => u.Id)
-                : context.Subscriptions.Where(s => s.UserIdWhoSubscribed == userId).Select(s => s.SubscribedUser).OrderBy(u => u.Id);
+            return mediator.Send(new SearchFollowUsers(userId, followers));
         }
 
         public AppUser GetUserById([Service] BookActivityContext context, Guid userId)

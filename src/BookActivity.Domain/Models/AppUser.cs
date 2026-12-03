@@ -7,17 +7,50 @@ namespace BookActivity.Domain.Models
 {
     public sealed class AppUser : IdentityUser<Guid>, IAggregateRoot
     {
-        public ICollection<Subscription> Subscribers { get; set; }
-        public ICollection<Subscription> Subscriptions { get; set; }
-        public IEnumerable<BookOpinion> BookOpinions { get; set; }
-        public ICollection<Notification> Notifications { get; set; }
-        public ICollection<ActiveBook> ActiveBooks { get; set; }
-        public ICollection<BookNoteLike> BookNoteLikes { get; set; }
-        public ICollection<BookNoteDislike> BookNoteDislikes { get; set; }
-        public ICollection<BookOpinionLike> BookOpinionLikes { get; set; }
-        public ICollection<BookOpinionDislike> BookOpinionDislikes { get; set; }
-        public byte[] AvatarImage { get; set; }
-        public string Description { get; set; }
+        public ICollection<Subscription> Subscribers
+        {
+            get; set;
+        }
+        public ICollection<Subscription> Subscriptions
+        {
+            get; set;
+        }
+        public IEnumerable<BookOpinion> BookOpinions
+        {
+            get; set;
+        }
+        public ICollection<Notification> Notifications
+        {
+            get; set;
+        }
+        public ICollection<ActiveBook> ActiveBooks
+        {
+            get; set;
+        }
+        public ICollection<BookNoteLike> BookNoteLikes
+        {
+            get; set;
+        }
+        public ICollection<BookNoteDislike> BookNoteDislikes
+        {
+            get; set;
+        }
+        public ICollection<BookOpinionLike> BookOpinionLikes
+        {
+            get; set;
+        }
+        public ICollection<BookOpinionDislike> BookOpinionDislikes
+        {
+            get; set;
+        }
+        public byte[] AvatarImage
+        {
+            get; set;
+        }
+        public string Description
+        {
+            get; set;
+        }
 
         public AppUser(string userName, string email) : base()
         {
@@ -33,6 +66,8 @@ namespace BookActivity.Domain.Models
         }
 
         //private, parameterless constructor used by EF Core
-        private AppUser() { }
+        private AppUser()
+        {
+        }
     }
 }

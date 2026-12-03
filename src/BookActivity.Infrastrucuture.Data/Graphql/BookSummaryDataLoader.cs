@@ -7,11 +7,13 @@ using BookActivity.Infrastructure.Data.EF;
 using GreenDonut;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MediatR;
 
 namespace BookActivity.Infrastructure.Data.Graphql;
 
 public readonly record struct BookSummaryKey(Guid BookId, Guid? UserId);
 public sealed record BookSummary(float Rating, int Opinions, bool IsActive, bool HasOpinion);
+internal sealed record GetBookSummaries(IReadOnlyList<BookSummaryKey> Keys) : IRequest<IReadOnlyDictionary<BookSummaryKey, BookSummary>>;
 
 public sealed class BookSummaryDataLoader(IBatchScheduler scheduler, IServiceScopeFactory scopes)
     : BatchDataLoader<BookSummaryKey, BookSummary>(scheduler, new DataLoaderOptions())
@@ -20,9 +22,17 @@ public sealed class BookSummaryDataLoader(IBatchScheduler scheduler, IServiceSco
         IReadOnlyList<BookSummaryKey> keys, CancellationToken cancellationToken)
     {
         using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
+        var mediator = scope.ServiceProvider.GetRequiredService<ISender>();
+        return await mediator.Send(new GetBookSummaries(keys), cancellationToken);
+    }
+}
+
+internal sealed class GetBookSummariesHandler(BookActivityContext db) : IRequestHandler<GetBookSummaries, IReadOnlyDictionary<BookSummaryKey, BookSummary>>
+{
+    public async Task<IReadOnlyDictionary<BookSummaryKey, BookSummary>> Handle(GetBookSummaries request, CancellationToken cancellationToken)
+    {
         var result = new Dictionary<BookSummaryKey, BookSummary>();
-        foreach (var group in keys.GroupBy(k => k.UserId))
+        foreach (var group in request.Keys.GroupBy(k => k.UserId))
         {
             var ids = group.Select(k => k.BookId).ToArray();
             var userId = group.Key;
@@ -38,6 +48,7 @@ public sealed class BookSummaryDataLoader(IBatchScheduler scheduler, IServiceSco
             foreach (var summary in summaries)
                 result[new(summary.Id, userId)] = summary.Summary;
         }
+
         return result;
     }
 }

@@ -32,7 +32,12 @@ public class AuditFixTests : BaseTest
         {
             var book = await DbDataCreator.CreateBookAsync(db);
             var result = await services.GetRequiredService<IMediatorHandler>().SendCommandAsync(new AddBookOpinionCommand
-            { BookId = book.Id, UserId = _currentUser.Id, Grade = grade, Descriptions = "review" });
+            {
+                BookId = book.Id,
+                UserId = _currentUser.Id,
+                Grade = grade,
+                Descriptions = "review"
+            });
             Assert.That(result.IsValid, Is.False);
             Assert.That(await db.BookOpinions.CountAsync(), Is.Zero);
         });
@@ -48,7 +53,12 @@ public class AuditFixTests : BaseTest
             await WithServicesAsync(async (services, db) =>
             {
                 var result = await services.GetRequiredService<IMediatorHandler>().SendCommandAsync(new AddBookOpinionCommand
-                { BookId = bookId, UserId = _currentUser.Id, Grade = grade, Descriptions = "review" });
+                {
+                    BookId = bookId,
+                    UserId = _currentUser.Id,
+                    Grade = grade,
+                    Descriptions = "review"
+                });
                 Assert.That(result.IsValid, Is.True);
                 Assert.That(await db.BookOpinions.CountAsync(), Is.EqualTo(1));
             });
@@ -145,8 +155,13 @@ public class AuditFixTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var controller = new BookActivity.Api.Controllers.BookOpinionController(
-                services.GetRequiredService<BookActivity.Application.Interfaces.Services.IBookOpinionService>(), _currentUser);
-            var result = await controller.AddBookOpinionAsync(new() { BookId = Guid.NewGuid(), Grade = 10, Description = "bad" });
+                services.GetRequiredService<BookActivity.Domain.Interfaces.IMediatorHandler>(), _currentUser);
+            var result = await controller.AddBookOpinionAsync(new()
+            {
+                BookId = Guid.NewGuid(),
+                Grade = 10,
+                Description = "bad"
+            });
             Assert.That(result, Is.TypeOf<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>());
         });
     }
@@ -160,7 +175,12 @@ public class AuditFixTests : BaseTest
         {
             var book = await DbDataCreator.CreateBookAsync(db);
             var result = await services.GetRequiredService<IMediatorHandler>().SendCommandAsync(new AddBookOpinionCommand
-            { BookId = book.Id, UserId = _currentUser.Id, Grade = 3, Descriptions = text });
+            {
+                BookId = book.Id,
+                UserId = _currentUser.Id,
+                Grade = 3,
+                Descriptions = text
+            });
             Assert.That(result.IsValid, Is.False);
             Assert.That(await db.BookOpinions.AnyAsync(), Is.False);
         });

@@ -22,17 +22,23 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.UpdateBook
                 var author = await DbDataCreator.CreateAuthorAsync(db, "Another", "Author");
                 var category = await DbDataCreator.CreateCategoryAsync(db, "Another category");
                 var handler = services.GetRequiredService<IRequestHandler<UpdateBookCommand, ValidationResult>>();
-                var result = await handler.Handle(new UpdateBookCommand {
-                    BookId = book.Id, UserId = _currentUser.Id,
-                    AuthorIds = new[] { author.Id }, CategoryIds = new[] { category.Id }
+                var result = await handler.Handle(new UpdateBookCommand
+                {
+                    BookId = book.Id,
+                    UserId = _currentUser.Id,
+                    AuthorIds = new[] { author.Id },
+                    CategoryIds = new[] { category.Id }
                 }, default);
                 Assert.That(result.IsValid, Is.True, string.Join(", ", result.Errors));
                 db.ClearChangeTracker();
                 var saved = await db.Books.Include(b => b.BookAuthors).Include(b => b.BookCategories).SingleAsync(b => b.Id == book.Id);
                 Assert.That(saved.BookAuthors.Select(a => a.AuthorId), Is.EquivalentTo(new[] { author.Id }));
                 Assert.That(saved.BookCategories.Select(c => c.CategoryId), Is.EquivalentTo(new[] { category.Id }));
-                result = await handler.Handle(new UpdateBookCommand {
-                    BookId = book.Id, UserId = _currentUser.Id, CategoryIds = new[] { Guid.NewGuid() }
+                result = await handler.Handle(new UpdateBookCommand
+                {
+                    BookId = book.Id,
+                    UserId = _currentUser.Id,
+                    CategoryIds = new[] { Guid.NewGuid() }
                 }, default);
                 Assert.That(result.IsValid, Is.False);
                 db.ClearChangeTracker();

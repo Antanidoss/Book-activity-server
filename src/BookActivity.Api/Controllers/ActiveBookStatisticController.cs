@@ -2,7 +2,7 @@
 using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
 using BookActivity.Api.Common.Models;
-using BookActivity.Application.Interfaces.Services;
+using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatistic;
 using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay;
 using BookActivity.Shared.Models;
@@ -13,25 +13,27 @@ namespace BookActivity.Api.Controllers
     [Route(ApiConstants.ActiveBookStatisticService)]
     public sealed class ActiveBookStatisticController : BaseController
     {
-        private readonly IActiveBookStatisticService _activeBookStatisticService;
+        private readonly IMediatorHandler _mediator;
 
-        public ActiveBookStatisticController(IActiveBookStatisticService activeBookStatisticService, IServiceProvider serviceProvider) : base(serviceProvider.GetService<CurrentUser>())
+        public ActiveBookStatisticController(IMediatorHandler mediator, IServiceProvider serviceProvider) : base(serviceProvider.GetService<CurrentUser>())
         {
-            _activeBookStatisticService = activeBookStatisticService;
+            _mediator = mediator;
         }
 
         [HttpGet(ApiConstants.GetActiveBooksStaticMethod)]
         public async Task<ActionResult<ActiveBooksStatistic>> GetActiveBooksStatisticsAsync(Guid? userId)
         {
-            if (!userId.HasValue && _currentUser == null) return Unauthorized();
-            return await _activeBookStatisticService.GetActiveBookStatisticsAsync(userId ?? _currentUser.Id);
+            if (!userId.HasValue && _currentUser == null)
+                return Unauthorized();
+            return await _mediator.SendQueryAsync(new GetActiveBookStatisticQuery(userId ?? _currentUser.Id));
         }
 
         [HttpGet(ApiConstants.GetActiveBooksStatisticByDayMethod)]
         public async Task<ActionResult<ApiResult<IEnumerable<ActiveBookStatisticByDay>>>> GetActiveBooksStatisticByDayAsync(DateTime day, Guid? userId)
         {
-            if (!userId.HasValue && _currentUser == null) return Unauthorized();
-            return (await _activeBookStatisticService.GetActiveBookStatisticByDayAsync(day, userId ?? _currentUser.Id)).ToApiResult();
+            if (!userId.HasValue && _currentUser == null)
+                return Unauthorized();
+            return (await _mediator.SendQueryAsync(new GetActiveBooksStatisticByDayQuery(day, userId ?? _currentUser.Id))).ToApiResult();
         }
     }
 }

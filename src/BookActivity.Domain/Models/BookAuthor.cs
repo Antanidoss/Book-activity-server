@@ -5,10 +5,22 @@ namespace BookActivity.Domain.Models
 {
     public class BookAuthor : BaseEntity
     {
-        public Book Book { get; set; }
-        public Guid BookId { get; set; }
-        public Author Author { get; set; }
-        public  Guid AuthorId { get; set; }
+        public Book Book
+        {
+            get; set;
+        }
+        public Guid BookId
+        {
+            get; set;
+        }
+        public Author Author
+        {
+            get; set;
+        }
+        public Guid AuthorId
+        {
+            get; set;
+        }
 
         public BookAuthor(Author author)
         {
@@ -27,6 +39,8 @@ namespace BookActivity.Domain.Models
         }
 
         //private, parameterless constructor used by EF Core
-        private BookAuthor() { }
+        private BookAuthor()
+        {
+        }
     }
 }

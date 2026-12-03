@@ -34,7 +34,10 @@ namespace BookActivity.Initialization
             AppUser admin = new("Admin", GetImageData("Man with beard.jpg"), "adminBookActivity@gmail.com");
             await userManager.CreateAsync(admin, "adminPassword123#");
 
-            AppRole adminRole = new() { Name = RoleNamesConstants.Admin };
+            AppRole adminRole = new()
+            {
+                Name = RoleNamesConstants.Admin
+            };
             await roleManager.CreateAsync(adminRole);
             await userManager.AddToRoleAsync(admin, RoleNamesConstants.Admin);
 

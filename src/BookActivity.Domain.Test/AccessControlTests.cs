@@ -2,6 +2,10 @@ using BookActivity.Common.Test;
 using BookActivity.Domain.Commands.BookNoteCommands.AddBookNote;
 using BookActivity.Domain.Commands.UserNotificationCommands.RemoveUserNotifications;
 using BookActivity.Domain.Models;
+using BookActivity.Domain.Queries.UserNotifications;
+using BookActivity.Api.Controllers;
+using BookActivity.Domain.Interfaces;
+using AutoMapper;
 using FluentValidation.Results;
 using HotChocolate.Execution;
 using MediatR;
@@ -12,6 +16,24 @@ namespace BookActivity.Domain.Test;
 
 public class AccessControlTests : BaseTest
 {
+    [Test]
+    public async Task NotificationListOnlyIncludesTheRecipient()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            db.Notifications.Add(new Notification("private", _currentUser.Id));
+            await db.SaveChangesAsync();
+
+            var mediator = services.GetRequiredService<IMediatorHandler>();
+            var owner = new UserNotificationController(mediator, services.GetRequiredService<IMapper>(), _currentUser);
+            var ownerResult = await owner.GetUserNotificationsAsync();
+            var otherResult = await mediator.SendQueryAsync(new GetUserNotificationsQuery(Guid.NewGuid()));
+
+            Assert.That(ownerResult.Select(n => n.Description), Is.EqualTo(new[] { "private" }));
+            Assert.That(otherResult, Is.Empty);
+        });
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task OnlyOwnerCanAddNote(bool owner)
@@ -22,7 +44,8 @@ public class AccessControlTests : BaseTest
             var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
-            if (!owner) _currentUser.Id = Guid.NewGuid();
+            if (!owner)
+                _currentUser.Id = Guid.NewGuid();
             var handler = services.GetRequiredService<IRequestHandler<AddBookNoteCommand, ValidationResult>>();
             var result = await handler.Handle(new(active.Id, "note", "white", "black"), default);
             Assert.That(result.IsValid, Is.EqualTo(owner));
@@ -40,7 +63,8 @@ public class AccessControlTests : BaseTest
             db.Notifications.Add(notification);
             await db.SaveChangesAsync();
             db.ClearChangeTracker();
-            if (!owner) _currentUser.Id = Guid.NewGuid();
+            if (!owner)
+                _currentUser.Id = Guid.NewGuid();
             var handler = services.GetRequiredService<IRequestHandler<RemoveUserNotificationsCommand, ValidationResult>>();
             var result = await handler.Handle(new(notification.Id), default);
             Assert.That(result.IsValid, Is.EqualTo(owner));

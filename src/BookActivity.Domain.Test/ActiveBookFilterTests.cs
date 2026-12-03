@@ -53,5 +53,6 @@ public class ActiveBookFilterTests : BaseTest
                 Assert.That(json.RootElement.GetProperty("data").GetProperty("activeBooks").GetProperty("totalCount").GetInt32(), Is.EqualTo(1), response.ToJson());
             }
         });
-    }}
+    }
+}
 

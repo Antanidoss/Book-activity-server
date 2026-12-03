@@ -33,7 +33,8 @@ public sealed class OutboxDispatcher(BookActivityContext db, IMongoDatabase mong
                 .Where(m => (m.NextAttemptAt == null || m.NextAttemptAt <= now) &&
                     !db.OutboxMessages.Any(earlier => earlier.StreamKey == m.StreamKey && earlier.Id < m.Id))
                 .OrderBy(m => m.Id).FirstOrDefaultAsync(cancellationToken);
-            if (message == null) break;
+            if (message == null)
+                break;
             attempted++;
             try
             {
@@ -57,11 +58,14 @@ public sealed class OutboxDispatcher(BookActivityContext db, IMongoDatabase mong
                     pending.NextAttemptAt = DateTime.UtcNow.AddSeconds(Math.Min(300, Math.Pow(2, Math.Min(pending.Attempts, 9))));
                     await db.SaveChangesAsync(cancellationToken);
                 }
+
                 await retryTransaction.CommitAsync(cancellationToken);
                 logger.LogError(error, "Outbox message {MessageId} failed; its stream waits for retry", message.Id);
             }
+
             db.ClearChangeTracker();
         }
+
         return attempted;
     }
 

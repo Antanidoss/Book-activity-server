@@ -5,10 +5,22 @@ namespace BookActivity.Domain.Core
 {
     public class Event : INotification
     {
-        public Guid? UserId { get; private set; }
-        public DateTime Timestamp { get; private set; }
-        public string MessageType { get; private set; }
-        public Guid AggregateId { get; private set; }
+        public Guid? UserId
+        {
+            get; private set;
+        }
+        public DateTime Timestamp
+        {
+            get; private set;
+        }
+        public string MessageType
+        {
+            get; private set;
+        }
+        public Guid AggregateId
+        {
+            get; private set;
+        }
 
         public Event()
         {

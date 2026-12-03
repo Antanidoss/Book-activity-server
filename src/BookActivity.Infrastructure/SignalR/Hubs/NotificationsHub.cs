@@ -34,6 +34,7 @@ namespace BookActivity.Infrastructure.SignalR.Hubs
                 Context.Abort();
                 return;
             }
+
             await Groups.AddToGroupAsync(Context.ConnectionId, $"{Context.UserIdentifier}:{stamp}");
             await base.OnConnectedAsync();
         }
@@ -43,7 +44,8 @@ namespace BookActivity.Infrastructure.SignalR.Hubs
             using var scope = _scopes.CreateScope();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
             var user = await users.FindByIdAsync(notificationInfo.ToUserId.ToString());
-            if (user == null || await users.IsLockedOutAsync(user)) return;
+            if (user == null || await users.IsLockedOutAsync(user))
+                return;
             // A revoked session's existing socket must no longer receive private notifications.
             var stamp = await users.GetSecurityStampAsync(user);
             await _context.Clients
