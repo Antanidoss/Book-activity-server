@@ -1,0 +1,82 @@
+using AutoMapper;
+using BookActivity.Application.Models.Dto.Create;
+using BookActivity.Common.Test;
+using BookActivity.Domain.Commands.BookNoteCommands.AddBookNote;
+using BookActivity.Domain.Commands.BookNoteCommands;
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
+using BookActivity.Infrastructure.Data.EF;
+using BookActivity.Infrastructure.Data.Graphql.Queries;
+using Microsoft.EntityFrameworkCore;
+using HotChocolate.Execution;
+using HotChocolate;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BookActivity.Domain.Test;
+
+public class QuoteTests : BaseTest
+{
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task CreatingNotePersistsItsQuoteFlag(bool isQuote)
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            await db.SaveChangesAsync();
+            var dto = new CreateBookNoteDto { ActiveBookId = active.Id, Note = "text", IsQuote = isQuote };
+            var command = services.GetRequiredService<IMapper>().Map<AddBookNoteCommand>(dto);
+            var result = await services.GetRequiredService<IMediatorHandler>().SendCommandAsync(command);
+            Assert.That(result.IsValid, Is.True);
+            Assert.That((await db.BookNotes.SingleAsync()).IsQuote, Is.EqualTo(isQuote));
+        });
+    }
+
+    [Test]
+    public async Task GraphqlExposesPaginatedQuotes()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            db.BookNotes.Add(new BookNote("visible quote", active.Id) { IsQuote = true });
+            db.BookNotes.Add(new BookNote("hidden note", active.Id));
+            await db.SaveChangesAsync();
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            var response = await executor.ExecuteAsync($"{{ quotes(bookId: \"{book.Id}\", take: 10, skip: 0) {{ totalCount items {{ note likesCount hasLike userName }} }} }}");
+            var json = response.ToJson();
+            Assert.That(json, Does.Contain("visible quote").And.Not.Contain("hidden note").And.Not.Contain("errors"));
+        });
+    }
+
+    [Test]
+    public async Task QuotesAreRankedByLikesAndNotesCannotBeLiked()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var activeBook = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(activeBook);
+            var first = new BookNote("popular", activeBook.Id) { IsQuote = true };
+            var second = new BookNote("other", activeBook.Id) { IsQuote = true };
+            var note = new BookNote("private", activeBook.Id);
+            db.BookNotes.AddRange(first, second, note);
+            await db.SaveChangesAsync();
+            var mediator = services.GetRequiredService<IMediatorHandler>();
+            Assert.That((await mediator.SendCommandAsync(new ChangeQuoteLike(note.Id, _currentUser.Id, true))).IsValid, Is.False);
+            Assert.That((await mediator.SendCommandAsync(new ChangeQuoteLike(first.Id, _currentUser.Id, true))).IsValid, Is.True);
+            Assert.That((await mediator.SendCommandAsync(new ChangeQuoteLike(first.Id, _currentUser.Id, true))).IsValid, Is.True);
+            var result = await new QuoteQuery().GetQuotes((BookActivityContext)db, _currentUser, book.Id, null).ToListAsync();
+            Assert.That(result.Select(q => q.Note), Is.EqualTo(new[] { "popular", "other" }));
+            Assert.That(result[0].LikesCount, Is.EqualTo(1));
+            Assert.That(result[0].HasLike, Is.True);
+            Assert.That((await mediator.SendCommandAsync(new ChangeQuoteLike(first.Id, _currentUser.Id, false))).IsValid, Is.True);
+            Assert.That((await mediator.SendCommandAsync(new ChangeQuoteLike(first.Id, _currentUser.Id, false))).IsValid, Is.True);
+            Assert.That(await db.BookNoteLikes.CountAsync(), Is.Zero);
+        });
+    }
+}
+

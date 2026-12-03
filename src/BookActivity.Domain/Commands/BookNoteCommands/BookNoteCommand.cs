@@ -4,6 +4,8 @@ namespace BookActivity.Domain.Commands.BookNoteCommands
 {
     public abstract class BookNoteCommand : Command
     {
+        public bool IsQuote { get; set; }
+
         public Guid BookNoteId
         {
             get; set;

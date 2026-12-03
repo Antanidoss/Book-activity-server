@@ -17,6 +17,7 @@ using BookActivity.Domain.Commands.BookCommands.AddBook;
 using BookActivity.Domain.Commands.BookCommands.RemoveBook;
 using BookActivity.Domain.Commands.BookCommands.UpdateBook;
 using BookActivity.Domain.Commands.BookNoteCommands.AddBookNote;
+using BookActivity.Domain.Commands.BookNoteCommands;
 using BookActivity.Domain.Commands.BookOpinionCommads.AddBookOpinion;
 using BookActivity.Domain.Commands.BookOpinionCommads.AddDislike;
 using BookActivity.Domain.Commands.BookOpinionCommads.AddLike;
@@ -80,6 +81,7 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<UnsubscribeAppUserCommand, ValidationResult>, UnsubscribeAppUserCommandHandler>();
 
             services.AddScoped<IRequestHandler<AddBookNoteCommand, ValidationResult>, AddBookNoteCommandHandler>();
+            services.AddScoped<IRequestHandler<ChangeQuoteLike, ValidationResult>, ChangeQuoteLikeHandler>();
 
             services.AddScoped<IRequestHandler<AddAuthorCommand, ValidationResult>, AddAuthorCommandHandler>();
 

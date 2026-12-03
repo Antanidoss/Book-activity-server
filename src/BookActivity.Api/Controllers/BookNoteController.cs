@@ -5,6 +5,8 @@ using BookActivity.Api.Common.Extansions;
 using AutoMapper;
 using BookActivity.Application.Models.Dto.Create;
 using BookActivity.Domain.Commands.BookNoteCommands.AddBookNote;
+using BookActivity.Domain.Commands.BookNoteCommands;
+using BookActivity.Shared.Models;
 using BookActivity.Domain.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,6 +24,14 @@ namespace BookActivity.Api.Controllers
             _mediator = mediator;
             _mapper = mapper;
         }
+
+        [HttpPost("{quoteId:guid}/like")]
+        public async Task<ActionResult> AddLike(Guid quoteId, [FromServices] CurrentUser user) =>
+            (await _mediator.SendCommandAsync(new ChangeQuoteLike(quoteId, user.Id, true))).ToActionResult();
+
+        [HttpDelete("{quoteId:guid}/like")]
+        public async Task<ActionResult> RemoveLike(Guid quoteId, [FromServices] CurrentUser user) =>
+            (await _mediator.SendCommandAsync(new ChangeQuoteLike(quoteId, user.Id, false))).ToActionResult();
 
         [HttpPost(ApiConstants.AddBookNoteMethod)]
         [DtoValidator]

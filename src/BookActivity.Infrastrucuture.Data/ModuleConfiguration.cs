@@ -134,6 +134,7 @@ namespace BookActivity.Infrastructure.Data
                 .AddDataLoader<BookActivity.Infrastructure.Data.Graphql.BookSummaryDataLoader>()
                 .AddType<BookQuery>()
                 .AddType<BookNoteQuery>()
+                .AddType<QuoteQuery>()
                 .AddType<ActiveBookQuery>()
                 .AddType<UserQuery>()
                 .AddType<BookActivity.Infrastructure.Data.Graphql.PublicUserType>()

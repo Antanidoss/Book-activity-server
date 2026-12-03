@@ -4,6 +4,8 @@ namespace BookActivity.Application.Models.Dto.Create
 {
     public class CreateBookNoteDto : BaseDto
     {
+        public bool IsQuote { get; set; }
+
         public Guid ActiveBookId
         {
             get; set;

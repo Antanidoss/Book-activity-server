@@ -92,3 +92,9 @@ Each integration test creates uniquely named `BookActivityTest_<id>` databases i
 Проверки отзывов, повторные реакции/подписки, миграция 002 и актуальный Docker/CI описаны в [audit-fixes.md](docs/audit-fixes.md). Для существующего Docker-развёртывания сначала выполните описанное резервное копирование: исправление путей томов не переносит старые данные.
 
 GitHub Actions runs the solution tests with PostgreSQL and MongoDB on every push and on pull requests targeting `master`.
+
+### Quotes
+
+Published quotes are stored separately from ordinary notes using `BookNotes.IsQuote`. The book page orders quotes by likes and displays ten per page; profiles show the user's published quotes. Authenticated users can add or remove one like per quote. Ordinary notes are not included in public quote lists.
+
+This development change requires recreating the relational database: no migration or automatic classification of existing notes is provided. Recreating it deletes the existing database contents.
