@@ -6,3 +6,4 @@ BEGIN
         UPDATE "ActiveBooks" SET "ReadingFraction" = CASE WHEN "TotalNumberPages" > 0 THEN LEAST(1.0, GREATEST(0.0, "NumberPagesRead"::double precision / "TotalNumberPages")) ELSE 0 END;
     END IF;
 END $$;
+ALTER TABLE "ActiveBooks" ADD COLUMN IF NOT EXISTS "ProgressRestorePending" boolean NOT NULL DEFAULT FALSE;

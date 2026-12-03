@@ -8,6 +8,7 @@ namespace BookActivity.Domain.Models
     {
         public int? TotalNumberPages { get; set; }
         public double ReadingFraction { get; set; }
+        public bool ProgressRestorePending { get; set; }
         public int NumberPagesRead { get; set; }
         public Book Book { get; private set; }
         public Guid BookId { get; private set; }

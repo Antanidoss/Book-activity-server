@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using System.Text;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace BookActivity.Api.Reader;
 
@@ -45,8 +47,40 @@ public static class ReaderFileValidation
             var type = zip.GetEntry("mimetype");
             if (type == null || type.Length > 100 || zip.GetEntry("META-INF/container.xml") == null) return false;
             using var reader = new StreamReader(type.Open(), Encoding.UTF8);
-            return reader.ReadToEnd() == "application/epub+zip";
+            if (reader.ReadToEnd() != "application/epub+zip") return false;
+            XDocument ReadXml(ZipArchiveEntry entry)
+            {
+                if (entry.Length > 10 * 1024 * 1024) throw new InvalidDataException();
+                using var xml = XmlReader.Create(entry.Open(), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 10 * 1024 * 1024 });
+                return XDocument.Load(xml);
+            }
+            var container = ReadXml(zip.GetEntry("META-INF/container.xml")!);
+            var packagePath = container.Descendants().FirstOrDefault(e => e.Name.LocalName == "rootfile")?.Attribute("full-path")?.Value;
+            if (string.IsNullOrWhiteSpace(packagePath)) return false;
+            var packageEntry = zip.GetEntry(packagePath) ?? zip.GetEntry(Uri.UnescapeDataString(packagePath));
+            if (packageEntry == null) return false;
+            var package = ReadXml(packageEntry);
+            var metadata = package.Descendants().FirstOrDefault(e => e.Name.LocalName == "metadata");
+            var manifest = package.Descendants().FirstOrDefault(e => e.Name.LocalName == "manifest");
+            var spine = package.Descendants().FirstOrDefault(e => e.Name.LocalName == "spine");
+            if (metadata == null || manifest == null || spine == null) return false;
+            var entries = manifest.Elements().Where(e => e.Name.LocalName == "item" && e.Attribute("id") != null && e.Attribute("href") != null)
+                .GroupBy(e => e.Attribute("id")!.Value).ToArray();
+            if (entries.Any(group => group.Count() != 1)) return false;
+            var items = entries.ToDictionary(g => g.Key, g => g.First().Attribute("href")!.Value);
+            var references = spine.Elements().Where(e => e.Name.LocalName == "itemref").ToArray();
+            if (references.Length == 0) return false;
+            var packageUri = new Uri("https://epub.invalid/" + packageEntry.FullName);
+            foreach (var reference in references)
+            {
+                var id = reference.Attribute("idref")?.Value;
+                if (id == null || !items.TryGetValue(id, out var href) || string.IsNullOrWhiteSpace(href) || href.Contains('\\') || href.StartsWith('/') || Uri.TryCreate(href, UriKind.Absolute, out _)) return false;
+                var target = new Uri(packageUri, href);
+                var chapter = zip.GetEntry(Uri.UnescapeDataString(target.AbsolutePath).TrimStart('/'));
+                if (target.Host != "epub.invalid" || chapter == null || chapter.Length == 0 || chapter.FullName.EndsWith('/')) return false;
+            }
+            return true;
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or OverflowException) { return false; }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or OverflowException or XmlException or UriFormatException) { return false; }
     }
 }

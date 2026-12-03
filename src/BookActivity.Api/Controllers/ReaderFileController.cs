@@ -23,7 +23,20 @@ public sealed class ReaderFileController(BookActivityContext db, CurrentUser cur
     public async Task<IActionResult> Create([FromForm] Guid bookId, [FromForm] IFormFile file, [FromServices] IMediatorHandler mediator, CancellationToken cancellationToken)
     {
         if (!await db.Books.AnyAsync(book => book.Id == bookId, cancellationToken)) return NotFound();
+        if (file == null || file.Length <= 0 || file.Length > ReaderFileValidation.MaxBytes) return BadRequest("Invalid file size.");
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.AcquireLockAsync($"reader-create:{currentUser.Id}:{bookId}", cancellationToken);
+        var existing = await db.ActiveBooks.AsNoTracking().Where(book => book.UserId == currentUser.Id && book.BookId == bookId)
+            .Select(book => new { book.Id }).FirstOrDefaultAsync(cancellationToken);
+        if (existing != null)
+        {
+            var content = await db.ReaderFiles.AsNoTracking().Where(reader => reader.ActiveBookId == existing.Id).Select(reader => reader.Content).SingleOrDefaultAsync(cancellationToken);
+            if (content == null || content.Length != file.Length) return Conflict("The book is already active with a different file.");
+            await using var input = file.OpenReadStream();
+            using var supplied = new MemoryStream();
+            await input.CopyToAsync(supplied, cancellationToken);
+            return content.AsSpan().SequenceEqual(supplied.ToArray()) ? Ok(new { ActiveBookId = existing.Id }) : Conflict("The book is already active with a different file.");
+        }
         var command = new AddActiveBookCommand { BookId = bookId, UserId = currentUser.Id, TotalNumberPages = null, NumberPagesRead = 0 };
         var result = await mediator.SendCommandAsync(command, cancellationToken);
         if (!result.IsValid) return BadRequest(result.Errors.Select(error => error.ErrorMessage));

@@ -279,6 +279,32 @@ public class ReliabilityTests : BaseTest
     }
 
     [Test]
+    public async Task FollowListsReturnTheCorrectDirectionAndPage()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var follower = new AppUser("follower", "follower@example.com");
+            var followed = new AppUser("followed", "followed@example.com");
+            db.Users.AddRange(follower, followed);
+            db.Subscriptions.AddRange(new Subscription(follower.Id, _currentUser.Id), new Subscription(_currentUser.Id, followed.Id));
+            await db.SaveChangesAsync();
+            var executor = await services.GetRequiredService<HotChocolate.Execution.IRequestExecutorProvider>().GetExecutorAsync();
+            var result = await executor.ExecuteAsync($"{{ followers: followUsers(userId: \"{_currentUser.Id}\", followers: true, take: 1) {{ items {{ id }} totalCount }} following: followUsers(userId: \"{_currentUser.Id}\", followers: false, take: 1) {{ items {{ id }} totalCount }} empty: followUsers(userId: \"{_currentUser.Id}\", followers: true, skip: 1, take: 1) {{ items {{ id }} totalCount }} }}");
+            using var output = new MemoryStream();
+            var writer = System.IO.Pipelines.PipeWriter.Create(output);
+            await HotChocolate.Transport.Formatters.JsonResultFormatter.Default.FormatAsync(result, writer, default, default);
+            await writer.FlushAsync();
+            var json = Newtonsoft.Json.Linq.JObject.Parse(System.Text.Encoding.UTF8.GetString(output.ToArray()));
+            await result.DisposeAsync();
+            Assert.That(json["errors"], Is.Null, json.ToString());
+            Assert.That((string)json["data"]["followers"]["items"][0]["id"], Is.EqualTo(follower.Id.ToString()));
+            Assert.That((string)json["data"]["following"]["items"][0]["id"], Is.EqualTo(followed.Id.ToString()));
+            Assert.That((int)json["data"]["empty"]["totalCount"], Is.EqualTo(1));
+            Assert.That(json["data"]["empty"]["items"], Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task DailyStatisticsCombineUpdatesAndHandleMissingBooks()
     {
         await WithServicesAsync(async (services, db) =>

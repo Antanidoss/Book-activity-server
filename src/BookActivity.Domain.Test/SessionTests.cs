@@ -15,6 +15,8 @@ using Microsoft.Extensions.Hosting;
 using System.Net.WebSockets;
 using System.Text;
 using BookActivity.Domain.Interfaces.Hubs;
+using BookActivity.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using BookActivity.Domain.Models.SendNotificationModels;
 using BookActivity.Shared.Constants;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -58,6 +60,28 @@ public class SessionTests : BaseTest
         Assert.That(cookie.Contains("expires=", StringComparison.OrdinalIgnoreCase), Is.EqualTo(rememberMe));
         client.DefaultRequestHeaders.Add("Cookie", cookie.Split(';')[0]);
         return cookie.Split(';')[0];
+    }
+
+    [Test]
+    public async Task AdminUpdatesBookFromJson()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
+            var user = await users.FindByIdAsync(_currentUser.Id.ToString());
+            await roles.CreateAsync(new AppRole { Name = RoleNamesConstants.Admin });
+            await users.AddToRoleAsync(user, RoleNamesConstants.Admin);
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var id = book.Id;
+            await Login(client);
+            var response = await client.PutAsJsonAsync("/book/update", new { bookId = id, title = "Changed", description = "Updated" });
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
+            db.ClearChangeTracker();
+            Assert.That((await db.Books.SingleAsync(b => b.Id == id)).Title, Is.EqualTo("Changed"));
+        });
     }
 
     [TestCase(false)]

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace BookActivity.Application.Models.Dto.Update
 {
@@ -8,6 +9,8 @@ namespace BookActivity.Application.Models.Dto.Update
         public string Title { get; set; }
         public string Description { get; set; }
         public byte[] Image { get; set; }
+        public IEnumerable<Guid> AuthorIds { get; set; }
+        public IEnumerable<Guid> CategoryIds { get; set; }
         public Guid UserId { get; set; }
 
         public override string Validate()

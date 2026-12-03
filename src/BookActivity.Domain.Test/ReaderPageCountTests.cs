@@ -118,4 +118,30 @@ public class ReaderPageCountTests : BaseTest
             Assert.That(await db.ActiveBooks.CountAsync(), Is.EqualTo(1));
             Assert.That(await db.ReaderFiles.CountAsync(), Is.EqualTo(1));
         });
+    }    [Test]
+    public async Task ConcurrentCreateAndRetryDoNotDuplicateBooks()
+    {
+        await WithServicesAsync(async (_, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var pdf = Pdf(3);
+            using var buffer = new MemoryStream();
+            await pdf.CopyToAsync(buffer);
+            var bytes = buffer.ToArray();
+            IFormFile Input() => new FormFile(new MemoryStream(bytes), 0, bytes.Length, "file", "book.pdf");
+            await WithServicesAsync(async (services1, context1) => await WithServicesAsync(async (services2, context2) =>
+            {
+                var one = new ReaderFileController((BookActivityContext)context1, _currentUser);
+                var two = new ReaderFileController((BookActivityContext)context2, _currentUser);
+                var result = await Task.WhenAll(one.Create(book.Id, Input(), services1.GetRequiredService<BookActivity.Domain.Interfaces.IMediatorHandler>(), default), two.Create(book.Id, Input(), services2.GetRequiredService<BookActivity.Domain.Interfaces.IMediatorHandler>(), default));
+                Assert.That(result, Has.All.InstanceOf<OkObjectResult>());
+            }));
+            db.ChangeTracker.Clear();
+            Assert.That(await db.ActiveBooks.CountAsync(), Is.EqualTo(1));
+            Assert.That(await db.ReaderFiles.CountAsync(), Is.EqualTo(1));
+            var controller = new ReaderFileController(db, _currentUser);
+            await WithServicesAsync(async (services, _) =>
+                Assert.That(await controller.Create(book.Id, Pdf(4), services.GetRequiredService<BookActivity.Domain.Interfaces.IMediatorHandler>(), default), Is.InstanceOf<ConflictObjectResult>()));
+        });
     }}
