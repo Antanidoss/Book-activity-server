@@ -15,9 +15,20 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseOffsetPaging(IncludeTotalCount = true)]
         [UseFiltering]
         [UseSorting]
-        public IQueryable<AppUser> GetUsers([Service] BookActivityContext context)
+        public IQueryable<AppUser> GetUsers([Service] BookActivityContext context, string name = null, string completedBook = null)
         {
-            return context.Users;
+            var users = context.Users.AsQueryable();
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                var search = name.Trim().ToLower();
+                users = users.Where(u => u.UserName.ToLower().Contains(search));
+            }
+            if (!string.IsNullOrWhiteSpace(completedBook))
+            {
+                var search = completedBook.Trim().ToLower();
+                users = users.Where(u => u.ActiveBooks.Any(b => b.NumberPagesRead >= b.TotalNumberPages && b.Book.Title.ToLower().Contains(search)));
+            }
+            return users;
         }
 
         [UseOffsetPaging(IncludeTotalCount = true)]

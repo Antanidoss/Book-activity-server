@@ -9,6 +9,28 @@ namespace BookActivity.Domain.Test;
 
 public class BookOpinionQueryTests : BaseTest
 {
+    [Test]
+    public async Task ReadersCanBeFilteredByNameAndCompletedBookBeforePaging()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var user = db.Users.Single(u => u.Id == _currentUser.Id);
+            user.UserName = "Alice Reader";
+            var finished = await DbDataCreator.CreateBookAsync(db, title: "Dune", authorIds: Array.Empty<Guid>(), categoryIds: Array.Empty<Guid>());
+            var unfinished = await DbDataCreator.CreateBookAsync(db, title: "Foundation", authorIds: Array.Empty<Guid>(), categoryIds: Array.Empty<Guid>());
+            db.ActiveBooks.Add(new ActiveBook(100, 100, finished.Id, user.Id));
+            db.ActiveBooks.Add(new ActiveBook(100, 50, unfinished.Id, user.Id));
+            await db.SaveChangesAsync();
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            foreach (var (name, book, expected) in new[] { ("alice", "dune", 1), ("alice", "foundation", 0), ("other", "dune", 0), ("", "", 1) })
+            {
+                var response = await executor.ExecuteAsync($"{{ users(name: \"{name}\", completedBook: \"{book}\", skip: 0, take: 1) {{ totalCount items {{ id }} }} }}");
+                using var json = JsonDocument.Parse(response.ToJson());
+                Assert.That(json.RootElement.TryGetProperty("errors", out _), Is.False, response.ToJson());
+                Assert.That(json.RootElement.GetProperty("data").GetProperty("users").GetProperty("totalCount").GetInt32(), Is.EqualTo(expected));
+            }
+        });
+    }
     [TestCase(false, false)]
     [TestCase(true, false)]
     [TestCase(true, true)]
