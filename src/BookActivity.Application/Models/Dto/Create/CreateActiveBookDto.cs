@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 
 namespace BookActivity.Application.Models.Dto.Create
 {
     public sealed class CreateActiveBookDto : BaseDto
     {
-        public int TotalNumberPages { get; set; }
+        public int? TotalNumberPages { get; set; }
         public int NumberPagesRead { get; set; }
         public Guid BookId { get; set; }
 
@@ -21,10 +21,10 @@ namespace BookActivity.Application.Models.Dto.Create
             if (NumberPagesRead < 0)
                 errorMessage = $"{nameof(NumberPagesRead)} сan't be less than zero";
 
-            if (NumberPagesRead > TotalNumberPages)
+            if (TotalNumberPages.HasValue && NumberPagesRead > TotalNumberPages.Value)
                 errorMessage = $"{nameof(NumberPagesRead)} there can't be more {TotalNumberPages}";
 
-            if (TotalNumberPages <= 0)
+            if (TotalNumberPages is <= 0 || (!TotalNumberPages.HasValue && NumberPagesRead != 0))
                 errorMessage = $"{nameof(TotalNumberPages)} сannot be equal to or less than";
 
             return errorMessage;

@@ -32,14 +32,14 @@ public class ReaderPositionTests : BaseTest
             Assert.That(await other.Put(active.Id, first, default), Is.InstanceOf<NotFoundResult>());
             Assert.That(await controller.Put(active.Id, first, default), Is.InstanceOf<OkObjectResult>());
             Assert.That(active.NumberPagesRead, Is.EqualTo(50));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(2));
             Assert.That(await controller.Put(active.Id, first, default), Is.InstanceOf<ConflictResult>());
             var savedVersion = await db.ReaderFiles.AsNoTracking().Where(f => f.ActiveBookId == active.Id).Select(f => f.PositionVersion).SingleAsync();
             var backwards = new ReaderPositionController.PositionUpdate(file.Version, savedVersion, "page:20", .2);
             Assert.That(await controller.Put(active.Id, backwards, default), Is.InstanceOf<OkObjectResult>());
             Assert.That(active.NumberPagesRead, Is.EqualTo(50));
             Assert.That(await db.ReaderFiles.AsNoTracking().Where(f => f.ActiveBookId == active.Id).Select(f => f.Position).SingleAsync(), Is.EqualTo("page:20"));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(2));
         });
     }
     [Test]
@@ -98,7 +98,7 @@ public class ReaderPositionTests : BaseTest
             Assert.That(saved.Position, Is.EqualTo($"page:{progress}"));
             Assert.That(progress, Is.AnyOf(40, 50));
             Assert.That(saved.Content, Is.EqualTo(new byte[] { 8, 9 }));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(2));
         });
     }
 

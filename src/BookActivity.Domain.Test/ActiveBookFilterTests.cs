@@ -33,5 +33,25 @@ public class ActiveBookFilterTests : BaseTest
                 Assert.That(books.GetProperty("items")[0].GetProperty("numberPagesRead").GetInt32(), Is.EqualTo(pages));
         });
     }
-}
+    [Test]
+    public async Task PageFreeBooksUseFractionForCompletionFilter()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var author = await DbDataCreator.CreateAuthorAsync(db);
+            var category = await DbDataCreator.CreateCategoryAsync(db);
+            var first = await DbDataCreator.CreateBookAsync(db, title: "First EPUB", authorIds: new[] { author.Id }, categoryIds: new[] { category.Id });
+            var second = await DbDataCreator.CreateBookAsync(db, title: "Second EPUB", authorIds: new[] { author.Id }, categoryIds: new[] { category.Id });
+            db.ActiveBooks.Add(new ActiveBook(null, 0, first.Id, _currentUser.Id) { ReadingFraction = 1 });
+            db.ActiveBooks.Add(new ActiveBook(null, 0, second.Id, _currentUser.Id) { ReadingFraction = .5 });
+            await db.SaveChangesAsync();
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            foreach (var completed in new[] { "true", "false" })
+            {
+                var response = await executor.ExecuteAsync($"{{ activeBooks(completed: {completed}, skip: 0, take: 10) {{ totalCount }} }}");
+                using var json = JsonDocument.Parse(response.ToJson());
+                Assert.That(json.RootElement.GetProperty("data").GetProperty("activeBooks").GetProperty("totalCount").GetInt32(), Is.EqualTo(1), response.ToJson());
+            }
+        });
+    }}
 

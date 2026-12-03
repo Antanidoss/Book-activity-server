@@ -25,12 +25,12 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
                 : context.ActiveBooks.Where(a => a.UserId == curUser.Id);
 
             if (!withFullRead)
-                query = query.Where(a => a.TotalNumberPages != a.NumberPagesRead);
+                query = query.Where(a => a.ReadingFraction < 1);
 
             if (completed.HasValue)
                 query = completed.Value
-                    ? query.Where(a => a.TotalNumberPages == a.NumberPagesRead)
-                    : query.Where(a => a.TotalNumberPages != a.NumberPagesRead);
+                    ? query.Where(a => a.ReadingFraction >= 1)
+                    : query.Where(a => a.ReadingFraction < 1);
 
             return query;
         }

@@ -318,24 +318,10 @@ public class ReliabilityTests : BaseTest
     }
 
     [Test]
-    public async Task ActiveBookControllerKeepsResponseAndUsesAuthenticatedUser()
+    public void ManualPageEndpointsAreNoLongerAvailable()
     {
-        await WithServicesAsync(async (services, db) =>
-        {
-            var book = await DbDataCreator.CreateBookAsync(db);
-            var controller = new BookActivity.Api.Controllers.ActiveBookController(services.GetRequiredService<IMediatorHandler>(), _currentUser);
-            var added = await controller.AddActiveBookAsync(new()
-            {
-                BookId = book.Id, UserId = Guid.NewGuid(), TotalNumberPages = 100
-            });
-            Assert.That(added.Success, Is.True);
-            Assert.That((await db.ActiveBooks.SingleAsync()).UserId, Is.EqualTo(_currentUser.Id));
-            var updated = await controller.UpdateNumberPagesReadAsync(new() { ActiveBookId = added.Result, NumberPagesRead = 30, UserId = Guid.NewGuid() });
-            Assert.That(updated, Is.TypeOf<Microsoft.AspNetCore.Mvc.OkResult>());
-            Assert.That((await db.ActiveBooks.SingleAsync()).NumberPagesRead, Is.EqualTo(30));
-            var removed = await controller.RemoveActiveBookAsync(added.Result);
-            Assert.That(removed, Is.TypeOf<Microsoft.AspNetCore.Mvc.OkResult>());
-            Assert.That(await db.ActiveBooks.AnyAsync(), Is.False);
-        });
+        var controller = new BookActivity.Api.Controllers.ActiveBookController(null, _currentUser);
+        Assert.That(((Microsoft.AspNetCore.Mvc.ObjectResult)controller.AddActiveBookAsync()).StatusCode, Is.EqualTo(410));
+        Assert.That(((Microsoft.AspNetCore.Mvc.ObjectResult)controller.UpdateNumberPagesReadAsync()).StatusCode, Is.EqualTo(410));
     }
 }

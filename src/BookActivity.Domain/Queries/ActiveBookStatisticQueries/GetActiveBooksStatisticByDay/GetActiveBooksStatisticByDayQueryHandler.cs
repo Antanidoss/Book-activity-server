@@ -39,6 +39,7 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                 _mongoDbContext.GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook)
                     .AsQueryable().Where(specification), cancellationToken);
             var totals = events.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.Sum(e => e.CountPagesRead));
+            var progress = events.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.Sum(e => e.ProgressDelta ?? 0) * 100);
             var bookIds = totals.Keys.ToArray();
             var books = await _efDbContext.Books.Where(b => bookIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.Title }).ToDictionaryAsync(b => b.Id, cancellationToken);
@@ -49,7 +50,8 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                 {
                     BookId = book?.Id,
                     BookTitle = book?.Title,
-                    CountPagesRead = total.Value
+                    CountPagesRead = total.Value,
+                    Progress = progress[total.Key]
                 };
             }).ToArray();
 

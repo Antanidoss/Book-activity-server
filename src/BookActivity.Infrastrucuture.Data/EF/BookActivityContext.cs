@@ -107,6 +107,7 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Ignore<ValidationResult>();
             builder.Ignore<Event>();
             builder.Entity<ActiveBook>().Property(b => b.NumberPagesRead).IsConcurrencyToken();
+            builder.Entity<ActiveBook>().Property(b => b.TotalNumberPages).IsConcurrencyToken();
             builder.Entity<OutboxMessage>().Property(m => m.MessageType).HasMaxLength(100).IsRequired();
             builder.Entity<OutboxMessage>().Property(m => m.Payload).IsRequired();
             builder.Entity<OutboxMessage>().Property(m => m.StreamKey).HasMaxLength(200).IsRequired();

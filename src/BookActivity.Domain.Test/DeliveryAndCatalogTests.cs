@@ -79,6 +79,19 @@ public class DeliveryAndCatalogTests : BaseTest
     }
 
     [Test]
+    public async Task PercentageProgressSurvivesOutboxDelivery()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var bookId = Guid.NewGuid();
+            db.OutboxMessages.Add(OutboxMessage.Create(new UpdateActiveBookEvent(Guid.NewGuid(), .25, _currentUser.Id, bookId)));
+            await db.SaveChangesAsync();
+            Assert.That(await services.GetRequiredService<OutboxDispatcher>().DispatchAsync(), Is.EqualTo(1));
+            var events = await services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook).Find(e => e.BookId == bookId).ToListAsync();
+            Assert.That(events.Single().ProgressDelta, Is.EqualTo(.25).Within(.0001));
+        });
+    }
+    [Test]
     public async Task MigrationPreservesPendingLegacyMessages()
     {
         await WithServicesAsync(async (_, db) =>

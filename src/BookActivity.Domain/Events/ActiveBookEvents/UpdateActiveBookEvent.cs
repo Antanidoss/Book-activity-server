@@ -8,6 +8,7 @@ namespace BookActivity.Domain.Events.ActiveBookEvent
         public int NumberPagesRead { get; private set; }
         public int CountPagesRead { get; private set; }
         public Guid BookId { get; private set; }
+        public double? ProgressDelta { get; private set; }
 
         public UpdateActiveBookEvent() { }
 
@@ -15,6 +16,12 @@ namespace BookActivity.Domain.Events.ActiveBookEvent
         {
             NumberPagesRead = newNumberPagesRead;
             CountPagesRead = newNumberPagesRead - prevNumberPagesRead;
+            BookId = bookId;
+        }
+
+        public UpdateActiveBookEvent(Guid activeBookId, double progressDelta, Guid userId, Guid bookId) : base(userId, activeBookId)
+        {
+            ProgressDelta = progressDelta;
             BookId = bookId;
         }
     }

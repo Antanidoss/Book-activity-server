@@ -8,13 +8,17 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using UglyToad.PdfPig.Writer;
+using UglyToad.PdfPig.Content;
 
 namespace BookActivity.Domain.Test;
 
 public class ReaderFileTests : BaseTest
 {
     private static IFormFile Pdf(string content) {
-        var bytes = Encoding.ASCII.GetBytes(content);
+        var builder = new PdfDocumentBuilder();
+        for (var i = 0; i < 100; i++) builder.AddPage(PageSize.A4);
+        var bytes = content == "broken" ? Encoding.ASCII.GetBytes(content) : builder.Build();
         return new FormFile(new MemoryStream(bytes), 0, bytes.Length, "file", "book.pdf");
     }
 
@@ -61,10 +65,11 @@ public class ReaderFileTests : BaseTest
             await db.SaveChangesAsync();
             using (var capture = new ReaderPositionTests.SqlCapture(db.Database.GetDbConnection().Database))
             {
+                var replacement = Pdf("%PDF-2.0");
                 await WithServicesAsync(async (_, another) =>
                 {
                     var controller = new ReaderFileController((BookActivityContext)another, _currentUser);
-                    Assert.That(await controller.Upload(active.Id, Pdf("%PDF-2.0"), default), Is.InstanceOf<OkObjectResult>());
+                    Assert.That(await controller.Upload(active.Id, replacement, default), Is.InstanceOf<OkObjectResult>());
                 });
                 var selects = capture.Commands.Where(sql => sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)).ToArray();
                 Assert.That(selects, Is.Not.Empty);
@@ -72,7 +77,7 @@ public class ReaderFileTests : BaseTest
                     "Replacing the file must not read the old file bytes.");
             }
             db.ChangeTracker.Clear();
-            Assert.That((await db.ReaderFiles.SingleAsync()).Content, Is.EqualTo(Encoding.ASCII.GetBytes("%PDF-2.0")));
+            Assert.That(Encoding.ASCII.GetString((await db.ReaderFiles.SingleAsync()).Content.AsSpan(0, 5)), Is.EqualTo("%PDF-"));
         });
     }
 

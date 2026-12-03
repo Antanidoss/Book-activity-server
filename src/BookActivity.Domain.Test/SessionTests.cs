@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Serilog;
 using System.Net;
 using System.Net.Http.Json;
@@ -236,7 +237,9 @@ public class SessionTests : BaseTest
             Assert.That((await client.GetAsync(path + "/position")).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             await Login(client);
             using var form = new MultipartFormDataContent();
-            form.Add(new ByteArrayContent(Encoding.ASCII.GetBytes("%PDF-1.7\n")), "file", "book.pdf");
+            var pdf = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+            for (var i = 0; i < 100; i++) pdf.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
+            form.Add(new ByteArrayContent(pdf.Build()), "file", "book.pdf");
             var uploaded = await client.PostAsync(path + "/file", form);
             Assert.That(uploaded.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var state = await client.GetFromJsonAsync<System.Text.Json.JsonElement>(path + "/position");
@@ -269,6 +272,35 @@ public class SessionTests : BaseTest
             var latestNoteVersion = list[0].GetProperty("version").GetGuid();
             Assert.That((await client.DeleteAsync(path + "/notes/" + noteId + "?version=" + latestNoteVersion)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That((await client.GetFromJsonAsync<System.Text.Json.JsonElement>(path + "/notes")).GetArrayLength(), Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task AddingBookRequiresFileAndCommitsItWithTheBook()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<BookActivity.Infrastructure.Data.EF.BookActivityContext>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            await Login(client);
+            using var invalid = new MultipartFormDataContent();
+            invalid.Add(new StringContent(book.Id.ToString()), "bookId");
+            invalid.Add(new ByteArrayContent(new byte[] { 1 }), "file", "bad.pdf");
+            Assert.That((await client.PostAsync("/api/reader", invalid)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            db.ChangeTracker.Clear();
+            Assert.That(await db.ActiveBooks.CountAsync(), Is.Zero);
+            var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+            builder.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
+            using var valid = new MultipartFormDataContent();
+            valid.Add(new StringContent(book.Id.ToString()), "bookId");
+            valid.Add(new ByteArrayContent(builder.Build()), "file", "book.pdf");
+            var response = await client.PostAsync("/api/reader", valid);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var json = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            var id = json.GetProperty("activeBookId").GetGuid();
+            db.ChangeTracker.Clear();
+            Assert.That(await db.ReaderFiles.AnyAsync(f => f.ActiveBookId == id), Is.True);
         });
     }
 }

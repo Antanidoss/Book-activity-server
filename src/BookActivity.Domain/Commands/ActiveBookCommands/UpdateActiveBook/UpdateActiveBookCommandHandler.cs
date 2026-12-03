@@ -36,7 +36,7 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.UpdateActiveBook
                 return ValidationResult;
             }
 
-            if (activeBook.UserId != request.UserId || request.NumberPagesRead < activeBook.NumberPagesRead || request.NumberPagesRead > activeBook.TotalNumberPages)
+            if (activeBook.UserId != request.UserId || request.NumberPagesRead < activeBook.NumberPagesRead || !activeBook.TotalNumberPages.HasValue || request.NumberPagesRead > activeBook.TotalNumberPages.Value)
             {
                 AddError("Invalid reading progress or access denied.");
                 return ValidationResult;

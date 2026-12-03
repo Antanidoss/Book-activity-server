@@ -1,13 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
-using BookActivity.Api.Attributes;
 using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
-using BookActivity.Api.Common.Models;
-using BookActivity.Application.Extensions;
-using BookActivity.Application.Models.Dto.Create;
-using BookActivity.Application.Models.Dto.Update;
-using BookActivity.Domain.Commands.ActiveBookCommands;
-using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
 using BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Shared.Models;
@@ -20,25 +13,10 @@ namespace BookActivity.Api.Controllers;
 public sealed class ActiveBookController(IMediatorHandler mediator, CurrentUser currentUser) : BaseController(currentUser)
 {
     [HttpPost(ApiConstants.AddActiveBookMethod)]
-    [DtoValidator]
-    public async Task<ApiResult<Guid>> AddActiveBookAsync([FromBody] CreateActiveBookDto dto, CancellationToken cancellationToken = default)
-    {
-        var command = new AddActiveBookCommand
-        {
-            BookId = dto.BookId, TotalNumberPages = dto.TotalNumberPages,
-            NumberPagesRead = dto.NumberPagesRead, UserId = _currentUser.Id
-        };
-        var result = await mediator.SendCommandAsync(command, cancellationToken);
-        return result.ToResult(command.Id).ToApiResult();
-    }
+    public IActionResult AddActiveBookAsync() => StatusCode(410, "Add a book with a PDF or EPUB file using /api/reader.");
 
     [HttpPut(ApiConstants.UpdateNumberPagesReadMethod)]
-    [DtoValidator]
-    public async Task<ActionResult> UpdateNumberPagesReadAsync([FromBody] UpdateNumberPagesReadDto dto, CancellationToken cancellationToken = default) =>
-        (await mediator.SendCommandAsync(new UpdateActiveBookCommand
-        {
-            Id = dto.ActiveBookId, NumberPagesRead = dto.NumberPagesRead, UserId = _currentUser.Id
-        }, cancellationToken)).ToActionResult();
+    public IActionResult UpdateNumberPagesReadAsync() => StatusCode(410, "Reading progress is updated by the reader.");
 
     [HttpDelete(ApiConstants.RemoveActiveBookMethod)]
     public async Task<ActionResult> RemoveActiveBookAsync([FromQuery] Guid activeBookId, CancellationToken cancellationToken = default) =>

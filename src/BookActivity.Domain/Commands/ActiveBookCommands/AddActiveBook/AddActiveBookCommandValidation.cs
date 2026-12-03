@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using BookActivity.Domain.Commands.ActiveBookCommands.Validations;
 
 namespace BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook
@@ -9,7 +9,7 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook
         {
             ValidateNumberPagesRead();
             ValidateBookId();
-            RuleFor(a => a.NumberPagesRead).LessThanOrEqualTo(a => a.TotalNumberPages);
+            RuleFor(a => a.NumberPagesRead).Must((a, read) => a.TotalNumberPages.HasValue ? read <= a.TotalNumberPages.Value : read == 0);
             ValidateTotalNumberPages();
             ValidateUserId();
         }

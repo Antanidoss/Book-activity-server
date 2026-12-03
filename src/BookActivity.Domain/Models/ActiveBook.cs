@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Core;
+using BookActivity.Domain.Core;
 using System;
 using System.Collections.Generic;
 
@@ -6,7 +6,8 @@ namespace BookActivity.Domain.Models
 {
     public sealed class ActiveBook : BaseEntity
     {
-        public int TotalNumberPages { get; set; }
+        public int? TotalNumberPages { get; set; }
+        public double ReadingFraction { get; set; }
         public int NumberPagesRead { get; set; }
         public Book Book { get; private set; }
         public Guid BookId { get; private set; }
@@ -14,10 +15,11 @@ namespace BookActivity.Domain.Models
         public Guid UserId { get; private set; }
         public ICollection<BookNote> BookNotes { get; set; }
 
-        public ActiveBook(int totalNumberPages, int numberPagesRead, Guid bookId, Guid userId)
+        public ActiveBook(int? totalNumberPages, int numberPagesRead, Guid bookId, Guid userId)
         {
             TotalNumberPages = totalNumberPages;
             NumberPagesRead = numberPagesRead;
+            ReadingFraction = totalNumberPages > 0 ? (double)numberPagesRead / totalNumberPages.Value : 0;
             BookId = bookId;
             UserId = userId;
         }

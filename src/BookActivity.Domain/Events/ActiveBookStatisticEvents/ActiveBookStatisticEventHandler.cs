@@ -52,15 +52,14 @@ namespace BookActivity.Domain.Events.ActiveBookStatisticEvents
                 .Where(r => r.AggregateId == notification.AggregateId)
                 .ToArray();
 
-            if (!updateActiveBookEvents.Any())
-                return;
-
             _cache.RemoveActiveBookStatistic(notification.UserId.Value);
 
             foreach (var updateEvent in updateActiveBookEvents)
                 _cache.RemoveActiveBookStatisticByDay(notification.UserId.Value, updateEvent.Timestamp.Date);
 
             await updateActiveBookCollection.DeleteManyAsync(r => r.AggregateId == notification.AggregateId);
+            await _mongoDb.GetCollection<AddActiveBookEvent>(EventMessageTypeConstants.AddActiveBook)
+                .DeleteManyAsync(r => r.AggregateId == notification.AggregateId, cancellationToken);
         }
     }
 }

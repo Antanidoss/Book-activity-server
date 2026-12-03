@@ -5,6 +5,8 @@ using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using BookActivity.Domain.Events.ActiveBookEvent;
+using BookActivity.Domain.Models;
 
 namespace BookActivity.Api.Controllers;
 
@@ -30,11 +32,13 @@ public sealed class ReaderPositionController(BookActivityContext db, CurrentUser
             !double.IsFinite(update.Fraction) || update.Fraction < 0 || update.Fraction > 1 || update.Page is <= 0) return BadRequest();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var file = await db.ReaderFiles.Where(f => f.ActiveBookId == activeBookId && f.ActiveBook.UserId == user.Id)
-            .Select(f => new { f.Version, f.PositionVersion, f.ActiveBook.TotalNumberPages, f.ActiveBook.NumberPagesRead })
+            .Select(f => new { f.Version, f.PositionVersion, f.ActiveBook.TotalNumberPages, f.ActiveBook.NumberPagesRead, f.ActiveBook.ReadingFraction, f.ActiveBook.BookId })
             .SingleOrDefaultAsync(ct);
         if (file == null) return NotFound();
         if (file.Version != update.FileVersion || file.PositionVersion != update.PositionVersion) return Conflict();
-        var pages = update.Page.HasValue ? Math.Min(update.Page.Value, file.TotalNumberPages) : (int)Math.Floor(file.TotalNumberPages * update.Fraction);
+        var pages = file.TotalNumberPages.HasValue
+            ? update.Page.HasValue ? Math.Min(update.Page.Value, file.TotalNumberPages.Value) : (int)Math.Floor(file.TotalNumberPages.Value * update.Fraction)
+            : 0;
         var positionVersion = Guid.NewGuid();
         try
         {
@@ -43,11 +47,19 @@ public sealed class ReaderPositionController(BookActivityContext db, CurrentUser
                 .ExecuteUpdateAsync(setters => setters.SetProperty(f => f.Position, update.Position)
                     .SetProperty(f => f.PositionVersion, positionVersion), ct);
             if (updated != 1) return Conflict();
+            if (update.Fraction > file.ReadingFraction)
+            {
+                var progressUpdated = await db.ActiveBooks.Where(b => b.Id == activeBookId && b.UserId == user.Id && b.ReadingFraction == file.ReadingFraction)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.ReadingFraction, update.Fraction), ct);
+                if (progressUpdated != 1) return Conflict();
+                db.OutboxMessages.Add(OutboxMessage.Create(new UpdateActiveBookEvent(activeBookId, update.Fraction - file.ReadingFraction, user.Id, file.BookId)));
+            }
             if (pages > file.NumberPagesRead)
             {
                 var result = await mediator.SendCommandAsync(new UpdateActiveBookCommand { Id = activeBookId, NumberPagesRead = pages, UserId = user.Id }, ct);
                 if (!result.IsValid) return Conflict();
             }
+            await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return Ok(new { PositionVersion = positionVersion });
         }
