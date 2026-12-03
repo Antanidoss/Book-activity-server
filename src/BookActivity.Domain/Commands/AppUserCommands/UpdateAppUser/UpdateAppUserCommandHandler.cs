@@ -28,6 +28,8 @@ namespace BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser
 
             user.UserName = request.Name;
             user.Description = request.Description;
+            if (request.AvatarImage != null)
+                user.AvatarImage = request.AvatarImage;
 
             var updateUserResult = await _userManager.UpdateAsync(user);
 
