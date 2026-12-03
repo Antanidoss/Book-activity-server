@@ -12,7 +12,8 @@ internal sealed class AddBookOpinionCommandHandler(IDbContext db) : IRequestHand
 {
     public async Task<ValidationResult> Handle(AddBookOpinionCommand request, CancellationToken cancellationToken)
     {
-        if (!request.IsValid()) return request.ValidationResult;
+        if (!request.IsValid())
+            return request.ValidationResult;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.AcquireLockAsync($"opinion:{request.BookId}:{request.UserId}", cancellationToken);
         if (!await db.Books.AnyAsync(b => b.Id == request.BookId, cancellationToken))

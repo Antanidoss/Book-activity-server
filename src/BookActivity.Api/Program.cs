@@ -16,6 +16,7 @@ namespace BookActivity.Api
                     Console.Error.WriteLine("Usage: --import-catalog <directory containing authors.json, categories.json, books.json and covers/>");
                     return 1;
                 }
+
                 try
                 {
                     using var host = CreateHostBuilder(Array.Empty<string>()).Build();
@@ -31,6 +32,7 @@ namespace BookActivity.Api
                     return 1;
                 }
             }
+
             CreateHostBuilder(args).Build().Run();
             return 0;
         }

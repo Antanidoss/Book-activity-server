@@ -6,7 +6,7 @@ using System.Linq.Expressions;
 namespace BookActivity.Domain.Specifications.AppUserSpecs
 {
     public sealed class AppUserByIdSpec : Specification<AppUser>
-    { 
+    {
         private readonly Guid _appUserId;
 
         public AppUserByIdSpec(Guid appUserId)

@@ -16,7 +16,6 @@ using System.Net.WebSockets;
 using System.Text;
 using BookActivity.Domain.Interfaces.Hubs;
 using BookActivity.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using BookActivity.Domain.Models.SendNotificationModels;
 using BookActivity.Shared.Constants;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -47,13 +46,21 @@ public class SessionTests : BaseTest
                 client.DefaultRequestHeaders.Add("Origin", "http://localhost:3000");
                 await action(client, host.Services);
             }
-            finally { await host.StopAsync(); }
+            finally
+            {
+                await host.StopAsync();
+            }
         });
     }
 
     private static async Task<string> Login(HttpClient client, bool rememberMe = false)
     {
-        var response = await client.PostAsJsonAsync("/user/authentication", new { email = "test@example.com", password = "ValidPassword123!", rememberMe });
+        var response = await client.PostAsJsonAsync("/user/authentication", new
+        {
+            email = "test@example.com",
+            password = "ValidPassword123!",
+            rememberMe
+        });
         response.EnsureSuccessStatusCode();
         var cookie = response.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("__Host-BookActivity.Session="));
         Assert.That(cookie, Does.Contain("httponly").IgnoreCase.And.Contain("secure").IgnoreCase);
@@ -77,7 +84,12 @@ public class SessionTests : BaseTest
             var book = await DbDataCreator.CreateBookAsync(db);
             var id = book.Id;
             await Login(client);
-            var response = await client.PutAsJsonAsync("/book/update", new { bookId = id, title = "Changed", description = "Updated" });
+            var response = await client.PutAsJsonAsync("/book/update", new
+            {
+                bookId = id,
+                title = "Changed",
+                description = "Updated"
+            });
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
             db.ClearChangeTracker();
             Assert.That((await db.Books.SingleAsync(b => b.Id == id)).Title, Is.EqualTo("Changed"));
@@ -126,8 +138,13 @@ public class SessionTests : BaseTest
         await WithApi(async (client, services) =>
         {
             client.DefaultRequestHeaders.Remove("Origin");
-            if (origin != null) client.DefaultRequestHeaders.Add("Origin", origin);
-            Assert.That((await client.PostAsJsonAsync("/user/authentication", new { email = "test@example.com", password = "ValidPassword123!" })).StatusCode,
+            if (origin != null)
+                client.DefaultRequestHeaders.Add("Origin", origin);
+            Assert.That((await client.PostAsJsonAsync("/user/authentication", new
+            {
+                email = "test@example.com",
+                password = "ValidPassword123!"
+            })).StatusCode,
                 Is.EqualTo(HttpStatusCode.Forbidden));
         });
     }
@@ -137,13 +154,26 @@ public class SessionTests : BaseTest
     {
         await WithApi(async (client, services) =>
         {
-            var unknown = await (await client.PostAsJsonAsync("/user/authentication", new { email = "unknown@example.com", password = "wrong" })).Content.ReadAsStringAsync();
+            var unknown = await (await client.PostAsJsonAsync("/user/authentication", new
+            {
+                email = "unknown@example.com",
+                password = "wrong"
+            })).Content.ReadAsStringAsync();
             for (var i = 0; i < 5; i++)
             {
-                var wrong = await (await client.PostAsJsonAsync("/user/authentication", new { email = "test@example.com", password = "wrong" })).Content.ReadAsStringAsync();
+                var wrong = await (await client.PostAsJsonAsync("/user/authentication", new
+                {
+                    email = "test@example.com",
+                    password = "wrong"
+                })).Content.ReadAsStringAsync();
                 Assert.That(wrong, Is.EqualTo(unknown));
             }
-            var locked = await client.PostAsJsonAsync("/user/authentication", new { email = "test@example.com", password = "ValidPassword123!" });
+
+            var locked = await client.PostAsJsonAsync("/user/authentication", new
+            {
+                email = "test@example.com",
+                password = "ValidPassword123!"
+            });
             Assert.That(await locked.Content.ReadAsStringAsync(), Is.EqualTo(unknown));
             Assert.That(locked.Headers.Contains("Set-Cookie"), Is.False);
         });
@@ -167,7 +197,10 @@ public class SessionTests : BaseTest
     {
         await WithApi(async (client, services) =>
         {
-            var response = await client.PostAsJsonAsync("/graphql", new { query });
+            var response = await client.PostAsJsonAsync("/graphql", new
+            {
+                query
+            });
             Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("UNAUTHENTICATED"));
         });
     }
@@ -177,7 +210,10 @@ public class SessionTests : BaseTest
     {
         await WithApi(async (client, services) =>
         {
-            var response = await client.PostAsJsonAsync("/graphql", new { query = "{ userById(userId: \"" + _currentUser.Id + "\") { userName avatarDataBase64 activeBooks { id } } }" });
+            var response = await client.PostAsJsonAsync("/graphql", new
+            {
+                query = "{ userById(userId: \"" + _currentUser.Id + "\") { userName avatarDataBase64 activeBooks { id } } }"
+            });
             var body = await response.Content.ReadAsStringAsync();
             Assert.That(body, Does.Contain("Test").And.Not.Contain("errors"));
         });
@@ -208,8 +244,16 @@ public class SessionTests : BaseTest
         await WithApi(async (client, services) =>
         {
             for (var i = 0; i < 10; i++)
-                await client.PostAsJsonAsync("/user/authentication", new { email = "missing@example.com", password = "wrong" });
-            Assert.That((await client.PostAsJsonAsync("/user/authentication", new { email = "missing@example.com", password = "wrong" })).StatusCode,
+                await client.PostAsJsonAsync("/user/authentication", new
+                {
+                    email = "missing@example.com",
+                    password = "wrong"
+                });
+            Assert.That((await client.PostAsJsonAsync("/user/authentication", new
+            {
+                email = "missing@example.com",
+                password = "wrong"
+            })).StatusCode,
                 Is.EqualTo(HttpStatusCode.TooManyRequests));
         });
     }
@@ -262,24 +306,43 @@ public class SessionTests : BaseTest
             await Login(client);
             using var form = new MultipartFormDataContent();
             var pdf = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
-            for (var i = 0; i < 100; i++) pdf.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
+            for (var i = 0; i < 100; i++)
+                pdf.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
             form.Add(new ByteArrayContent(pdf.Build()), "file", "book.pdf");
             var uploaded = await client.PostAsync(path + "/file", form);
             Assert.That(uploaded.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var state = await client.GetFromJsonAsync<System.Text.Json.JsonElement>(path + "/position");
             var fileVersion = state.GetProperty("version").GetGuid();
             var positionVersion = state.GetProperty("positionVersion").GetGuid();
-            var saved = await client.PutAsJsonAsync(path + "/position", new { fileVersion, positionVersion, position = "page:25", fraction = 0.25, page = 25 });
+            var saved = await client.PutAsJsonAsync(path + "/position", new
+            {
+                fileVersion,
+                positionVersion,
+                position = "page:25",
+                fraction = 0.25,
+                page = 25
+            });
             Assert.That(saved.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             db.ChangeTracker.Clear();
             Assert.That((await db.ActiveBooks.FindAsync(active.Id)).NumberPagesRead, Is.EqualTo(25));
             Assert.That((await client.GetAsync(path + "/file?version=" + fileVersion)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var note = await client.PostAsJsonAsync(path + "/notes", new { text = "Private thought", fileVersion, position = "page:25" });
+            var note = await client.PostAsJsonAsync(path + "/notes", new
+            {
+                text = "Private thought",
+                fileVersion,
+                position = "page:25"
+            });
             Assert.That(note.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var created = await note.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
             var noteId = created.GetProperty("id").GetGuid();
             var noteVersion = created.GetProperty("version").GetGuid();
-            var edit = new { text = "Edited private thought", fileVersion, position = "page:25", version = noteVersion };
+            var edit = new
+            {
+                text = "Edited private thought",
+                fileVersion,
+                position = "page:25",
+                version = noteVersion
+            };
             Assert.That((await client.PutAsJsonAsync(path + "/notes/" + noteId, edit)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That((await client.PutAsJsonAsync(path + "/notes/" + noteId, edit)).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
             Assert.That(await client.GetStringAsync(path + "/notes"), Does.Contain("Edited private thought"));

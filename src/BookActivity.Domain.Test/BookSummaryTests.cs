@@ -31,7 +31,8 @@ public class BookSummaryTests : BaseTest
             var books = json.RootElement.GetProperty("data").GetProperty("books").GetProperty("items").EnumerateArray().ToArray();
             var a = books.Single(b => b.GetProperty("id").GetGuid() == first.Id);
             var b = books.Single(b => b.GetProperty("id").GetGuid() == second.Id);
-            Assert.Multiple(() => {
+            Assert.Multiple(() =>
+            {
                 Assert.That(a.GetProperty("averageRating").GetSingle(), Is.EqualTo(4));
                 Assert.That(a.GetProperty("bookOpinionsCount").GetInt32(), Is.EqualTo(2));
                 Assert.That(a.GetProperty("isActiveBook").GetBoolean(), Is.True);

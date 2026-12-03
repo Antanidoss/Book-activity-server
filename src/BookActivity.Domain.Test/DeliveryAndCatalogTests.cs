@@ -141,8 +141,10 @@ public class DeliveryAndCatalogTests : BaseTest
                 db.BookOpinions.Add(new BookOpinion(4, "review", _currentUser.Id, book.Id));
                 db.ActiveBooks.Add(new ActiveBook(100, 0, book.Id, _currentUser.Id));
             }
+
             await db.SaveChangesAsync();
-            if (guest) _currentUser = null;
+            if (guest)
+                _currentUser = null;
             var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
             using var commands = new SqlCounter(db.Database.GetDbConnection().Database);
             var result = await executor.ExecuteAsync(
@@ -163,6 +165,7 @@ public class DeliveryAndCatalogTests : BaseTest
                 Assert.That((bool)book["isActiveBook"], Is.EqualTo(!guest));
                 Assert.That((bool)book["hasOpinion"], Is.EqualTo(!guest));
             }
+
             Assert.That(commands.Count, Is.InRange(1, 3), "SQL query count must not grow per book/field.");
         });
     }
@@ -181,19 +184,25 @@ public class DeliveryAndCatalogTests : BaseTest
         }
         public void OnNext(DiagnosticListener listener)
         {
-            if (listener.Name == "Microsoft.EntityFrameworkCore") _subscriptions.Add(listener.Subscribe(this));
+            if (listener.Name == "Microsoft.EntityFrameworkCore")
+                _subscriptions.Add(listener.Subscribe(this));
         }
         public void OnNext(KeyValuePair<string, object> value)
         {
             if (value.Value is CommandExecutedEventData data && data.Command.Connection?.Database == _database)
                 Interlocked.Increment(ref _count);
         }
-        public void OnCompleted() { }
-        public void OnError(Exception error) { }
+        public void OnCompleted()
+        {
+        }
+        public void OnError(Exception error)
+        {
+        }
         public void Dispose()
         {
             _all.Dispose();
-            foreach (var subscription in _subscriptions) subscription.Dispose();
+            foreach (var subscription in _subscriptions)
+                subscription.Dispose();
         }
     }
 }

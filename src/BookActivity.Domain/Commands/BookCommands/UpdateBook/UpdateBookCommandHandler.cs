@@ -41,11 +41,13 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
                 AddError("Select valid authors.");
                 return ValidationResult;
             }
+
             if (categoryIds != null && (categoryIds.Length == 0 || await _efContext.Categories.CountAsync(c => categoryIds.Contains(c.Id), cancellationToken) != categoryIds.Length))
             {
                 AddError("Select valid categories.");
                 return ValidationResult;
             }
+
             if (authorIds != null)
             {
                 foreach (var author in book.BookAuthors.Where(a => !authorIds.Contains(a.AuthorId)).ToArray())
@@ -53,6 +55,7 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
                 foreach (var id in authorIds.Where(id => !book.BookAuthors.Any(a => a.AuthorId == id)))
                     _efContext.Entry(new BookAuthor(book.Id, id)).State = EntityState.Added;
             }
+
             if (categoryIds != null)
             {
                 foreach (var category in book.BookCategories.Where(c => !categoryIds.Contains(c.CategoryId)).ToArray())

@@ -8,13 +8,34 @@ namespace BookActivity.Domain.Models;
 
 public sealed class OutboxMessage
 {
-    public long Id { get; set; }
-    public string MessageType { get; set; }
-    public string Payload { get; set; }
-    public string StreamKey { get; set; }
-    public int Attempts { get; set; }
-    public DateTime? NextAttemptAt { get; set; }
-    public string LastError { get; set; }
+    public long Id
+    {
+        get; set;
+    }
+    public string MessageType
+    {
+        get; set;
+    }
+    public string Payload
+    {
+        get; set;
+    }
+    public string StreamKey
+    {
+        get; set;
+    }
+    public int Attempts
+    {
+        get; set;
+    }
+    public DateTime? NextAttemptAt
+    {
+        get; set;
+    }
+    public string LastError
+    {
+        get; set;
+    }
 
     public static OutboxMessage Create<T>(T message) => new()
     {

@@ -20,11 +20,15 @@ internal sealed class OutboxWorker(IServiceScopeFactory scopes, ILogger<OutboxWo
                 if (count == 100)
                     continue;
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
             catch (Exception error)
             {
                 logger.LogError(error, "Outbox delivery failed; committed messages will be retried");
             }
+
             await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
         }
     }

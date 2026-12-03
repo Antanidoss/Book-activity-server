@@ -18,12 +18,17 @@ using MongoDB.Bson.Serialization.Conventions;
 using MongoDB.Driver.Linq;
 using BookActivity.Infrastructure.Data.Graphql.Extensions;
 using BookActivity.Infrastructure.Data.Graphql.Queries;
+using BookActivity.Infrastructure.Data.Graphql;
+using System.Collections.Generic;
 using BookActivity.Domain.Interfaces;
 using System;
 using Serilog;
 using HotChocolate.CostAnalysis;
 using Microsoft.AspNetCore.Http;
 using System.Threading.Tasks;
+using BookActivity.Domain.Commands.ReaderFiles;
+using BookActivity.Infrastructure.Data.Reader;
+using MediatR;
 
 namespace BookActivity.Infrastructure.Data
 {
@@ -36,6 +41,16 @@ namespace BookActivity.Infrastructure.Data
             services.AddHostedService<DatabaseInitializationService>();
             services.AddHostedService<Outbox.OutboxWorker>();
             services.AddScoped<IDbContext>(provider => provider.GetRequiredService<BookActivityContext>());
+            services.AddScoped<IRequestHandler<CreateReaderBook, ReaderFileResult>, ReaderFileHandler>();
+            services.AddScoped<IRequestHandler<UploadReaderFile, ReaderFileResult>, ReaderFileHandler>();
+            services.AddScoped<IRequestHandler<DownloadReaderFile, ReaderFileResult>, ReaderFileHandler>();
+            services.AddScoped<IRequestHandler<DeleteReaderFile, ReaderFileResult>, ReaderFileHandler>();
+            services.AddScoped<IRequestHandler<SearchBooks, System.Linq.IQueryable<Book>>, CatalogQueryHandlers>();
+            services.AddScoped<IRequestHandler<SearchUsers, System.Linq.IQueryable<AppUser>>, CatalogQueryHandlers>();
+            services.AddScoped<IRequestHandler<SearchActiveBooks, System.Linq.IQueryable<ActiveBook>>, CatalogQueryHandlers>();
+            services.AddScoped<IRequestHandler<SearchFollowUsers, System.Linq.IQueryable<AppUser>>, CatalogQueryHandlers>();
+            services.AddScoped<IRequestHandler<GetBookSummaries, IReadOnlyDictionary<BookSummaryKey, BookSummary>>, GetBookSummariesHandler>();
+            services.AddScoped<IRequestHandler<GetUserSummaries, IReadOnlyDictionary<Guid, UserSummary>>, GetUserSummariesHandler>();
 
             services.AddIdentity<AppUser, AppRole>(option =>
             {
@@ -59,8 +74,16 @@ namespace BookActivity.Infrastructure.Data
                 options.Cookie.SameSite = SameSiteMode.None;
                 options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
                 options.SlidingExpiration = false;
-                options.Events.OnRedirectToLogin = context => { context.Response.StatusCode = 401; return Task.CompletedTask; };
-                options.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = 403; return Task.CompletedTask; };
+                options.Events.OnRedirectToLogin = context =>
+                {
+                    context.Response.StatusCode = 401;
+                    return Task.CompletedTask;
+                };
+                options.Events.OnRedirectToAccessDenied = context =>
+                {
+                    context.Response.StatusCode = 403;
+                    return Task.CompletedTask;
+                };
                 options.Events.OnValidatePrincipal = async context =>
                 {
                     await SecurityStampValidator.ValidatePrincipalAsync(context);

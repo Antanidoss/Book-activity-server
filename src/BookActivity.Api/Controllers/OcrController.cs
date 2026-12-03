@@ -1,7 +1,9 @@
 ﻿using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
 using BookActivity.Api.Common.Models;
-using BookActivity.Application.Interfaces.Services;
+using BookActivity.Application.Extensions;
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Queries.OcrQueries.GetTextOnImage;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookActivity.Api.Controllers
@@ -9,17 +11,18 @@ namespace BookActivity.Api.Controllers
     [Route(ApiConstants.OcrService)]
     public class OcrController : BaseController
     {
-        private readonly IOcrService _ocrService;
+        private readonly IMediatorHandler _mediator;
 
-        public OcrController(IOcrService ocrService)
+        public OcrController(IMediatorHandler mediator)
         {
-            _ocrService = ocrService;
+            _mediator = mediator;
         }
 
         [HttpPost(ApiConstants.GetTextOnImageMethod)]
         public async Task<ApiResult<string>> GetTextOnImageAsync(IFormFile image)
         {
-            return (await _ocrService.GetTextOnImageAsync(image)).ToApiResult();
+            var query = new GetTextOnImageQuery(image.ConvertToBuffer(), Path.GetExtension(image.FileName));
+            return (await _mediator.SendQueryAsync(query)).ToApiResult();
         }
     }
 }

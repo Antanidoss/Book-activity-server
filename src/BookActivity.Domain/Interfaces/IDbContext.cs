@@ -9,21 +9,74 @@ namespace BookActivity.Domain.Interfaces
 {
     public interface IDbContext
     {
-        DbSet<OutboxMessage> OutboxMessages { get; set; }
-        DbSet<Book> Books { get; set; }
-        DbSet<AppUser> Users { get; set; }
-        DbSet<ActiveBook> ActiveBooks { get; set; }
-        DbSet<Category> Categories { get; set; }
-        DbSet<Author> Authors { get; set; }
-        DbSet<BookOpinion> BookOpinions { get; set; }
-        DbSet<BookNote> BookNotes { get; set; }
-        DbSet<Notification> Notifications { get; set; }
-        DbSet<Subscription> Subscriptions { get; set; }
-        DbSet<BookNoteLike> BookNoteLikes { get; set; }
-        DbSet<BookNoteDislike> BookNoteDislikes { get; set; }
-        DbSet<BookOpinionLike> BookOpinionLikes { get; set; }
-        DbSet<BookOpinionDislike> BookOpinionDislikes { get; set; }
-        DatabaseFacade Database { get; }
+        DbSet<OutboxMessage> OutboxMessages
+        {
+            get; set;
+        }
+        DbSet<Book> Books
+        {
+            get; set;
+        }
+        DbSet<AppUser> Users
+        {
+            get; set;
+        }
+        DbSet<ActiveBook> ActiveBooks
+        {
+            get; set;
+        }
+        DbSet<Category> Categories
+        {
+            get; set;
+        }
+        DbSet<Author> Authors
+        {
+            get; set;
+        }
+        DbSet<BookOpinion> BookOpinions
+        {
+            get; set;
+        }
+        DbSet<BookNote> BookNotes
+        {
+            get; set;
+        }
+        DbSet<ReaderNote> ReaderNotes
+        {
+            get; set;
+        }
+        DbSet<ReaderFile> ReaderFiles
+        {
+            get; set;
+        }
+        DbSet<Notification> Notifications
+        {
+            get; set;
+        }
+        DbSet<Subscription> Subscriptions
+        {
+            get; set;
+        }
+        DbSet<BookNoteLike> BookNoteLikes
+        {
+            get; set;
+        }
+        DbSet<BookNoteDislike> BookNoteDislikes
+        {
+            get; set;
+        }
+        DbSet<BookOpinionLike> BookOpinionLikes
+        {
+            get; set;
+        }
+        DbSet<BookOpinionDislike> BookOpinionDislikes
+        {
+            get; set;
+        }
+        DatabaseFacade Database
+        {
+            get;
+        }
         Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default);
         Task SaveCommandChangesAsync(CancellationToken cancellationToken = default);
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

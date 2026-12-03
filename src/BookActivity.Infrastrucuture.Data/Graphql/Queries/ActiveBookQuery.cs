@@ -6,6 +6,8 @@ using HotChocolate;
 using System.Linq;
 using BookActivity.Shared.Models;
 using System;
+using System.Threading.Tasks;
+using MediatR;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries
 {
@@ -16,23 +18,11 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseProjection]
         [UseFiltering]
         [UseSorting]
-        public IQueryable<ActiveBook> GetActiveBooks([Service] BookActivityContext context, [Service] CurrentUser curUser, Guid? userId, bool withFullRead = true, bool? completed = null)
+        public Task<IQueryable<ActiveBook>> GetActiveBooks([Service] ISender mediator, [Service] CurrentUser curUser, Guid? userId, bool withFullRead = true, bool? completed = null)
         {
             if (!userId.HasValue && curUser == null)
                 throw new GraphQLException(ErrorBuilder.New().SetMessage("Sign in to continue.").SetCode("UNAUTHENTICATED").Build());
-            var query = userId.HasValue
-                ? context.ActiveBooks.Where(a => a.UserId == userId)
-                : context.ActiveBooks.Where(a => a.UserId == curUser.Id);
-
-            if (!withFullRead)
-                query = query.Where(a => a.ReadingFraction < 1);
-
-            if (completed.HasValue)
-                query = completed.Value
-                    ? query.Where(a => a.ReadingFraction >= 1)
-                    : query.Where(a => a.ReadingFraction < 1);
-
-            return query;
+            return mediator.Send(new SearchActiveBooks(userId ?? curUser.Id, withFullRead, completed));
         }
     }
 }

@@ -9,6 +9,7 @@ using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MediatR;
 
 namespace BookActivity.Domain.Test;
 
@@ -25,9 +26,9 @@ public class ReaderPositionTests : BaseTest
             var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1 } };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
-            var mediator = services.GetRequiredService<IMediatorHandler>();
-            var controller = new ReaderPositionController(db, _currentUser, mediator);
-            var other = new ReaderPositionController(db, new CurrentUser { Id = Guid.NewGuid() }, mediator);
+            var mediator = services.GetRequiredService<ISender>();
+            var controller = new ReaderPositionController(mediator, _currentUser);
+            var other = new ReaderPositionController(mediator, new CurrentUser { Id = Guid.NewGuid() });
             var first = new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:50", .3, 50);
             Assert.That(await other.Put(active.Id, first, default), Is.InstanceOf<NotFoundResult>());
             Assert.That(await controller.Put(active.Id, first, default), Is.InstanceOf<OkObjectResult>());
@@ -59,13 +60,14 @@ public class ReaderPositionTests : BaseTest
             {
                 await WithServicesAsync(async (otherServices, otherContext) =>
                 {
-                    var controller = new ReaderPositionController((BookActivityContext)otherContext, _currentUser, otherServices.GetRequiredService<IMediatorHandler>());
+                    var controller = new ReaderPositionController(otherServices.GetRequiredService<ISender>(), _currentUser);
                     Assert.That(await controller.Put(active.Id, update, default), Is.InstanceOf<OkObjectResult>());
                 });
                 Assert.That(capture.Commands, Is.Not.Empty);
                 Assert.That(capture.Commands.Any(sql => sql.Contains("\"Content\"", StringComparison.OrdinalIgnoreCase)), Is.False,
                     "Saving a reading position must not load or update the uploaded file contents.");
             }
+
             db.ChangeTracker.Clear();
             Assert.That((await db.ReaderFiles.SingleAsync()).Content, Is.EqualTo(new byte[] { 1, 2, 3 }));
         });
@@ -86,8 +88,8 @@ public class ReaderPositionTests : BaseTest
             var second = new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:50", .5, 50);
             await WithServicesAsync(async (services1, context1) => await WithServicesAsync(async (services2, context2) =>
             {
-                var a = new ReaderPositionController((BookActivityContext)context1, _currentUser, services1.GetRequiredService<IMediatorHandler>());
-                var b = new ReaderPositionController((BookActivityContext)context2, _currentUser, services2.GetRequiredService<IMediatorHandler>());
+                var a = new ReaderPositionController(services1.GetRequiredService<ISender>(), _currentUser);
+                var b = new ReaderPositionController(services2.GetRequiredService<ISender>(), _currentUser);
                 var outcomes = await Task.WhenAll(a.Put(active.Id, first, default), b.Put(active.Id, second, default));
                 Assert.That(outcomes.Count(result => result is OkObjectResult), Is.EqualTo(1));
                 Assert.That(outcomes.Count(result => result is ConflictResult), Is.EqualTo(1));
@@ -108,15 +110,32 @@ public class ReaderPositionTests : BaseTest
         private readonly List<IDisposable> _subscriptions = new();
         private readonly IDisposable _all;
         public List<string> Commands { get; } = new();
-        public SqlCapture(string database) { _database = database; _all = DiagnosticListener.AllListeners.Subscribe(this); }
-        public void OnNext(DiagnosticListener listener) { if (listener.Name == "Microsoft.EntityFrameworkCore") _subscriptions.Add(listener.Subscribe(this)); }
+        public SqlCapture(string database)
+        {
+            _database = database;
+            _all = DiagnosticListener.AllListeners.Subscribe(this);
+        }
+        public void OnNext(DiagnosticListener listener)
+        {
+            if (listener.Name == "Microsoft.EntityFrameworkCore")
+                _subscriptions.Add(listener.Subscribe(this));
+        }
         public void OnNext(KeyValuePair<string, object> value)
         {
             if (value.Value is CommandExecutedEventData data && data.Command.Connection?.Database == _database)
                 Commands.Add(data.Command.CommandText);
         }
-        public void OnCompleted() { }
-        public void OnError(Exception error) { }
-        public void Dispose() { _all.Dispose(); foreach (var subscription in _subscriptions) subscription.Dispose(); }
+        public void OnCompleted()
+        {
+        }
+        public void OnError(Exception error)
+        {
+        }
+        public void Dispose()
+        {
+            _all.Dispose();
+            foreach (var subscription in _subscriptions)
+                subscription.Dispose();
+        }
     }
 }

@@ -5,7 +5,10 @@ namespace BookActivity.Domain.Commands
 {
     public abstract class Command : IRequest<ValidationResult>
     {
-        public ValidationResult ValidationResult { get; set; }
+        public ValidationResult ValidationResult
+        {
+            get; set;
+        }
 
         protected Command()
         {

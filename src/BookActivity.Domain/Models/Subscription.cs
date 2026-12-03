@@ -5,10 +5,22 @@ namespace BookActivity.Domain.Models
 {
     public sealed class Subscription : BaseEntity
     {
-        public AppUser UserWhoSubscribed { get; set; }
-        public Guid UserIdWhoSubscribed { get; set; }
-        public AppUser SubscribedUser { get; set; }
-        public Guid SubscribedUserId { get; set; }
+        public AppUser UserWhoSubscribed
+        {
+            get; set;
+        }
+        public Guid UserIdWhoSubscribed
+        {
+            get; set;
+        }
+        public AppUser SubscribedUser
+        {
+            get; set;
+        }
+        public Guid SubscribedUserId
+        {
+            get; set;
+        }
 
         public Subscription(Guid userIdWhoSubscribed, Guid subscribedUserId)
         {
@@ -17,6 +29,8 @@ namespace BookActivity.Domain.Models
         }
 
         //private, parameterless constructor used by EF Core
-        private Subscription() { }
+        private Subscription()
+        {
+        }
     }
 }

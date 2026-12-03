@@ -5,10 +5,14 @@ using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
 using BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook;
 using BookActivity.Domain.Commands.ActiveBookCommands.UpdateActiveBook;
 using BookActivity.Domain.Commands.AppUserCommands.AddAppUser;
+using BookActivity.Domain.Commands.AppUserCommands.Logout;
 using BookActivity.Domain.Commands.AppUserCommands.SubscribeAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.UnsubscribeAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser;
 using BookActivity.Domain.Commands.AuthorCommands.AddAuthor;
+using BookActivity.Domain.Commands.CategoryCommands.CreateCategory;
+using BookActivity.Domain.Commands.ReaderNotes;
+using BookActivity.Domain.Commands.ReaderPosition;
 using BookActivity.Domain.Commands.BookCommands.AddBook;
 using BookActivity.Domain.Commands.BookCommands.RemoveBook;
 using BookActivity.Domain.Commands.BookCommands.UpdateBook;
@@ -28,6 +32,8 @@ using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStati
 using BookActivity.Domain.Queries.AppUserQueries.AuthenticationUser;
 using BookActivity.Domain.Queries.AppUserQueries.GetCurrentUser;
 using BookActivity.Domain.Queries.OcrQueries.GetTextOnImage;
+using BookActivity.Domain.Queries.UserNotifications;
+using BookActivity.Domain.Models;
 using BookActivity.Shared.Interfaces;
 using BookActivity.Shared.Models;
 using FluentValidation.Results;
@@ -52,6 +58,13 @@ namespace BookActivity.Domain
 
         private void ConfigureCommandHandlers(IServiceCollection services)
         {
+            services.AddScoped<IRequestHandler<CreateCategoryCommand, CategoryResult>, CreateCategoryCommandHandler>();
+            services.AddScoped<IRequestHandler<ListReaderNotes, ReaderNoteResult>, ReaderNoteHandler>();
+            services.AddScoped<IRequestHandler<CreateReaderNote, ReaderNoteResult>, ReaderNoteHandler>();
+            services.AddScoped<IRequestHandler<UpdateReaderNote, ReaderNoteResult>, ReaderNoteHandler>();
+            services.AddScoped<IRequestHandler<DeleteReaderNote, ReaderNoteResult>, ReaderNoteHandler>();
+            services.AddScoped<IRequestHandler<GetReaderPosition, ReaderPositionResult>, ReaderPositionHandler>();
+            services.AddScoped<IRequestHandler<UpdateReaderPosition, ReaderPositionResult>, ReaderPositionHandler>();
             services.AddScoped<IRequestHandler<AddActiveBookCommand, ValidationResult>, AddActiveBookCommandHandler>();
             services.AddScoped<IRequestHandler<UpdateActiveBookCommand, ValidationResult>, UpdateActiveBookCommandHandler>();
             services.AddScoped<IRequestHandler<RemoveActiveBookCommand, ValidationResult>, RemoveActiveBookCommandHandler>();
@@ -61,6 +74,7 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<RemoveBookCommand, ValidationResult>, RemoveBookCommandHandler>();
 
             services.AddScoped<IRequestHandler<AddAppUserCommand, ValidationResult>, AddAppUserCommandHandler>();
+            services.AddScoped<IRequestHandler<LogoutCommand, LogoutStatus>, LogoutCommandHandler>();
             services.AddScoped<IRequestHandler<SubscribeAppUserCommand, ValidationResult>, SubscribeAppUserCommandHandler>();
             services.AddScoped<IRequestHandler<UpdateAppUserCommand, ValidationResult>, UpdateAppUserCommandHandler>();
             services.AddScoped<IRequestHandler<UnsubscribeAppUserCommand, ValidationResult>, UnsubscribeAppUserCommandHandler>();
@@ -80,6 +94,7 @@ namespace BookActivity.Domain
 
         private void ConfigureQueryHandlers(IServiceCollection services)
         {
+            services.AddScoped<IRequestHandler<GetUserNotificationsQuery, IEnumerable<Notification>>, GetUserNotificationsQueryHandler>();
             services.AddScoped<IRequestHandler<GetActiveBookStatisticQuery, ActiveBooksStatistic>, GetActiveBookStatisticQueryHandler>();
             services.AddScoped<IRequestHandler<GetActiveBooksStatisticByDayQuery, IEnumerable<ActiveBookStatisticByDay>>, GetActiveBooksStatisticByDayQueryHandler>();
 

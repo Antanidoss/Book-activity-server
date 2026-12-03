@@ -8,7 +8,9 @@ namespace BookActivity.Api.Attributes;
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class DtoValidatorAttribute : Attribute, IActionFilter
 {
-    public void OnActionExecuted(ActionExecutedContext context) { }
+    public void OnActionExecuted(ActionExecutedContext context)
+    {
+    }
 
     public void OnActionExecuting(ActionExecutingContext context)
     {
@@ -17,6 +19,7 @@ public sealed class DtoValidatorAttribute : Attribute, IActionFilter
             context.Result = new BadRequestObjectResult(new ValidationProblemDetails(context.ModelState));
             return;
         }
+
         var errors = new List<string>();
         foreach (var parameter in context.ActionDescriptor.Parameters.Where(p => typeof(BaseDto).IsAssignableFrom(p.ParameterType)))
         {
@@ -25,9 +28,11 @@ public sealed class DtoValidatorAttribute : Attribute, IActionFilter
             else
             {
                 var error = dto.Validate();
-                if (!string.IsNullOrEmpty(error)) errors.Add(error);
+                if (!string.IsNullOrEmpty(error))
+                    errors.Add(error);
             }
         }
+
         if (errors.Count > 0)
             context.Result = new BadRequestObjectResult(new ApiResult<object>(string.Join(" ", errors)));
     }

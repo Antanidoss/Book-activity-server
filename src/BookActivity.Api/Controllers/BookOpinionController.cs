@@ -2,7 +2,12 @@ using Microsoft.AspNetCore.Authorization;
 using BookActivity.Api.Attributes;
 using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
-using BookActivity.Application.Interfaces.Services;
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Commands.BookOpinionCommads.AddBookOpinion;
+using BookActivity.Domain.Commands.BookOpinionCommads.AddDislike;
+using BookActivity.Domain.Commands.BookOpinionCommads.AddLike;
+using BookActivity.Domain.Commands.BookOpinionCommads.RemoveDislike;
+using BookActivity.Domain.Commands.BookOpinionCommads.RemoveLike;
 using BookActivity.Application.Models.Dto.Update;
 using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -13,11 +18,11 @@ namespace BookActivity.Api.Controllers
     [Authorize]
     public class BookOpinionController : BaseController
     {
-        private readonly IBookOpinionService _bookOpinionService;
+        private readonly IMediatorHandler _mediator;
 
-        public BookOpinionController(IBookOpinionService bookOpinionService, CurrentUser currentUser) : base(currentUser)
+        public BookOpinionController(IMediatorHandler mediator, CurrentUser currentUser) : base(currentUser)
         {
-            _bookOpinionService = bookOpinionService;
+            _mediator = mediator;
         }
 
         [HttpPost(ApiConstants.AddBookOpinionMethod)]
@@ -26,31 +31,32 @@ namespace BookActivity.Api.Controllers
         {
             addBookOpinionDto.UserId = _currentUser.Id;
 
-            return (await _bookOpinionService.AddBookOpinionAsync(addBookOpinionDto)).ToActionResult();
+            var command = new AddBookOpinionCommand { BookId = addBookOpinionDto.BookId, Grade = addBookOpinionDto.Grade, Descriptions = addBookOpinionDto.Description, UserId = addBookOpinionDto.UserId };
+            return (await _mediator.SendCommandAsync(command)).ToActionResult();
         }
 
         [HttpPost(ApiConstants.AddBookOpinionDislikeMethod)]
         public async Task<ActionResult> AddDislikeAsync(Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
         {
-            return (await _bookOpinionService.AddDislikeAsync(bookId, currentUser.Id, userIdOpinion)).ToActionResult();
+            return (await _mediator.SendCommandAsync(new AddDislikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
         }
 
         [HttpPost(ApiConstants.AddBookOpinionLikeMethod)]
         public async Task<ActionResult> AddLikeAsync(Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
         {
-            return (await _bookOpinionService.AddLikeAsync(bookId, currentUser.Id, userIdOpinion)).ToActionResult();
+            return (await _mediator.SendCommandAsync(new AddLikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
         }
 
         [HttpDelete(ApiConstants.RemoveBookOpinionDislikeMethod)]
         public async Task<ActionResult> RemoveDislikeAsync(Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
         {
-            return (await _bookOpinionService.RemoveDislikeAsync(bookId, currentUser.Id, userIdOpinion)).ToActionResult();
+            return (await _mediator.SendCommandAsync(new RemoveDislikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
         }
 
         [HttpDelete(ApiConstants.RemoveBookOpinionLikeMethod)]
         public async Task<ActionResult> RemoveLikeAsync(Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
         {
-            return (await _bookOpinionService.RemoveLikeAsync(bookId, currentUser.Id, userIdOpinion)).ToActionResult();
+            return (await _mediator.SendCommandAsync(new RemoveLikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
         }
     }
 }

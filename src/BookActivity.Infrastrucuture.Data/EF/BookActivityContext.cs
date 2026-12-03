@@ -19,21 +19,66 @@ namespace BookActivity.Infrastructure.Data.EF
     {
         private const string _postgresSQLProviderName = "PostgresSQL";
         private const string _mSSQLProviderName = "MSSQL";
-        public DbSet<OutboxMessage> OutboxMessages { get; set; }
-        public DbSet<Book> Books { get; set; }
-        public DbSet<ReaderFile> ReaderFiles { get; set; }
-        public DbSet<ReaderNote> ReaderNotes { get; set; }
-        public DbSet<ActiveBook> ActiveBooks { get; set; }
-        public DbSet<Category> Categories { get; set; }
-        public DbSet<Author> Authors { get; set; }
-        public DbSet<BookOpinion> BookOpinions { get; set; }
-        public DbSet<BookNote> BookNotes { get; set; }
-        public DbSet<Notification> Notifications { get; set; }
-        public DbSet<Subscription> Subscriptions { get; set; }
-        public DbSet<BookNoteLike> BookNoteLikes { get; set; }
-        public DbSet<BookNoteDislike> BookNoteDislikes { get; set; }
-        public DbSet<BookOpinionLike> BookOpinionLikes { get; set; }
-        public DbSet<BookOpinionDislike> BookOpinionDislikes { get; set; }
+        public DbSet<OutboxMessage> OutboxMessages
+        {
+            get; set;
+        }
+        public DbSet<Book> Books
+        {
+            get; set;
+        }
+        public DbSet<ReaderFile> ReaderFiles
+        {
+            get; set;
+        }
+        public DbSet<ReaderNote> ReaderNotes
+        {
+            get; set;
+        }
+        public DbSet<ActiveBook> ActiveBooks
+        {
+            get; set;
+        }
+        public DbSet<Category> Categories
+        {
+            get; set;
+        }
+        public DbSet<Author> Authors
+        {
+            get; set;
+        }
+        public DbSet<BookOpinion> BookOpinions
+        {
+            get; set;
+        }
+        public DbSet<BookNote> BookNotes
+        {
+            get; set;
+        }
+        public DbSet<Notification> Notifications
+        {
+            get; set;
+        }
+        public DbSet<Subscription> Subscriptions
+        {
+            get; set;
+        }
+        public DbSet<BookNoteLike> BookNoteLikes
+        {
+            get; set;
+        }
+        public DbSet<BookNoteDislike> BookNoteDislikes
+        {
+            get; set;
+        }
+        public DbSet<BookOpinionLike> BookOpinionLikes
+        {
+            get; set;
+        }
+        public DbSet<BookOpinionDislike> BookOpinionDislikes
+        {
+            get; set;
+        }
 
         private readonly IMediatorHandler _mediatorHandler;
         private readonly IConfiguration _configuration;
@@ -66,6 +111,7 @@ namespace BookActivity.Infrastructure.Data.EF
                 await SaveAsync();
                 await transaction.CommitAsync(cancellationToken);
             }
+
             foreach (var entity in entities)
                 entity.ClearDomainEvents();
         }

@@ -34,6 +34,10 @@
 - Unit of Work
 - Repository
 
+HTTP controllers translate requests and responses and dispatch commands or queries through MediatR. Business rules and use cases belong in handlers; GraphQL keeps deferred queries and batch loading while delegating business filters and summaries to handlers.
+
+Format C# with `dotnet format whitespace BookActivity.sln` and `dotnet format style BookActivity.sln --diagnostics IDE2001 IDE2003 --severity info`. The two newline rules in `.editorconfig` are experimental .NET analyzer rules.
+
 # How to start a project locally
 
 #### 1. Clone the repository

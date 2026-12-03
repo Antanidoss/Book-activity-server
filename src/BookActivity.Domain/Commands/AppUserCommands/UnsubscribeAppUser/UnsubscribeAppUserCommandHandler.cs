@@ -23,6 +23,7 @@ internal sealed class UnsubscribeAppUserCommandHandler(IDbContext db) : IRequest
             db.Subscriptions.Remove(subscription);
             await db.SaveChangesAsync(cancellationToken);
         }
+
         await transaction.CommitAsync(cancellationToken);
         return new();
     }

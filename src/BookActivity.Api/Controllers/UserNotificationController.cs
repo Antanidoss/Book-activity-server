@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using BookActivity.Api.Attributes;
 using BookActivity.Api.Common.Constants;
-using BookActivity.Application.Interfaces.Services;
+using AutoMapper;
+using BookActivity.Domain.Commands.UserNotificationCommands.RemoveUserNotifications;
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Queries.UserNotifications;
 using BookActivity.Application.Models.Dto.Read;
 using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -13,23 +16,26 @@ namespace BookActivity.Api.Controllers
     [Authorize]
     public class UserNotificationController : BaseController
     {
-        private readonly IUserNotificationService _userNotificationService;
+        private readonly IMediatorHandler _mediator;
+        private readonly IMapper _mapper;
 
-        public UserNotificationController(IUserNotificationService userNotificationService, CurrentUser currentUser) : base(currentUser)
+        public UserNotificationController(IMediatorHandler mediator, IMapper mapper, CurrentUser currentUser) : base(currentUser)
         {
-            _userNotificationService = userNotificationService;
+            _mediator = mediator;
+            _mapper = mapper;
         }
 
         [HttpGet(ApiConstants.GetUserNotificationsMethod)]
         public async Task<IEnumerable<UserNotificationDto>> GetUserNotificationsAsync()
         {
-            return await _userNotificationService.GetUserNotificationsAsync(_currentUser.Id);
+            var notifications = await _mediator.SendQueryAsync(new GetUserNotificationsQuery(_currentUser.Id));
+            return _mapper.Map<IEnumerable<UserNotificationDto>>(notifications);
         }
 
         [HttpDelete(ApiConstants.RemoveUserNotificationsMethod)]
         public async Task<IActionResult> RemoveUserNotifications(Guid notificationId)
         {
-            return (await _userNotificationService.RemoveUserNotifications(notificationId)).ToActionResult();
+            return (await _mediator.SendCommandAsync(new RemoveUserNotificationsCommand(notificationId))).ToActionResult();
         }
     }
 }

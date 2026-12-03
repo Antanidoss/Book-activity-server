@@ -7,6 +7,7 @@ using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using UglyToad.PdfPig.Writer;
 using UglyToad.PdfPig.Content;
@@ -15,9 +16,11 @@ namespace BookActivity.Domain.Test;
 
 public class ReaderFileTests : BaseTest
 {
-    private static IFormFile Pdf(string content) {
+    private static IFormFile Pdf(string content)
+    {
         var builder = new PdfDocumentBuilder();
-        for (var i = 0; i < 100; i++) builder.AddPage(PageSize.A4);
+        for (var i = 0; i < 100; i++)
+            builder.AddPage(PageSize.A4);
         var bytes = content == "broken" ? Encoding.ASCII.GetBytes(content) : builder.Build();
         return new FormFile(new MemoryStream(bytes), 0, bytes.Length, "file", "book.pdf");
     }
@@ -32,8 +35,8 @@ public class ReaderFileTests : BaseTest
             var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
-            var owner = new ReaderFileController(db, _currentUser);
-            var other = new ReaderFileController(db, new CurrentUser { Id = Guid.NewGuid() });
+            var owner = new ReaderFileController(services.GetRequiredService<MediatR.ISender>(), _currentUser);
+            var other = new ReaderFileController(services.GetRequiredService<MediatR.ISender>(), new CurrentUser { Id = Guid.NewGuid() });
             Assert.That(await other.Upload(active.Id, Pdf("%PDF-1.7"), default), Is.InstanceOf<NotFoundResult>());
             Assert.That(await owner.Upload(active.Id, Pdf("%PDF-1.7"), default), Is.InstanceOf<OkObjectResult>());
             var before = await db.ReaderFiles.SingleAsync();
@@ -66,9 +69,9 @@ public class ReaderFileTests : BaseTest
             using (var capture = new ReaderPositionTests.SqlCapture(db.Database.GetDbConnection().Database))
             {
                 var replacement = Pdf("%PDF-2.0");
-                await WithServicesAsync(async (_, another) =>
+                await WithServicesAsync(async (anotherServices, another) =>
                 {
-                    var controller = new ReaderFileController((BookActivityContext)another, _currentUser);
+                    var controller = new ReaderFileController(anotherServices.GetRequiredService<MediatR.ISender>(), _currentUser);
                     Assert.That(await controller.Upload(active.Id, replacement, default), Is.InstanceOf<OkObjectResult>());
                 });
                 var selects = capture.Commands.Where(sql => sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -76,6 +79,7 @@ public class ReaderFileTests : BaseTest
                 Assert.That(selects.Any(sql => sql.Contains("\"Content\"", StringComparison.OrdinalIgnoreCase)), Is.False,
                     "Replacing the file must not read the old file bytes.");
             }
+
             db.ChangeTracker.Clear();
             Assert.That(Encoding.ASCII.GetString((await db.ReaderFiles.SingleAsync()).Content.AsSpan(0, 5)), Is.EqualTo("%PDF-"));
         });
@@ -95,13 +99,14 @@ public class ReaderFileTests : BaseTest
                 CREATE FUNCTION delay_reader_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock(429874386); RETURN NEW; END; $$;
                 CREATE TRIGGER delay_reader_insert BEFORE INSERT ON "ReaderFiles" FOR EACH ROW EXECUTE FUNCTION delay_reader_insert();
                 """);
-            await WithServicesAsync(async (_, firstContext) => await WithServicesAsync(async (_, secondContext) =>
+            await WithServicesAsync(async (firstServices, firstContext) => await WithServicesAsync(async (secondServices, secondContext) =>
             {
-                var first = new ReaderFileController((BookActivityContext)firstContext, _currentUser);
-                var second = new ReaderFileController((BookActivityContext)secondContext, _currentUser);
+                var first = new ReaderFileController(firstServices.GetRequiredService<MediatR.ISender>(), _currentUser);
+                var second = new ReaderFileController(secondServices.GetRequiredService<MediatR.ISender>(), _currentUser);
                 await using var gate = new NpgsqlConnection(db.Database.GetConnectionString());
                 await gate.OpenAsync();
-                await using (var lockCommand = new NpgsqlCommand("SELECT pg_advisory_lock(429874386)", gate)) await lockCommand.ExecuteNonQueryAsync();
+                await using (var lockCommand = new NpgsqlCommand("SELECT pg_advisory_lock(429874386)", gate))
+                    await lockCommand.ExecuteNonQueryAsync();
                 var pending = Task.WhenAll(first.Upload(active.Id, Pdf("%PDF-1.7"), default), second.Upload(active.Id, Pdf("%PDF-2.0"), default));
                 try
                 {
@@ -110,8 +115,10 @@ public class ReaderFileTests : BaseTest
                     {
                         await using var check = new NpgsqlCommand("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND database = (SELECT oid FROM pg_database WHERE datname = current_database()) AND objid = 429874386 AND NOT granted", gate);
                         waiting = Convert.ToInt32(await check.ExecuteScalarAsync());
-                        if (waiting < 2) await Task.Delay(50);
+                        if (waiting < 2)
+                            await Task.Delay(50);
                     }
+
                     Assert.That(waiting, Is.EqualTo(2), "Both uploads must reach the insert concurrently.");
                 }
                 finally
@@ -119,6 +126,7 @@ public class ReaderFileTests : BaseTest
                     await using var unlock = new NpgsqlCommand("SELECT pg_advisory_unlock(429874386)", gate);
                     await unlock.ExecuteNonQueryAsync();
                 }
+
                 var results = await pending;
                 Assert.That(results.Count(result => result is OkObjectResult), Is.EqualTo(1));
                 Assert.That(results.Count(result => result is ConflictResult), Is.EqualTo(1));

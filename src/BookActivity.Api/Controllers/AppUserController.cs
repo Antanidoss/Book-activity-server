@@ -3,15 +3,21 @@ using BookActivity.Api.Attributes;
 using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
 using BookActivity.Api.Common.Models;
-using BookActivity.Application.Interfaces.Services;
+using AutoMapper;
 using BookActivity.Application.Models;
 using BookActivity.Application.Models.Dto.Create;
 using BookActivity.Application.Models.Dto.Update;
 using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
-using BookActivity.Domain.Models;
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Validations;
+using BookActivity.Domain.Commands.AppUserCommands.AddAppUser;
+using BookActivity.Domain.Commands.AppUserCommands.Logout;
+using BookActivity.Domain.Commands.AppUserCommands.SubscribeAppUser;
+using BookActivity.Domain.Commands.AppUserCommands.UnsubscribeAppUser;
+using BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser;
+using BookActivity.Domain.Queries.AppUserQueries.AuthenticationUser;
 
 namespace BookActivity.Api.Controllers
 {
@@ -19,11 +25,13 @@ namespace BookActivity.Api.Controllers
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public sealed class AppUserController : BaseController
     {
-        private readonly IAppUserService _appUserService;
+        private readonly IMediatorHandler _mediator;
+        private readonly IMapper _mapper;
 
-        public AppUserController(IAppUserService appUserService, CurrentUser currentUser = null) : base(currentUser)
+        public AppUserController(IMediatorHandler mediator, IMapper mapper, CurrentUser currentUser = null) : base(currentUser)
         {
-            _appUserService = appUserService;
+            _mediator = mediator;
+            _mapper = mapper;
         }
 
         [HttpPost(ApiConstants.AddUserMethod)]
@@ -31,21 +39,23 @@ namespace BookActivity.Api.Controllers
         [DtoValidator]
         public async Task<IActionResult> AddAsync([FromForm] CreateUserDto createUserModel)
         {
-            return (await _appUserService.AddAsync(createUserModel)).ToActionResult();
+            createUserModel.Validate();
+            return (await _mediator.SendCommandAsync(_mapper.Map<AddAppUserCommand>(createUserModel))).ToActionResult();
         }
 
         [HttpPost(ApiConstants.AuthenticationMethod)]
         [EnableRateLimiting("account")]
         public async Task<ApiResult<AuthenticationResult>> AuthenticationAsync([FromBody] AuthenticationModel authenticationModel)
         {
-            return (await _appUserService.AuthenticationAsync(authenticationModel)).ToApiResult();
+            CommonValidator.ThrowExceptionIfNull(authenticationModel);
+            return (await _mediator.SendQueryAsync(_mapper.Map<AuthenticationUserQuery>(authenticationModel))).ToApiResult();
         }
 
         [HttpPut(ApiConstants.SubscribeAppUserMethod)]
         [Authorize]
         public async Task<ActionResult> SubscribeAsync([FromQuery] Guid subscribedUserId)
         {
-            return (await _appUserService.SubscribeAsync(_currentUser.Id, subscribedUserId)).ToActionResult();
+            return (await _mediator.SendCommandAsync(new SubscribeAppUserCommand(subscribedUserId, _currentUser.Id))).ToActionResult();
         }
 
         [HttpGet(ApiConstants.GetCurrentUserMethod)]
@@ -57,16 +67,15 @@ namespace BookActivity.Api.Controllers
 
         [HttpPost("logout")]
         [Authorize]
-        public async Task<IActionResult> LogoutAsync([FromServices] UserManager<AppUser> userManager,
-            [FromServices] SignInManager<AppUser> signIn)
+        public async Task<IActionResult> LogoutAsync([FromServices] MediatR.ISender mediator)
         {
-            var user = await userManager.GetUserAsync(User);
-            if (user == null) return Unauthorized();
-            var result = await userManager.UpdateSecurityStampAsync(user);
-            if (!result.Succeeded)
-                return StatusCode(500);
-            await signIn.SignOutAsync();
-            return NoContent();
+            var result = await mediator.Send(new LogoutCommand(User));
+            return result switch
+            {
+                LogoutStatus.Success => NoContent(),
+                LogoutStatus.UserNotFound => Unauthorized(),
+                _ => StatusCode(500)
+            };
         }
 
         [HttpPut(ApiConstants.UpdateUserMethod)]
@@ -76,14 +85,15 @@ namespace BookActivity.Api.Controllers
         {
             updateUserModel.UserId = _currentUser.Id;
 
-            return (await _appUserService.UpdateAsync(updateUserModel)).ToActionResult();
+            CommonValidator.ThrowExceptionIfEmpty(updateUserModel.UserId, nameof(updateUserModel.UserId));
+            return (await _mediator.SendCommandAsync(_mapper.Map<UpdateAppUserCommand>(updateUserModel))).ToActionResult();
         }
 
         [HttpDelete(ApiConstants.UnsubscribeAppUserMethod)]
         [Authorize]
         public async Task<ActionResult> UnsubscribeAsync([FromQuery] Guid unsubscribedUserId)
         {
-            return (await _appUserService.UnsubscribeAsync(_currentUser.Id, unsubscribedUserId)).ToActionResult();
+            return (await _mediator.SendCommandAsync(new UnsubscribeAppUserCommand(unsubscribedUserId, _currentUser.Id))).ToActionResult();
         }
     }
 }

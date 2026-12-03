@@ -28,16 +28,23 @@ internal static class BookOpinionReaction
 
         if (like)
         {
-            if (add && existingDislike != null) db.BookOpinionDislikes.Remove(existingDislike);
-            if (add && existingLike == null) db.BookOpinionLikes.Add(new(bookId, authorId, userId));
-            if (!add && existingLike != null) db.BookOpinionLikes.Remove(existingLike);
+            if (add && existingDislike != null)
+                db.BookOpinionDislikes.Remove(existingDislike);
+            if (add && existingLike == null)
+                db.BookOpinionLikes.Add(new(bookId, authorId, userId));
+            if (!add && existingLike != null)
+                db.BookOpinionLikes.Remove(existingLike);
         }
         else
         {
-            if (add && existingLike != null) db.BookOpinionLikes.Remove(existingLike);
-            if (add && existingDislike == null) db.BookOpinionDislikes.Add(new(bookId, authorId, userId));
-            if (!add && existingDislike != null) db.BookOpinionDislikes.Remove(existingDislike);
+            if (add && existingLike != null)
+                db.BookOpinionLikes.Remove(existingLike);
+            if (add && existingDislike == null)
+                db.BookOpinionDislikes.Add(new(bookId, authorId, userId));
+            if (!add && existingDislike != null)
+                db.BookOpinionDislikes.Remove(existingDislike);
         }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new();

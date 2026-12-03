@@ -5,9 +5,15 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
 {
     public sealed class GetActiveBooksStatisticByDayQuery : Query<IEnumerable<ActiveBookStatisticByDay>>
     {
-        public DateTime Day { get; set; }
+        public DateTime Day
+        {
+            get; set;
+        }
 
-        public Guid AppUserId {  get; set; }
+        public Guid AppUserId
+        {
+            get; set;
+        }
 
         public GetActiveBooksStatisticByDayQuery(DateTime day, Guid appUserId)
         {
