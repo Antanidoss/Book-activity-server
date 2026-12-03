@@ -20,7 +20,7 @@ public sealed class ReaderFileController(BookActivityContext db, CurrentUser cur
 {
     [HttpPost("/api/reader")]
     [RequestSizeLimit(ReaderFileValidation.MaxBytes + 65536)]
-    public async Task<IActionResult> Create([FromForm] Guid bookId, [FromForm] IFormFile file, [FromServices] IMediatorHandler mediator, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create([FromForm] Guid bookId, IFormFile file, [FromServices] IMediatorHandler mediator, CancellationToken cancellationToken)
     {
         if (!await db.Books.AnyAsync(book => book.Id == bookId, cancellationToken)) return NotFound();
         if (file == null || file.Length <= 0 || file.Length > ReaderFileValidation.MaxBytes) return BadRequest("Invalid file size.");
