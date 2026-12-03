@@ -38,6 +38,7 @@ namespace BookActivity.Infrastructure.Data
         {
             services.AddDbContext<BookActivityContext>();
             services.AddScoped<Outbox.OutboxDispatcher>();
+            services.AddHostedService<DatabaseInitializationService>();
             services.AddHostedService<Outbox.OutboxWorker>();
             services.AddScoped<IDbContext>(provider => provider.GetRequiredService<BookActivityContext>());
             services.AddScoped<IRequestHandler<CreateReaderBook, ReaderFileResult>, ReaderFileHandler>();
