@@ -33,7 +33,7 @@ namespace BookActivity.Domain.Commands.BookNoteCommands.AddBookNote
                 return ValidationResult;
             }
 
-            BookNote newBookNote = new(request.Note, request.NoteColor, request.ActiveBookId, request.NoteTextColor);
+            BookNote newBookNote = new(request.Note, request.ActiveBookId);
 
             await _efContext.BookNotes.AddAsync(newBookNote);
 

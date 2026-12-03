@@ -10,10 +10,6 @@ namespace BookActivity.Domain.Models
         {
             get; set;
         }
-        public string NoteColor
-        {
-            get; set;
-        }
         public ActiveBook ActiveBook
         {
             get; private set;
@@ -21,10 +17,6 @@ namespace BookActivity.Domain.Models
         public Guid ActiveBookId
         {
             get; private set;
-        }
-        public string NoteTextColor
-        {
-            get; set;
         }
         public ICollection<BookNoteLike> Likes
         {
@@ -35,12 +27,10 @@ namespace BookActivity.Domain.Models
             get; private set;
         }
 
-        public BookNote(string note, string noteColor, Guid activeBookId, string noteTextColor)
+        public BookNote(string note, Guid activeBookId)
         {
             Note = note;
-            NoteColor = noteColor;
             ActiveBookId = activeBookId;
-            NoteTextColor = noteTextColor;
         }
 
         //private, parameterless constructor used by EF Core

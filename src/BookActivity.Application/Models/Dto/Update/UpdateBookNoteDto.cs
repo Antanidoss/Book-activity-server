@@ -12,10 +12,6 @@ namespace BookActivity.Application.Models.Dto.Update
         {
             get; set;
         }
-        public NoteColor NoteColor
-        {
-            get; set;
-        }
 
         public override string Validate()
         {

@@ -47,7 +47,7 @@ public class AccessControlTests : BaseTest
             if (!owner)
                 _currentUser.Id = Guid.NewGuid();
             var handler = services.GetRequiredService<IRequestHandler<AddBookNoteCommand, ValidationResult>>();
-            var result = await handler.Handle(new(active.Id, "note", "white", "black"), default);
+            var result = await handler.Handle(new(active.Id, "note"), default);
             Assert.That(result.IsValid, Is.EqualTo(owner));
             Assert.That(await db.BookNotes.CountAsync(), Is.EqualTo(owner ? 1 : 0));
         });

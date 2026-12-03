@@ -16,13 +16,5 @@ namespace BookActivity.Domain.Commands.BookNoteCommands
         {
             get; set;
         }
-        public string NoteColor
-        {
-            get; set;
-        }
-        public string NoteTextColor
-        {
-            get; set;
-        }
     }
 }

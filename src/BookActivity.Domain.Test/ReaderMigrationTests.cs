@@ -103,7 +103,7 @@ public class ReaderMigrationTests : BaseTest
             var kept = new ActiveBook(100, 25, second.Id, _currentUser.Id);
             db.ActiveBooks.AddRange(old, kept);
             db.ReaderFiles.Add(new ReaderFile { ActiveBook = kept, ActiveBookId = kept.Id, FileName = "book.pdf", Content = new byte[] { 1 }, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid() });
-            var note = new BookNote("old note", "white", old.Id, "black");
+            var note = new BookNote("old note", old.Id);
             db.BookNotes.Add(note);
             await db.SaveChangesAsync();
             db.Set<BookNoteLike>().Add(new BookNoteLike(note.Id, _currentUser.Id));

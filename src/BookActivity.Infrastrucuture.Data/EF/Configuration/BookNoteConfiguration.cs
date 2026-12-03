@@ -9,8 +9,6 @@ namespace BookActivity.Infrastructure.Data.EF.Configuration
         public void Configure(EntityTypeBuilder<BookNote> builder)
         {
             builder.Property(n => n.Note).HasMaxLength(3000).IsRequired();
-            builder.Property(n => n.NoteColor).HasMaxLength(7).IsRequired();
-            builder.Property(n => n.NoteTextColor).HasMaxLength(7).IsRequired();
 
             builder.HasMany(o => o.Likes)
                 .WithOne(l => l.BookNote)
