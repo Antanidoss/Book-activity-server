@@ -17,6 +17,28 @@ public class ReaderMigrationTests : BaseTest
 {
     protected override void ConfigureServices(IServiceCollection services) => services.Replace(ServiceDescriptor.Singleton(Mock.Of<INotificationsHub>()));
     [Test]
+    public async Task QuoteMigrationPreservesExistingNotesAndIsRepeatable()
+    {
+        await WithServicesAsync(async (_, context) =>
+        {
+            var db = (BookActivityContext)context;
+            await db.Database.ExecuteSqlRawAsync("""CREATE TABLE IF NOT EXISTS "SchemaMigrations" ("Version" integer PRIMARY KEY); INSERT INTO "SchemaMigrations" ("Version") VALUES (6) ON CONFLICT DO NOTHING;""");
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            db.BookNotes.Add(new BookNote("existing", active.Id));
+            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "BookNotes" DROP COLUMN "IsQuote";""");
+            await SchemaMigrations.ApplyAsync(db);
+            await SchemaMigrations.ApplyAsync(db);
+            db.ChangeTracker.Clear();
+            var note = await db.BookNotes.SingleAsync();
+            Assert.That(note.Note, Is.EqualTo("existing"));
+            Assert.That(note.IsQuote, Is.False);
+        });
+    }
+
+    [Test]
     public async Task MigrationAddsReaderTablesToExistingDatabaseWithoutChangingProgress()
     {
         await WithServicesAsync(async (services, context) =>

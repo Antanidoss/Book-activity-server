@@ -97,4 +97,4 @@ GitHub Actions runs the solution tests with PostgreSQL and MongoDB on every push
 
 Published quotes are stored separately from ordinary notes using `BookNotes.IsQuote`. The book page orders quotes by likes and displays ten per page; profiles show the user's published quotes. Authenticated users can add or remove one like per quote. Ordinary notes are not included in public quote lists.
 
-This development change requires recreating the relational database: no migration or automatic classification of existing notes is provided. Recreating it deletes the existing database contents.
+The database is updated automatically on startup. Existing notes are preserved and classified as ordinary notes because older records do not distinguish notes from quotes.

@@ -53,6 +53,24 @@ public class QuoteTests : BaseTest
     }
 
     [Test]
+    public async Task GuestsCanLoadQuotes()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            db.BookNotes.Add(new BookNote("quote", active.Id) { IsQuote = true });
+            await db.SaveChangesAsync();
+            _currentUser = null;
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            var response = await executor.ExecuteAsync($"{{ quotes(bookId: \"{book.Id}\", take: 10, skip: 0) {{ totalCount items {{ id note bookId bookTitle userId userName likesCount hasLike }} }} }}");
+            var json = response.ToJson();
+            Assert.That(json, Does.Contain("quote").And.Not.Contain("errors"));
+        });
+    }
+
+    [Test]
     public async Task QuotesAreRankedByLikesAndNotesCannotBeLiked()
     {
         await WithServicesAsync(async (services, db) =>
