@@ -42,7 +42,7 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                 .ToArray();
 
             var books = await _dbContext.ActiveBooks.Where(b => b.UserId == request.AppUserId)
-                .Select(b => new { b.BookId, b.Book.Title }).ToListAsync(cancellationToken);
+                .Select(b => new { b.Id, b.BookId, b.Book.Title, b.ReadingFraction }).ToListAsync(cancellationToken);
             var totals = usersReadInfos.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.ToArray());
             var bookStatistics = books.Select(book =>
             {
@@ -51,6 +51,11 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                 return new BookReadingStatistic
                 {
                     BookId = book.BookId,
+                    ActiveBookId = book.Id,
+                    ReadingPercentage = book.ReadingFraction * 100,
+                    DailyProgress = events.Where(e => e.ProgressDelta.HasValue && e.ProgressDelta > 0)
+                        .GroupBy(e => e.Timestamp.Date).OrderBy(g => g.Key)
+                        .Select(g => new ReadingProgressPerDay { Date = g.Key.ToString("dd-MM-yyyy"), Progress = g.Sum(e => e.ProgressDelta.Value) * 100 }).ToArray(),
                     BookTitle = book.Title,
                     Progress = events.Sum(e => e.ProgressDelta ?? 0) * 100,
                     CountPagesRead = events.Sum(e => e.CountPagesRead),
