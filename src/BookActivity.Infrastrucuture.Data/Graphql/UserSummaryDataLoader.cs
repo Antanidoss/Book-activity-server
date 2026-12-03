@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BookActivity.Infrastructure.Data.Graphql;
 
-public sealed record UserSummary(int Subscribers, int Subscriptions, int Opinions, int ActiveBooks,
+public sealed record UserSummary(int Subscribers, int Subscriptions, int Opinions, int ActiveBooks, int CompletedBooks,
     bool IsSubscribed, bool IsSubscription);
 
 public sealed class UserSummaryDataLoader(IBatchScheduler scheduler, IServiceScopeFactory scopes,
@@ -28,6 +28,7 @@ public sealed class UserSummaryDataLoader(IBatchScheduler scheduler, IServiceSco
             u.Id,
             Summary = new UserSummary(
                 u.Subscribers.Count, u.Subscriptions.Count, u.BookOpinions.Count(), u.ActiveBooks.Count,
+                u.ActiveBooks.Count(book => book.ReadingFraction >= 1),
                 viewerId != null && viewerId != u.Id && u.Subscribers.Any(s => s.UserIdWhoSubscribed == viewerId),
                 viewerId != null && viewerId != u.Id && u.Subscriptions.Any(s => s.SubscribedUserId == viewerId))
         }).ToDictionaryAsync(u => u.Id, u => u.Summary, cancellationToken);

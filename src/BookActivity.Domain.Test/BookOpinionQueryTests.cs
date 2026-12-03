@@ -26,10 +26,16 @@ public class BookOpinionQueryTests : BaseTest
             var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
             foreach (var (name, book, expected) in new[] { ("alice", "dune", 1), ("alice", "epub", 1), ("alice", "foundation", 0), ("other", "dune", 0), ("", "", 1) })
             {
-                var response = await executor.ExecuteAsync($"{{ users(name: \"{name}\", completedBook: \"{book}\", skip: 0, take: 1) {{ totalCount items {{ id }} }} }}");
+                var response = await executor.ExecuteAsync($"{{ users(name: \"{name}\", completedBook: \"{book}\", skip: 0, take: 1) {{ totalCount items {{ id activeBookCount completedBookCount }} }} }}");
                 using var json = JsonDocument.Parse(response.ToJson());
                 Assert.That(json.RootElement.TryGetProperty("errors", out _), Is.False, response.ToJson());
                 Assert.That(json.RootElement.GetProperty("data").GetProperty("users").GetProperty("totalCount").GetInt32(), Is.EqualTo(expected));
+                if (expected == 1)
+                {
+                    var reader = json.RootElement.GetProperty("data").GetProperty("users").GetProperty("items")[0];
+                    Assert.That(reader.GetProperty("activeBookCount").GetInt32(), Is.EqualTo(3));
+                    Assert.That(reader.GetProperty("completedBookCount").GetInt32(), Is.EqualTo(2));
+                }
             }
         });
     }

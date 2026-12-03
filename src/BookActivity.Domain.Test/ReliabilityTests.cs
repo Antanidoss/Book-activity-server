@@ -260,7 +260,7 @@ public class ReliabilityTests : BaseTest
             await db.SaveChangesAsync();
             var executor = await services.GetRequiredService<HotChocolate.Execution.IRequestExecutorProvider>().GetExecutorAsync();
             var result = await executor.ExecuteAsync(
-                "{ users(take: 10) { items { id subscribersCount subscriptionsCount isSubscribed isSubscription activeBookCount bookOpinionCount } } }");
+                "{ users(take: 10) { items { id subscribersCount subscriptionsCount isSubscribed isSubscription activeBookCount completedBookCount bookOpinionCount } } }");
             using var output = new MemoryStream();
             var writer = System.IO.Pipelines.PipeWriter.Create(output);
             await HotChocolate.Transport.Formatters.JsonResultFormatter.Default.FormatAsync(result, writer, default, default);
@@ -275,6 +275,7 @@ public class ReliabilityTests : BaseTest
             Assert.That((bool)target["isSubscribed"], Is.True);
             Assert.That((bool)target["isSubscription"], Is.False);
             Assert.That((int)target["activeBookCount"], Is.Zero);
+            Assert.That((int)target["completedBookCount"], Is.Zero);
         });
     }
 

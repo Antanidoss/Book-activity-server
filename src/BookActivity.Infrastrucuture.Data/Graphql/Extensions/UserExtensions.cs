@@ -28,6 +28,9 @@ public sealed class UserExtensions
     public async Task<int> GetActiveBookCount([Parent] AppUser user, UserSummaryDataLoader loader, CancellationToken ct) =>
         (await loader.LoadAsync(user.Id, ct)).ActiveBooks;
 
+    public async Task<int> GetCompletedBookCount([Parent] AppUser user, UserSummaryDataLoader loader, CancellationToken ct) =>
+        (await loader.LoadAsync(user.Id, ct)).CompletedBooks;
+
     [BindMember(nameof(AppUser.AvatarImage))]
     public string GetAvatarDataBase64([Parent] AppUser user) =>
         user.AvatarImage == null ? null : Convert.ToBase64String(user.AvatarImage);
