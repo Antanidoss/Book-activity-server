@@ -61,8 +61,6 @@ namespace BookActivity.Api
                 app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "BookActivity.Api v1"));
             }
 
-            CreateDatabasesIfNotExist(app);
-
             app.UseHttpsRedirection();
             app.UseRouting();
             app.UseCors(x => x.WithOrigins(Configuration.GetValue<string>("ClientAddress"))
@@ -85,11 +83,5 @@ namespace BookActivity.Api
             });
         }
 
-        private void CreateDatabasesIfNotExist(IApplicationBuilder app)
-        {
-            using var serviceScope = app.ApplicationServices.GetService<IServiceScopeFactory>().CreateScope();
-            Infrastructure.Data.ModuleConfiguration infraModuleConfiguration = new();
-            infraModuleConfiguration.CreateDatabasesIfNotExist(serviceScope);
-        }
     }
 }
