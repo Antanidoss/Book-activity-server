@@ -32,4 +32,32 @@ public class ReadingProgressStatisticTests : BaseTest
             Assert.That(day.Single().Progress, Is.EqualTo(30).Within(.001));
         });
     }
+
+    [Test]
+    public async Task AggregatesBookProgress()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            db.ActiveBooks.Add(new BookActivity.Domain.Models.ActiveBook(100, 0, book.Id, _currentUser.Id));
+            await db.SaveChangesAsync();
+            var events = services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook);
+            await events.InsertOneAsync(new UpdateActiveBookEvent(Guid.NewGuid(), .25, _currentUser.Id, book.Id));
+            var stats = await services.GetRequiredService<IMediatorHandler>().SendQueryAsync(new GetActiveBookStatisticQuery(_currentUser.Id));
+            Assert.That(stats.Books.Single(x => x.BookId == book.Id).Progress, Is.EqualTo(25).Within(.001));
+        });
+    }
+
+    [Test]
+    public async Task IncludesBookWithoutReadingEvents()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            db.ActiveBooks.Add(new BookActivity.Domain.Models.ActiveBook(100, 0, book.Id, _currentUser.Id));
+            await db.SaveChangesAsync();
+            var stats = await services.GetRequiredService<IMediatorHandler>().SendQueryAsync(new GetActiveBookStatisticQuery(_currentUser.Id));
+            Assert.That(stats.Books.Single(x => x.BookId == book.Id).Progress, Is.Zero);
+        });
+    }
 }

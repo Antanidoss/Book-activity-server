@@ -1,4 +1,6 @@
 ﻿using BookActivity.Domain.Cache;
+using BookActivity.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using BookActivity.Domain.Constants;
 using BookActivity.Domain.Events.ActiveBookEvent;
 using BookActivity.Domain.Specifications.EventSpecs;
@@ -17,11 +19,13 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
     {
         private readonly ActiveBookStatisticCache _cache;
         private readonly IMongoDatabase _mongoDbContext;
+        private readonly IDbContext _dbContext;
 
-        public GetActiveBookStatisticQueryHandler(ActiveBookStatisticCache cache, IMongoDatabase mongoDbContext)
+        public GetActiveBookStatisticQueryHandler(ActiveBookStatisticCache cache, IMongoDatabase mongoDbContext, IDbContext dbContext)
         {
             _cache = cache;
             _mongoDbContext = mongoDbContext;
+            _dbContext = dbContext;
         }
 
         public async Task<ActiveBooksStatistic> Handle(GetActiveBookStatisticQuery request, CancellationToken cancellationToken)
@@ -37,13 +41,31 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                 .Where(specification)
                 .ToArray();
 
+            var books = await _dbContext.ActiveBooks.Where(b => b.UserId == request.AppUserId)
+                .Select(b => new { b.BookId, b.Book.Title }).ToListAsync(cancellationToken);
+            var totals = usersReadInfos.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.ToArray());
+            var bookStatistics = books.Select(book =>
+            {
+                totals.TryGetValue(book.BookId, out var events);
+                events ??= Array.Empty<UpdateActiveBookEvent>();
+                return new BookReadingStatistic
+                {
+                    BookId = book.BookId,
+                    BookTitle = book.Title,
+                    Progress = events.Sum(e => e.ProgressDelta ?? 0) * 100,
+                    CountPagesRead = events.Sum(e => e.CountPagesRead),
+                    ActiveDays = events.Select(e => e.Timestamp.Date).Distinct().Count()
+                };
+            }).ToArray();
+
             if (!usersReadInfos.Any())
-                return new();
+                return new() { Books = bookStatistics };
 
             var progress = usersReadInfos.Where(e => e.ProgressDelta.HasValue && e.ProgressDelta > 0).ToArray();
 
             activeBookStatistics = new()
             {
+                Books = bookStatistics,
                 AveragePagesReadPerDay = CalculateAveragePagesReadPerDay(usersReadInfos),
                 AveragePagesReadPerWeek = CalculateAveragePagesReadPerWeek(usersReadInfos),
                 AveragePagesReadPerMouth = CalculateAveragePagesReadPerMouth(usersReadInfos),

@@ -5,6 +5,7 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
 {
     public sealed class ActiveBooksStatistic
     {
+        public IEnumerable<BookReadingStatistic> Books { get; set; } = Array.Empty<BookReadingStatistic>();
         public IEnumerable<NumberOfPagesReadPerDay> ReadingCalendar
         {
             get; set;
@@ -45,6 +46,15 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
         {
             get; set;
         }
+    }
+
+    public class BookReadingStatistic
+    {
+        public Guid BookId { get; set; }
+        public string BookTitle { get; set; }
+        public double Progress { get; set; }
+        public int CountPagesRead { get; set; }
+        public int ActiveDays { get; set; }
     }
 
     public class ReadingProgressPerDay
