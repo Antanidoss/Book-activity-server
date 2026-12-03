@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using Microsoft.AspNetCore.Http;
 
 namespace BookActivity.Application.Models.Dto.Update
 {
@@ -17,8 +18,18 @@ namespace BookActivity.Application.Models.Dto.Update
             get; set;
         }
 
+        public IFormFile AvatarImage
+        {
+            get; set;
+        }
+
         public override string Validate()
         {
+            if (AvatarImage != null &&
+                (AvatarImage.Length == 0 || AvatarImage.Length > 5 * 1024 * 1024 ||
+                 !(AvatarImage.ContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ?? false)))
+                return "Invalid avatar image";
+
             return string.Empty;
         }
     }
