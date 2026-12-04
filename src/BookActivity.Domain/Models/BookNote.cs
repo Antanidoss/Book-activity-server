@@ -8,6 +8,10 @@ namespace BookActivity.Domain.Models
     {
         public bool IsQuote { get; set; }
 
+        public Guid? QuoteFileVersion { get; set; }
+
+        public string QuoteLocation { get; set; }
+
         public string Note
         {
             get; set;

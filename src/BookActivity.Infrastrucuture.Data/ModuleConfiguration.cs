@@ -135,6 +135,7 @@ namespace BookActivity.Infrastructure.Data
                 .AddDataLoader<BookActivity.Infrastructure.Data.Graphql.BookSummaryDataLoader>()
                 .AddType<BookQuery>()
                 .AddType<BookNoteQuery>()
+                .AddType<BookActivity.Infrastructure.Data.Graphql.BookNoteType>()
                 .AddType<QuoteQuery>()
                 .AddType<ActiveBookQuery>()
                 .AddType<UserQuery>()
@@ -144,8 +145,8 @@ namespace BookActivity.Infrastructure.Data
                 .AddType<NotificationQuery>()
                 .AddType<BookCategoryQuery>()
                 .AddProjections()
-                .AddFiltering(f => f.AddDefaults().BindRuntimeType<AppUser, BookActivity.Infrastructure.Data.Graphql.PublicUserFilter>())
-                .AddSorting(s => s.AddDefaults().BindRuntimeType<AppUser, BookActivity.Infrastructure.Data.Graphql.PublicUserSort>())
+                .AddFiltering(f => f.AddDefaults().BindRuntimeType<AppUser, BookActivity.Infrastructure.Data.Graphql.PublicUserFilter>().BindRuntimeType<BookNote, BookActivity.Infrastructure.Data.Graphql.BookNoteFilter>())
+                .AddSorting(s => s.AddDefaults().BindRuntimeType<AppUser, BookActivity.Infrastructure.Data.Graphql.PublicUserSort>().BindRuntimeType<BookNote, BookActivity.Infrastructure.Data.Graphql.BookNoteSort>())
                 .AddTypeExtension<BookExtensions>()
                 .AddTypeExtension<BookOpinionExtensions>()
                 .AddTypeExtension<UserExtensions>();

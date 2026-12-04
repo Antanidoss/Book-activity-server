@@ -33,7 +33,21 @@ namespace BookActivity.Domain.Commands.BookNoteCommands.AddBookNote
                 return ValidationResult;
             }
 
-            BookNote newBookNote = new(request.Note, request.ActiveBookId) { IsQuote = request.IsQuote };
+            if ((request.QuoteFileVersion.HasValue || request.QuoteLocation != null) &&
+                (!request.IsQuote || !request.QuoteFileVersion.HasValue || string.IsNullOrWhiteSpace(request.QuoteLocation) ||
+                 request.QuoteLocation.Length > 2048 || !await _efContext.ReaderFiles.AnyAsync(
+                     f => f.ActiveBookId == request.ActiveBookId && f.Version == request.QuoteFileVersion, cancellationToken)))
+            {
+                AddError("Invalid quote location or file version.");
+                return ValidationResult;
+            }
+
+            BookNote newBookNote = new(request.Note, request.ActiveBookId)
+            {
+                IsQuote = request.IsQuote,
+                QuoteFileVersion = request.QuoteFileVersion,
+                QuoteLocation = request.QuoteLocation
+            };
 
             await _efContext.BookNotes.AddAsync(newBookNote);
 

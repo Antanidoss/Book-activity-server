@@ -19,7 +19,7 @@ public static class SchemaMigrations
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await DatabaseLock.AcquireAsync(db, 72431002, cancellationToken);
         var provider = db.Database.IsNpgsql() ? "postgresql" : "sqlserver";
-        foreach (var migration in new[] { "001-outbox", "002-audit-fixes", "003-reader-file", "004-reader-note-version", "005-reader-progress", "007-quote-flag" })
+        foreach (var migration in new[] { "001-outbox", "002-audit-fixes", "003-reader-file", "004-reader-note-version", "005-reader-progress", "007-quote-flag", "008-quote-location" })
         {
             using var stream = typeof(SchemaMigrations).Assembly.GetManifestResourceStream(
                 $"BookActivity.Infrastructure.Data.Migrations.{migration}.{provider}.sql");

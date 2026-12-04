@@ -6,6 +6,10 @@ namespace BookActivity.Domain.Commands.BookNoteCommands
     {
         public bool IsQuote { get; set; }
 
+        public Guid? QuoteFileVersion { get; set; }
+
+        public string QuoteLocation { get; set; }
+
         public Guid BookNoteId
         {
             get; set;

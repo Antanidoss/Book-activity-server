@@ -16,6 +16,38 @@ namespace BookActivity.Domain.Test;
 
 public class QuoteTests : BaseTest
 {
+    [Test]
+    public async Task QuoteLocationIsSavedOnlyForTheOwnersCurrentFileAndHiddenFromOthers()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var version = Guid.NewGuid();
+            db.ActiveBooks.Add(active);
+            db.ReaderFiles.Add(new ReaderFile { ActiveBookId = active.Id, ActiveBook = active, Version = version, PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1 } });
+            await db.SaveChangesAsync();
+            var dto = new CreateBookNoteDto { ActiveBookId = active.Id, Note = "text", IsQuote = true, QuoteFileVersion = version, QuoteLocation = "pdf:2:0:4" };
+            var mediator = services.GetRequiredService<IMediatorHandler>();
+            var mapper = services.GetRequiredService<IMapper>();
+            Assert.That((await mediator.SendCommandAsync(mapper.Map<AddBookNoteCommand>(dto))).IsValid, Is.True);
+            Assert.That((await db.BookNotes.SingleAsync()).QuoteLocation, Is.EqualTo(dto.QuoteLocation));
+            dto.QuoteFileVersion = Guid.NewGuid();
+            Assert.That((await mediator.SendCommandAsync(mapper.Map<AddBookNoteCommand>(dto))).IsValid, Is.False);
+            var query = new QuoteQuery();
+            Assert.That(await query.GetQuoteLocations((BookActivityContext)db, _currentUser, active.Id).CountAsync(), Is.EqualTo(1));
+            Assert.That(await query.GetQuoteLocations((BookActivityContext)db, new BookActivity.Shared.Models.CurrentUser { Id = Guid.NewGuid() }, active.Id).CountAsync(), Is.Zero);
+            var other = await query.GetQuotes((BookActivityContext)db, new BookActivity.Shared.Models.CurrentUser { Id = Guid.NewGuid() }, book.Id, null).SingleAsync();
+            Assert.That(other.QuoteLocation, Is.Null);
+            Assert.That(other.ActiveBookId, Is.Null);
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            var response = await executor.ExecuteAsync($"{{ quoteLocations(activeBookId: \"{active.Id}\") {{ id quoteLocation quoteFileVersion }} quotes(bookId: \"{book.Id}\") {{ items {{ activeBookId quoteLocation quoteFileVersion }} }} }}");
+            Assert.That(response.ToJson(), Does.Contain("pdf:2:0:4").And.Not.Contain("errors"));
+            var hidden = await executor.ExecuteAsync("{ __type(name: \"BookNote\") { fields { name } } }");
+            Assert.That(hidden.ToJson(), Does.Not.Contain("quoteLocation").And.Not.Contain("quoteFileVersion"));
+        });
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task CreatingNotePersistsItsQuoteFlag(bool isQuote)

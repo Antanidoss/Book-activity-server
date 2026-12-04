@@ -146,6 +146,7 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<ReaderNote>().Property(n => n.Version).IsConcurrencyToken();
             builder.Entity<ReaderFile>().Property(f => f.PositionVersion).IsConcurrencyToken();
             builder.Entity<ReaderFile>().Property(f => f.Position).HasMaxLength(2048);
+            builder.Entity<BookNote>().Property(n => n.QuoteLocation).HasMaxLength(2048);
             builder.Entity<ReaderFile>().HasKey(f => f.ActiveBookId);
             builder.Entity<ReaderFile>().HasOne(f => f.ActiveBook).WithOne().HasForeignKey<ReaderFile>(f => f.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<ReaderFile>().Property(f => f.FileName).HasMaxLength(255).IsRequired();
