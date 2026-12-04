@@ -26,6 +26,9 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook
 
             ActiveBook activeBook = new(request.TotalNumberPages, request.NumberPagesRead, request.BookId, request.UserId);
 
+            if (request.Completed)
+                activeBook.ReadingFraction = 1;
+
             await _efContext.ActiveBooks.AddAsync(activeBook, cancellationToken);
 
             request.Id = activeBook.Id;

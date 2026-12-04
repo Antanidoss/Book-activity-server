@@ -16,7 +16,7 @@ using UglyToad.PdfPig;
 namespace BookActivity.Infrastructure.Data.Reader;
 
 internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator) :
-    IRequestHandler<CreateReaderBook, ReaderFileResult>, IRequestHandler<UploadReaderFile, ReaderFileResult>,
+    IRequestHandler<CreateReaderBook, ReaderFileResult>, IRequestHandler<CreateCompletedBook, ReaderFileResult>, IRequestHandler<UploadReaderFile, ReaderFileResult>,
     IRequestHandler<DownloadReaderFile, ReaderFileResult>, IRequestHandler<DeleteReaderFile, ReaderFileResult>
 {
     public async Task<ReaderFileResult> Handle(CreateReaderBook request, CancellationToken ct)
@@ -52,6 +52,29 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         var uploaded = await Upload(command.Id, request.UserId, request.Upload, true, ct);
         if (uploaded.Status != ReaderFileStatus.Ok)
             return uploaded;
+
+        await transaction.CommitAsync(ct);
+        return new(ReaderFileStatus.Ok, ActiveBookId: command.Id);
+    }
+
+    public async Task<ReaderFileResult> Handle(CreateCompletedBook request, CancellationToken ct)
+    {
+        if (!await db.Books.AnyAsync(book => book.Id == request.BookId, ct))
+            return new(ReaderFileStatus.NotFound);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.AcquireLockAsync($"reader-create:{request.UserId}:{request.BookId}", ct);
+        var existing = await db.ActiveBooks.AsNoTracking().Where(book => book.UserId == request.UserId && book.BookId == request.BookId)
+            .Select(book => new { book.Id, book.ReadingFraction }).FirstOrDefaultAsync(ct);
+        if (existing != null)
+            return existing.ReadingFraction >= 1
+                ? new(ReaderFileStatus.Ok, ActiveBookId: existing.Id)
+                : new(ReaderFileStatus.Conflict, "The book is already active.");
+
+        var command = new AddActiveBookCommand { BookId = request.BookId, UserId = request.UserId, Completed = true };
+        var result = await mediator.SendCommandAsync(command, ct);
+        if (!result.IsValid)
+            return new(ReaderFileStatus.Invalid, Errors: result.Errors.Select(error => error.ErrorMessage).ToArray());
 
         await transaction.CommitAsync(ct);
         return new(ReaderFileStatus.Ok, ActiveBookId: command.Id);

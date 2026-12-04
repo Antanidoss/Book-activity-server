@@ -2,6 +2,8 @@
 {
     public class AddActiveBookCommand : ActiveBookCommand
     {
+        public bool Completed { get; set; }
+
         public override bool IsValid()
         {
             ValidationResult = new AddActiveBookCommandValidation().Validate(this);

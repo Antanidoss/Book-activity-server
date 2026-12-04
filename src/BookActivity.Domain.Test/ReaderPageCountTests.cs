@@ -108,6 +108,35 @@ public class ReaderPageCountTests : BaseTest
         });
     }
     [Test]
+    public async Task CreateCompletedBookWithoutFile()
+    {
+        await WithServicesAsync(async (services, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var controller = new ReaderFileController(services.GetRequiredService<MediatR.ISender>(), _currentUser);
+            Assert.That(await controller.CreateCompleted(book.Id, default), Is.InstanceOf<OkObjectResult>());
+            db.ChangeTracker.Clear();
+            var active = await db.ActiveBooks.SingleAsync();
+            Assert.That(active.ReadingFraction, Is.EqualTo(1));
+            Assert.That(active.TotalNumberPages, Is.Null);
+            Assert.That(await db.ReaderFiles.CountAsync(), Is.Zero);
+            Assert.That(await controller.CreateCompleted(book.Id, default), Is.InstanceOf<OkObjectResult>());
+            Assert.That(await db.ActiveBooks.CountAsync(), Is.EqualTo(1));
+            Assert.That(await controller.CreateCompleted(Guid.NewGuid(), default), Is.InstanceOf<NotFoundResult>());
+            Assert.That(await controller.Upload(active.Id, Pdf(3), default), Is.InstanceOf<OkObjectResult>());
+            db.ChangeTracker.Clear();
+            Assert.That((await db.ActiveBooks.SingleAsync()).ReadingFraction, Is.EqualTo(1));
+            var otherBook = await DbDataCreator.CreateBookAsync(db, title: "Other book", authorIds: Array.Empty<Guid>(), categoryIds: Array.Empty<Guid>());
+            db.ActiveBooks.Add(new ActiveBook(null, 0, otherBook.Id, _currentUser.Id));
+            await db.SaveChangesAsync();
+            Assert.That(await controller.CreateCompleted(otherBook.Id, default), Is.InstanceOf<ConflictObjectResult>());
+            db.ChangeTracker.Clear();
+            Assert.That((await db.ActiveBooks.SingleAsync(b => b.BookId == otherBook.Id)).ReadingFraction, Is.Zero);
+        });
+    }
+
+    [Test]
     public async Task CreateBookAndFileIsAtomic()
     {
         await WithServicesAsync(async (services, context) =>

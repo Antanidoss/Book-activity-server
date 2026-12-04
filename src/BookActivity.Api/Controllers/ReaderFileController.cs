@@ -23,6 +23,13 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
         }) : Error(result);
     }
 
+    [HttpPost("/api/reader/completed")]
+    public async Task<IActionResult> CreateCompleted([FromBody] Guid bookId, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new CreateCompletedBook(bookId, currentUser.Id), cancellationToken);
+        return result.Status == ReaderFileStatus.Ok ? Ok(new { result.ActiveBookId }) : Error(result);
+    }
+
     [HttpPost]
     [RequestSizeLimit(ReaderFileValidation.MaxBytes + 65536)]
     public async Task<IActionResult> Upload(Guid activeBookId, IFormFile file, CancellationToken cancellationToken, [FromQuery] bool createOnly = false)
