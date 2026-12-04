@@ -96,5 +96,27 @@ public class QuoteTests : BaseTest
             Assert.That(await db.BookNoteLikes.CountAsync(), Is.Zero);
         });
     }
+    [Test]
+    public async Task OnlyOwnerCanDeleteQuotesIncludingTheirReactions()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var quote = new BookNote("quote", active.Id) { IsQuote = true };
+            var note = new BookNote("note", active.Id);
+            db.ActiveBooks.Add(active);
+            db.BookNotes.AddRange(quote, note);
+            await db.SaveChangesAsync();
+            var mediator = services.GetRequiredService<IMediatorHandler>();
+            Assert.That((await mediator.SendCommandAsync(new ChangeQuoteLike(quote.Id, _currentUser.Id, true))).IsValid, Is.True);
+            Assert.That((await mediator.SendCommandAsync(new DeleteQuote(quote.Id, Guid.NewGuid()))).IsValid, Is.False);
+            Assert.That((await mediator.SendCommandAsync(new DeleteQuote(note.Id, _currentUser.Id))).IsValid, Is.False);
+            Assert.That((await mediator.SendCommandAsync(new DeleteQuote(quote.Id, _currentUser.Id))).IsValid, Is.True);
+            Assert.That(await db.BookNotes.AnyAsync(n => n.Id == quote.Id), Is.False);
+            Assert.That(await db.BookNoteLikes.AnyAsync(), Is.False);
+            Assert.That(await db.BookNotes.AnyAsync(n => n.Id == note.Id), Is.True);
+        });
+    }
 }
 

@@ -82,6 +82,7 @@ namespace BookActivity.Domain
 
             services.AddScoped<IRequestHandler<AddBookNoteCommand, ValidationResult>, AddBookNoteCommandHandler>();
             services.AddScoped<IRequestHandler<ChangeQuoteLike, ValidationResult>, ChangeQuoteLikeHandler>();
+            services.AddScoped<IRequestHandler<DeleteQuote, ValidationResult>, DeleteQuoteHandler>();
 
             services.AddScoped<IRequestHandler<AddAuthorCommand, ValidationResult>, AddAuthorCommandHandler>();
 

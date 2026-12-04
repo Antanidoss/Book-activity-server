@@ -25,6 +25,10 @@ namespace BookActivity.Api.Controllers
             _mapper = mapper;
         }
 
+        [HttpDelete("{quoteId:guid}")]
+        public async Task<ActionResult> DeleteQuote(Guid quoteId, [FromServices] CurrentUser user) =>
+            (await _mediator.SendCommandAsync(new DeleteQuote(quoteId, user.Id))).ToActionResult();
+
         [HttpPost("{quoteId:guid}/like")]
         public async Task<ActionResult> AddLike(Guid quoteId, [FromServices] CurrentUser user) =>
             (await _mediator.SendCommandAsync(new ChangeQuoteLike(quoteId, user.Id, true))).ToActionResult();
