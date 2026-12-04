@@ -5,6 +5,7 @@ using HotChocolate.Data;
 using HotChocolate.Types;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
 using HotChocolate;
@@ -15,7 +16,6 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
     public class NotificationQuery
     {
         [UseOffsetPaging(IncludeTotalCount = true)]
-        [UseProjection]
         [UseFiltering]
         [UseSorting]
         public IQueryable<Notification> GetNotifications([FromServices] BookActivityContext context, [FromServices] IServiceProvider serviceProvider)
@@ -25,7 +25,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
             if (curUser == null)
                 throw new GraphQLException(ErrorBuilder.New().SetMessage("Sign in to continue.").SetCode("UNAUTHENTICATED").Build());
 
-            return context.Notifications.Where(n => n.ToUserId == curUser.Id);
+            return context.Notifications.Include(n => n.FromUser).Where(n => n.ToUserId == curUser.Id);
         }
     }
 }
