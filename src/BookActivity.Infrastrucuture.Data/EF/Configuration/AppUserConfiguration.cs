@@ -43,6 +43,8 @@ namespace BookActivity.Infrastructure.Data.EF.Configuration
                .OnDelete(DeleteBehavior.ClientSetNull)
                .HasForeignKey(l => l.UserId);
 
+            builder.HasMany(u => u.FavoriteCategories).WithMany();
+
             builder.Property(u => u.Description).HasMaxLength(100);
         }
     }

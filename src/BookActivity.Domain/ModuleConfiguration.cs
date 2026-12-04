@@ -11,6 +11,7 @@ using BookActivity.Domain.Commands.AppUserCommands.UnsubscribeAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser;
 using BookActivity.Domain.Commands.AuthorCommands.AddAuthor;
 using BookActivity.Domain.Commands.CategoryCommands.CreateCategory;
+using BookActivity.Domain.Commands.AppUserCommands.FavoriteCategories;
 using BookActivity.Domain.Commands.ReaderNotes;
 using BookActivity.Domain.Commands.ReaderPosition;
 using BookActivity.Domain.Commands.BookCommands.AddBook;
@@ -59,6 +60,7 @@ namespace BookActivity.Domain
 
         private void ConfigureCommandHandlers(IServiceCollection services)
         {
+            services.AddScoped<IRequestHandler<SetFavoriteCategories, bool>, SetFavoriteCategoriesHandler>();
             services.AddScoped<IRequestHandler<CreateCategoryCommand, CategoryResult>, CreateCategoryCommandHandler>();
             services.AddScoped<IRequestHandler<ListReaderNotes, ReaderNoteResult>, ReaderNoteHandler>();
             services.AddScoped<IRequestHandler<CreateReaderNote, ReaderNoteResult>, ReaderNoteHandler>();

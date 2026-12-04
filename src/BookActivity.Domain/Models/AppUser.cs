@@ -43,6 +43,8 @@ namespace BookActivity.Domain.Models
         {
             get; set;
         }
+        public ICollection<Category> FavoriteCategories { get; set; } = new List<Category>();
+
         public byte[] AvatarImage
         {
             get; set;

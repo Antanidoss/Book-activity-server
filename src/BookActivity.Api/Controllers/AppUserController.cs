@@ -14,6 +14,7 @@ using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Validations;
 using BookActivity.Domain.Commands.AppUserCommands.AddAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.Logout;
+using BookActivity.Domain.Commands.AppUserCommands.FavoriteCategories;
 using BookActivity.Domain.Commands.AppUserCommands.SubscribeAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.UnsubscribeAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser;
@@ -87,6 +88,14 @@ namespace BookActivity.Api.Controllers
 
             CommonValidator.ThrowExceptionIfEmpty(updateUserModel.UserId, nameof(updateUserModel.UserId));
             return (await _mediator.SendCommandAsync(_mapper.Map<UpdateAppUserCommand>(updateUserModel))).ToActionResult();
+        }
+
+        [HttpPut("favorite-categories")]
+        [Authorize]
+        public async Task<IActionResult> UpdateFavoriteCategories([FromBody] Guid[] categoryIds, [FromServices] MediatR.ISender mediator, CancellationToken cancellationToken)
+        {
+            var updated = await mediator.Send(new SetFavoriteCategories(_currentUser.Id, categoryIds), cancellationToken);
+            return updated ? NoContent() : BadRequest();
         }
 
         [HttpDelete(ApiConstants.UnsubscribeAppUserMethod)]

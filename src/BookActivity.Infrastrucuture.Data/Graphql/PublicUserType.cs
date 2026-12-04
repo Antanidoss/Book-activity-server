@@ -13,6 +13,7 @@ public sealed class PublicUserType : ObjectType<AppUser>
         descriptor.Field(u => u.Id);
         descriptor.Field(u => u.UserName);
         descriptor.Field(u => u.Description);
+        descriptor.Field(u => u.FavoriteCategories);
         descriptor.Field(u => u.ActiveBooks);
     }
 }

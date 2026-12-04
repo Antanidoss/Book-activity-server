@@ -8,6 +8,7 @@ using System.Linq;
 using BookActivity.Domain.Specifications.AppUserSpecs;
 using System.Threading.Tasks;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries
 {
@@ -30,7 +31,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
 
         public AppUser GetUserById([Service] BookActivityContext context, Guid userId)
         {
-            return context.Users.FirstOrDefault(new AppUserByIdSpec(userId));
+            return context.Users.Include(u => u.FavoriteCategories).FirstOrDefault(new AppUserByIdSpec(userId));
         }
     }
 }
