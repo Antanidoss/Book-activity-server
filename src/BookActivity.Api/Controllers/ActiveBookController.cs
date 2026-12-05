@@ -10,15 +10,19 @@ namespace BookActivity.Api.Controllers;
 
 [Route(ApiConstants.ActiveBookService)]
 [Authorize]
-public sealed class ActiveBookController(IMediatorHandler mediator, CurrentUser currentUser) : BaseController(currentUser)
+public sealed class ActiveBookController(IMediatorHandler mediator,
+    CurrentUser currentUser) : BaseController(currentUser)
 {
     [HttpPost(ApiConstants.AddActiveBookMethod)]
-    public IActionResult AddActiveBookAsync() => StatusCode(410, "Add a book with a PDF or EPUB file using /api/reader.");
+    public IActionResult AddActiveBookAsync() => StatusCode(410,
+        "Add a book with a PDF or EPUB file using /api/reader.");
 
     [HttpPut(ApiConstants.UpdateNumberPagesReadMethod)]
     public IActionResult UpdateNumberPagesReadAsync() => StatusCode(410, "Reading progress is updated by the reader.");
 
     [HttpDelete(ApiConstants.RemoveActiveBookMethod)]
-    public async Task<ActionResult> RemoveActiveBookAsync([FromQuery] Guid activeBookId, CancellationToken cancellationToken = default) =>
-        (await mediator.SendCommandAsync(new RemoveActiveBookCommand(activeBookId, _currentUser.Id), cancellationToken)).ToActionResult();
+    public async Task<ActionResult> RemoveActiveBookAsync([FromQuery] Guid activeBookId,
+        CancellationToken cancellationToken = default) =>
+        (await mediator.SendCommandAsync(new RemoveActiveBookCommand(activeBookId, _currentUser.Id),
+            cancellationToken)).ToActionResult();
 }

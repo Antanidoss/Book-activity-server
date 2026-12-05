@@ -22,7 +22,8 @@ namespace BookActivity.Domain.Commands.UserNotificationCommands.RemoveUserNotifi
             _currentUser = currentUser;
         }
 
-        public async Task<ValidationResult> Handle(RemoveUserNotificationsCommand request, CancellationToken cancellationToken)
+        public async Task<ValidationResult> Handle(RemoveUserNotificationsCommand request,
+            CancellationToken cancellationToken)
         {
             if (_currentUser == null)
             {
@@ -31,7 +32,8 @@ namespace BookActivity.Domain.Commands.UserNotificationCommands.RemoveUserNotifi
             }
 
             var userNotifications = await _efContext.Notifications.Where(n =>
-                request.UserNotificationIds.Contains(n.Id) && n.ToUserId == _currentUser.Id).ToListAsync(cancellationToken);
+                request.UserNotificationIds.Contains(n.Id)
+                    && n.ToUserId == _currentUser.Id).ToListAsync(cancellationToken);
             if (userNotifications.Count != request.UserNotificationIds.Distinct().Count())
             {
                 AddError("Notification not found or access denied.");

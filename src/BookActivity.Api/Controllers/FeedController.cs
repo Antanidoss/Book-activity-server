@@ -11,26 +11,25 @@ namespace BookActivity.Api.Controllers;
 [Route("api/feed")]
 public sealed class FeedController(ISender mediator) : ControllerBase
 {
-    public sealed record FeedInput(bool Seen, ViewInput[] Exclude, Guid? SessionId, DateTime? Before);
-    public sealed record PostInput(string Content, Guid? BookId);
-
     [HttpGet("guest")]
     [AllowAnonymous]
-    public async Task<IActionResult> Guest([FromQuery] DateTime? before, [FromQuery] Guid? afterId, [FromQuery] string afterType, CancellationToken ct)
+    public async Task<IActionResult> Guest(
+        [FromQuery] DateTime? before, [FromQuery] Guid? afterId, [FromQuery] string afterType, CancellationToken ct)
     {
-        if (before.HasValue != afterId.HasValue || (before.HasValue && (before.Value.Kind != DateTimeKind.Utc || (afterType != "post" && afterType != "quote" && afterType != "review"))))
+        var request = new GetGuestFeed(before, afterId, afterType);
+        if (!new GetGuestFeedValidation().Validate(request).IsValid)
             return BadRequest();
-        return Ok(await mediator.Send(new GetGuestFeed(before, afterId, afterType), ct));
+
+        return Ok(await mediator.Send(request, ct));
     }
 
     [HttpPost("list")]
     public async Task<IActionResult> List(FeedInput input, [FromServices] CurrentUser user, CancellationToken ct)
     {
-        if (!input.SessionId.HasValue || input.SessionId == Guid.Empty || input.Exclude?.Length > 200)
+        if (!new FeedListInputValidation().Validate(input).IsValid)
             return BadRequest();
+
         var before = input.Before ?? DateTime.UtcNow;
-        if (before.Kind != DateTimeKind.Utc || before > DateTime.UtcNow.AddMinutes(1))
-            return BadRequest();
         var items = await mediator.Send(new GetFeed(user.Id, input.Seen, input.Exclude, input.SessionId, before), ct);
         return Ok(new
         {
@@ -41,11 +40,14 @@ public sealed class FeedController(ISender mediator) : ControllerBase
 
     [HttpGet("posts/{userId:guid}")]
     [AllowAnonymous]
-    public async Task<IActionResult> Posts(Guid userId, [FromQuery] DateTime? before, [FromQuery] Guid? afterId, CancellationToken ct)
+    public async Task<IActionResult> Posts(Guid userId, [FromQuery] DateTime? before, [FromQuery] Guid? afterId,
+        CancellationToken ct)
     {
-        if (before.HasValue != afterId.HasValue || (before.HasValue && before.Value.Kind != DateTimeKind.Utc))
+        var request = new GetPosts(userId, before, afterId);
+        if (!new GetPostsValidation().Validate(request).IsValid)
             return BadRequest();
-        return Ok(await mediator.Send(new GetPosts(userId, before, afterId), ct));
+
+        return Ok(await mediator.Send(request, ct));
     }
 
     [HttpGet("post/{id:guid}")]

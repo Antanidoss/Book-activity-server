@@ -17,23 +17,3 @@ public sealed class PublicUserType : ObjectType<AppUser>
         descriptor.Field(u => u.ActiveBooks);
     }
 }
-
-public sealed class PublicUserFilter : FilterInputType<AppUser>
-{
-    protected override void Configure(IFilterInputTypeDescriptor<AppUser> descriptor)
-    {
-        descriptor.BindFieldsExplicitly();
-        descriptor.Field(u => u.Id);
-        descriptor.Field(u => u.UserName);
-    }
-}
-
-public sealed class PublicUserSort : SortInputType<AppUser>
-{
-    protected override void Configure(ISortInputTypeDescriptor<AppUser> descriptor)
-    {
-        descriptor.BindFieldsExplicitly();
-        descriptor.Field(u => u.Id);
-        descriptor.Field(u => u.UserName);
-    }
-}

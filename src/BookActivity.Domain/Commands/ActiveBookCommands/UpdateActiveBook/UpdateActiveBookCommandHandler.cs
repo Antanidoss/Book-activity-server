@@ -36,7 +36,8 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.UpdateActiveBook
                 return ValidationResult;
             }
 
-            if (activeBook.UserId != request.UserId || request.NumberPagesRead < activeBook.NumberPagesRead || !activeBook.TotalNumberPages.HasValue || request.NumberPagesRead > activeBook.TotalNumberPages.Value)
+            if (activeBook.UserId != request.UserId || request.NumberPagesRead < activeBook.NumberPagesRead ||
+                !activeBook.TotalNumberPages.HasValue || request.NumberPagesRead > activeBook.TotalNumberPages.Value)
             {
                 AddError("Invalid reading progress or access denied.");
                 return ValidationResult;
@@ -48,7 +49,8 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.UpdateActiveBook
             var prevNumberPagesRead = activeBook.NumberPagesRead;
             activeBook.NumberPagesRead = request.NumberPagesRead;
 
-            UpdateActiveBookEvent updateActiveBookEvent = new(activeBook.Id, activeBook.NumberPagesRead, prevNumberPagesRead, request.UserId, activeBook.BookId);
+            UpdateActiveBookEvent updateActiveBookEvent = new(
+                activeBook.Id, activeBook.NumberPagesRead, prevNumberPagesRead, request.UserId, activeBook.BookId);
             _efContext.ReadingEvents.Add(new ReadingEvent(updateActiveBookEvent));
             activeBook.AddDomainEvent(updateActiveBookEvent);
 

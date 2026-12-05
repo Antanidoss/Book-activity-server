@@ -26,14 +26,17 @@ namespace BookActivity.Domain.Events.ActiveBookEvent
         {
         }
 
-        public UpdateActiveBookEvent(Guid activeBookId, int newNumberPagesRead, int prevNumberPagesRead, Guid userId, Guid bookId) : base(userId, activeBookId)
+        public UpdateActiveBookEvent(
+            Guid activeBookId, int newNumberPagesRead, int prevNumberPagesRead, Guid userId, Guid bookId)
+            : base(userId, activeBookId)
         {
             NumberPagesRead = newNumberPagesRead;
             CountPagesRead = newNumberPagesRead - prevNumberPagesRead;
             BookId = bookId;
         }
 
-        public UpdateActiveBookEvent(Guid activeBookId, double progressDelta, Guid userId, Guid bookId) : base(userId, activeBookId)
+        public UpdateActiveBookEvent(Guid activeBookId, double progressDelta, Guid userId, Guid bookId) : base(userId,
+            activeBookId)
         {
             ProgressDelta = progressDelta;
             BookId = bookId;

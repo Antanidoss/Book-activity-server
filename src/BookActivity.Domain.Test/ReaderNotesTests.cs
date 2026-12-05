@@ -25,7 +25,7 @@ public class ReaderNotesTests : BaseTest
             await db.SaveChangesAsync();
             var owner = new ReaderNotesController(services.GetRequiredService<ISender>(), _currentUser);
             var other = new ReaderNotesController(services.GetRequiredService<ISender>(), new CurrentUser { Id = Guid.NewGuid() });
-            var input = new ReaderNotesController.NoteInput("private", file.Version, "page:1");
+            var input = new NoteInput("private", file.Version, "page:1");
             Assert.That(await other.Create(active.Id, input, default), Is.InstanceOf<NotFoundResult>());
             Assert.That(await owner.Create(active.Id, input, default), Is.InstanceOf<OkObjectResult>());
             var note = await db.ReaderNotes.SingleAsync();
@@ -68,7 +68,7 @@ public class ReaderNotesTests : BaseTest
                 var second = new ReaderNotesController(secondServices.GetRequiredService<ISender>(), _currentUser);
                 await ((BookActivityContext)firstContext).ReaderNotes.SingleAsync();
                 await ((BookActivityContext)secondContext).ReaderNotes.SingleAsync();
-                var input = new ReaderNotesController.NoteInput("first", null, null, old);
+                var input = new NoteInput("first", null, null, old);
                 Assert.That(await first.Update(active.Id, note.Id, input, default), Is.InstanceOf<NoContentResult>());
                 Assert.That(await second.Update(active.Id, note.Id, input with
                 {

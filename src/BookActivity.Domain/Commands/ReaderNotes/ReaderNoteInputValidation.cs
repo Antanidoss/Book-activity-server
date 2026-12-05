@@ -19,11 +19,3 @@ public sealed class ReaderNoteInputValidation : AbstractValidator<ReaderNoteInpu
             .WithErrorCode(nameof(ReaderNoteStatus.Invalid));
     }
 }
-
-public sealed class DeleteReaderNoteValidation : AbstractValidator<DeleteReaderNote>
-{
-    public DeleteReaderNoteValidation()
-    {
-        RuleFor(request => request.Version).NotNull().NotEqual(Guid.Empty);
-    }
-}

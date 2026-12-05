@@ -11,7 +11,8 @@ internal static class DatabaseLock
 
     public static Task AcquireAsync(BookActivityContext db, string key, CancellationToken cancellationToken) =>
         db.Database.IsNpgsql()
-            ? db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken)
+            ? db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken)
             : db.Database.ExecuteSqlInterpolatedAsync($"""
                 DECLARE @result int;
                 EXEC @result = sp_getapplock @Resource = {key}, @LockMode = 'Exclusive',

@@ -3,6 +3,7 @@ using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Specifications.BookSpecs;
 using FluentValidation.Results;
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -39,13 +40,26 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
 
             var authorIds = request.AuthorIds?.Distinct().ToArray();
             var categoryIds = request.CategoryIds?.Distinct().ToArray();
-            if (authorIds != null && (authorIds.Length == 0 || await _efContext.Authors.CountAsync(a => authorIds.Contains(a.Id), cancellationToken) != authorIds.Length))
+            var relationshipValidation = new UpdateBookRelationshipsValidation();
+            var authorsValidation = relationshipValidation.Validate(
+                (authorIds, categoryIds), options => options.IncludeRuleSets("Authors"));
+            if (!authorsValidation.IsValid)
+                return authorsValidation;
+
+            if (authorIds != null && await _efContext.Authors.CountAsync(
+                a => authorIds.Contains(a.Id), cancellationToken) != authorIds.Length)
             {
                 AddError("Select valid authors.");
                 return ValidationResult;
             }
 
-            if (categoryIds != null && (categoryIds.Length == 0 || await _efContext.Categories.CountAsync(c => categoryIds.Contains(c.Id), cancellationToken) != categoryIds.Length))
+            var categoriesValidation = relationshipValidation.Validate(
+                (authorIds, categoryIds), options => options.IncludeRuleSets("Categories"));
+            if (!categoriesValidation.IsValid)
+                return categoriesValidation;
+
+            if (categoryIds != null && await _efContext.Categories.CountAsync(
+                c => categoryIds.Contains(c.Id), cancellationToken) != categoryIds.Length)
             {
                 AddError("Select valid categories.");
                 return ValidationResult;
@@ -77,7 +91,8 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
             if (request.ImageData != null && request.ImageData.Any())
                 book.ImageData = request.ImageData;
 
-            book.AddDomainEvent(new UpdateBookEvent(book.Id, book.Title, book.Description, request.AuthorIds, request.UserId));
+            book.AddDomainEvent(new UpdateBookEvent(book.Id, book.Title, book.Description, request.AuthorIds,
+                request.UserId));
 
             return await Commit(_efContext);
         }

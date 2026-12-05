@@ -30,7 +30,8 @@ namespace BookActivity.Api.Controllers
         private readonly IMediatorHandler _mediator;
         private readonly IMapper _mapper;
 
-        public AppUserController(IMediatorHandler mediator, IMapper mapper, CurrentUser currentUser = null) : base(currentUser)
+        public AppUserController(IMediatorHandler mediator, IMapper mapper, CurrentUser currentUser = null)
+            : base(currentUser)
         {
             _mediator = mediator;
             _mapper = mapper;
@@ -47,10 +48,12 @@ namespace BookActivity.Api.Controllers
 
         [HttpPost(ApiConstants.AuthenticationMethod)]
         [EnableRateLimiting("account")]
-        public async Task<ApiResult<AuthenticationResult>> AuthenticationAsync([FromBody] AuthenticationModel authenticationModel)
+        public async Task<ApiResult<AuthenticationResult>> AuthenticationAsync(
+            [FromBody] AuthenticationModel authenticationModel)
         {
             CommonValidator.ThrowExceptionIfNull(authenticationModel);
-            var result = (await _mediator.SendQueryAsync(_mapper.Map<AuthenticationUserQuery>(authenticationModel))).ToApiResult();
+            var result = (await _mediator.SendQueryAsync(
+                _mapper.Map<AuthenticationUserQuery>(authenticationModel))).ToApiResult();
             if (!result.Success)
                 result.ErrorCode = (int)ApiErrorCode.InvalidCredentials;
             return result;
@@ -60,7 +63,8 @@ namespace BookActivity.Api.Controllers
         [Authorize]
         public async Task<ActionResult> SubscribeAsync([FromQuery] Guid subscribedUserId)
         {
-            return (await _mediator.SendCommandAsync(new SubscribeAppUserCommand(subscribedUserId, _currentUser.Id))).ToActionResult();
+            return (await _mediator.SendCommandAsync(
+                new SubscribeAppUserCommand(subscribedUserId, _currentUser.Id))).ToActionResult();
         }
 
         [HttpGet(ApiConstants.GetCurrentUserMethod)]
@@ -91,12 +95,15 @@ namespace BookActivity.Api.Controllers
             updateUserModel.UserId = _currentUser.Id;
 
             CommonValidator.ThrowExceptionIfEmpty(updateUserModel.UserId, nameof(updateUserModel.UserId));
-            return (await _mediator.SendCommandAsync(_mapper.Map<UpdateAppUserCommand>(updateUserModel))).ToActionResult();
+            return (await _mediator.SendCommandAsync(
+                _mapper.Map<UpdateAppUserCommand>(updateUserModel))).ToActionResult();
         }
 
         [HttpPut("wanted-books/{bookId}")]
         [Authorize]
-        public async Task<IActionResult> SetWantedBook(Guid bookId, [FromBody] bool wanted, [FromServices] MediatR.ISender mediator, CancellationToken cancellationToken)
+        public async Task<IActionResult> SetWantedBook(
+            Guid bookId, [FromBody] bool wanted, [FromServices] MediatR.ISender mediator,
+            CancellationToken cancellationToken)
         {
             var updated = await mediator.Send(new SetWantedBook(_currentUser.Id, bookId, wanted), cancellationToken);
             return updated ? NoContent() : BadRequest();
@@ -104,9 +111,12 @@ namespace BookActivity.Api.Controllers
 
         [HttpPut("favorite-categories")]
         [Authorize]
-        public async Task<IActionResult> UpdateFavoriteCategories([FromBody] Guid[] categoryIds, [FromServices] MediatR.ISender mediator, CancellationToken cancellationToken)
+        public async Task<IActionResult> UpdateFavoriteCategories(
+            [FromBody] Guid[] categoryIds, [FromServices] MediatR.ISender mediator,
+            CancellationToken cancellationToken)
         {
-            var updated = await mediator.Send(new SetFavoriteCategories(_currentUser.Id, categoryIds), cancellationToken);
+            var updated = await mediator.Send(
+                new SetFavoriteCategories(_currentUser.Id, categoryIds), cancellationToken);
             return updated ? NoContent() : BadRequest();
         }
 
@@ -114,7 +124,8 @@ namespace BookActivity.Api.Controllers
         [Authorize]
         public async Task<ActionResult> UnsubscribeAsync([FromQuery] Guid unsubscribedUserId)
         {
-            return (await _mediator.SendCommandAsync(new UnsubscribeAppUserCommand(unsubscribedUserId, _currentUser.Id))).ToActionResult();
+            return (await _mediator.SendCommandAsync(
+                new UnsubscribeAppUserCommand(unsubscribedUserId, _currentUser.Id))).ToActionResult();
         }
     }
 }

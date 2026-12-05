@@ -15,7 +15,8 @@ namespace BookActivity.Api.Controllers
     {
         private readonly IMediatorHandler _mediator;
 
-        public ActiveBookStatisticController(IMediatorHandler mediator, IServiceProvider serviceProvider) : base(serviceProvider.GetService<CurrentUser>())
+        public ActiveBookStatisticController(IMediatorHandler mediator, IServiceProvider serviceProvider)
+            : base(serviceProvider.GetService<CurrentUser>())
         {
             _mediator = mediator;
         }
@@ -29,14 +30,16 @@ namespace BookActivity.Api.Controllers
         }
 
         [HttpGet(ApiConstants.GetActiveBooksStatisticByDayMethod)]
-        public async Task<ActionResult<ApiResult<IEnumerable<ActiveBookStatisticByDay>>>> GetActiveBooksStatisticByDayAsync(DateTime? day, Guid? userId)
+        public async Task<ActionResult<ApiResult<IEnumerable<ActiveBookStatisticByDay>>>> GetActiveBooksStatisticByDayAsync(
+            DateTime? day, Guid? userId)
         {
             if (!userId.HasValue && _currentUser == null)
                 return Unauthorized();
             if (!ModelState.IsValid || !day.HasValue || day.Value.Date == DateTime.MaxValue.Date)
                 return BadRequest("A valid day before 9999-12-31 is required.");
 
-            return (await _mediator.SendQueryAsync(new GetActiveBooksStatisticByDayQuery(day.Value, userId ?? _currentUser.Id))).ToApiResult();
+            return (await _mediator.SendQueryAsync(
+                new GetActiveBooksStatisticByDayQuery(day.Value, userId ?? _currentUser.Id))).ToApiResult();
         }
     }
 }

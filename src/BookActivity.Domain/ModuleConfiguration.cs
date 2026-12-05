@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using BookActivity.Domain.Cache;
+using BookActivity.Domain.Commands;
 using BookActivity.Domain.Commands.ActiveBookCommands;
 using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
 using BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook;
@@ -40,6 +41,7 @@ using BookActivity.Domain.Queries.UserNotifications;
 using BookActivity.Domain.Models;
 using BookActivity.Shared.Interfaces;
 using BookActivity.Shared.Models;
+using FluentValidation;
 using FluentValidation.Results;
 using MediatR;
 using Microsoft.Extensions.Configuration;
@@ -68,19 +70,21 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<ListReaderNotes, ReaderNoteResult>, ReaderNoteHandler>();
             services.AddScoped<IRequestHandler<GetFeed, IReadOnlyList<FeedItem>>, FeedHandler>();
             services.AddScoped<IRequestHandler<GetGuestFeed, IReadOnlyList<FeedItem>>, GuestFeedHandler>();
-            services.AddScoped<IRequestHandler<GetPosts, IReadOnlyList<FeedItem>>, FeedHandler>();
-            services.AddScoped<IRequestHandler<GetPost, FeedItem>, FeedHandler>();
-            services.AddScoped<IRequestHandler<CreatePost, bool>, FeedHandler>();
-            services.AddScoped<IRequestHandler<DeletePost, bool>, FeedHandler>();
-            services.AddScoped<IRequestHandler<MarkFeedViews, bool>, FeedHandler>();
+            services.AddScoped<IRequestHandler<GetPosts, IReadOnlyList<FeedItem>>, GetPostsHandler>();
+            services.AddScoped<IRequestHandler<GetPost, FeedItem>, GetPostHandler>();
+            services.AddScoped<IRequestHandler<CreatePost, bool>, CreatePostHandler>();
+            services.AddScoped<IRequestHandler<DeletePost, bool>, DeletePostHandler>();
+            services.AddScoped<IRequestHandler<MarkFeedViews, bool>, MarkFeedViewsHandler>();
             services.AddScoped<IRequestHandler<CreateReaderNote, ReaderNoteResult>, ReaderNoteHandler>();
             services.AddScoped<IRequestHandler<UpdateReaderNote, ReaderNoteResult>, ReaderNoteHandler>();
             services.AddScoped<IRequestHandler<DeleteReaderNote, ReaderNoteResult>, ReaderNoteHandler>();
             services.AddScoped<IRequestHandler<GetReaderPosition, ReaderPositionResult>, ReaderPositionHandler>();
             services.AddScoped<IRequestHandler<UpdateReaderPosition, ReaderPositionResult>, ReaderPositionHandler>();
             services.AddScoped<IRequestHandler<AddActiveBookCommand, ValidationResult>, AddActiveBookCommandHandler>();
-            services.AddScoped<IRequestHandler<UpdateActiveBookCommand, ValidationResult>, UpdateActiveBookCommandHandler>();
-            services.AddScoped<IRequestHandler<RemoveActiveBookCommand, ValidationResult>, RemoveActiveBookCommandHandler>();
+            services.AddScoped<IRequestHandler<UpdateActiveBookCommand, ValidationResult>,
+                UpdateActiveBookCommandHandler>();
+            services.AddScoped<IRequestHandler<RemoveActiveBookCommand, ValidationResult>,
+                RemoveActiveBookCommandHandler>();
 
             services.AddScoped<IRequestHandler<AddBookCommand, ValidationResult>, AddBookCommandHandler>();
             services.AddScoped<IRequestHandler<UpdateBookCommand, ValidationResult>, UpdateBookCommandHandler>();
@@ -88,9 +92,11 @@ namespace BookActivity.Domain
 
             services.AddScoped<IRequestHandler<AddAppUserCommand, ValidationResult>, AddAppUserCommandHandler>();
             services.AddScoped<IRequestHandler<LogoutCommand, LogoutStatus>, LogoutCommandHandler>();
-            services.AddScoped<IRequestHandler<SubscribeAppUserCommand, ValidationResult>, SubscribeAppUserCommandHandler>();
+            services.AddScoped<IRequestHandler<SubscribeAppUserCommand, ValidationResult>,
+                SubscribeAppUserCommandHandler>();
             services.AddScoped<IRequestHandler<UpdateAppUserCommand, ValidationResult>, UpdateAppUserCommandHandler>();
-            services.AddScoped<IRequestHandler<UnsubscribeAppUserCommand, ValidationResult>, UnsubscribeAppUserCommandHandler>();
+            services.AddScoped<IRequestHandler<UnsubscribeAppUserCommand, ValidationResult>,
+                UnsubscribeAppUserCommandHandler>();
 
             services.AddScoped<IRequestHandler<AddBookNoteCommand, ValidationResult>, AddBookNoteCommandHandler>();
             services.AddScoped<IRequestHandler<ChangeQuoteLike, ValidationResult>, ChangeQuoteLikeHandler>();
@@ -98,22 +104,54 @@ namespace BookActivity.Domain
 
             services.AddScoped<IRequestHandler<AddAuthorCommand, ValidationResult>, AddAuthorCommandHandler>();
 
-            services.AddScoped<IRequestHandler<AddBookOpinionCommand, ValidationResult>, AddBookOpinionCommandHandler>();
+            services.AddScoped<IRequestHandler<AddBookOpinionCommand, ValidationResult>,
+                AddBookOpinionCommandHandler>();
             services.AddScoped<IRequestHandler<AddDislikeCommand, ValidationResult>, AddDislikeCommandHandler>();
             services.AddScoped<IRequestHandler<AddLikeCommand, ValidationResult>, AddLikeCommandHandler>();
             services.AddScoped<IRequestHandler<RemoveDislikeCommand, ValidationResult>, RemoveDislikeCommandHandler>();
             services.AddScoped<IRequestHandler<RemoveLikeCommand, ValidationResult>, RemoveLikeCommandHandler>();
 
-            services.AddScoped<IRequestHandler<RemoveUserNotificationsCommand, ValidationResult>, RemoveUserNotificationsCommandHandler>();
+            services.AddScoped<IRequestHandler<RemoveUserNotificationsCommand, ValidationResult>,
+                RemoveUserNotificationsCommandHandler>();
+
+            RegisterValidation<AddAuthorCommand, AddAuthorCommandValidation>(services);
+            RegisterValidation<AddActiveBookCommand, AddActiveBookCommandValidation>(services);
+            RegisterValidation<UpdateActiveBookCommand, UpdateActiveBookCommandValidate>(services);
+            RegisterValidation<RemoveActiveBookCommand, RemoveActiveBookCommandValidation>(services);
+            RegisterValidation<AddBookCommand, AddBookCommandValidation>(services);
+            RegisterValidation<UpdateBookCommand, UpdateBookCommandValidation>(services);
+            RegisterValidation<RemoveBookCommand, RemoveBookCommandValidation>(services);
+            RegisterValidation<AddBookOpinionCommand, AddBookOpinionCommandValidation>(services);
+            RegisterValidation<SubscribeAppUserCommand, SubscribeAppUserCommandValidation>(services,
+                updateCommandResult: false);
+            RegisterValidation<UnsubscribeAppUserCommand, UnsubscribeAppUserCommandValidation>(services,
+                updateCommandResult: false);
+            RegisterValidation<ChangeQuoteLike, ChangeQuoteLikeValidation>(services, updateCommandResult: false);
+        }
+
+        private static void RegisterValidation<TCommand, TValidator>(IServiceCollection services,
+            bool updateCommandResult = true)
+            where TCommand : Command
+            where TValidator : class, IValidator<TCommand>
+        {
+            services.AddScoped<IValidator<TCommand>, TValidator>();
+            services.AddScoped<IPipelineBehavior<TCommand, ValidationResult>>(provider =>
+                new CommandValidationBehavior<TCommand>(provider.GetRequiredService<IValidator<TCommand>>(),
+                    updateCommandResult));
         }
 
         private void ConfigureQueryHandlers(IServiceCollection services)
         {
-            services.AddScoped<IRequestHandler<GetUserNotificationsQuery, IEnumerable<Notification>>, GetUserNotificationsQueryHandler>();
-            services.AddScoped<IRequestHandler<GetActiveBookStatisticQuery, ActiveBooksStatistic>, GetActiveBookStatisticQueryHandler>();
-            services.AddScoped<IRequestHandler<GetActiveBooksStatisticByDayQuery, IEnumerable<ActiveBookStatisticByDay>>, GetActiveBooksStatisticByDayQueryHandler>();
+            services.AddScoped<IRequestHandler<GetUserNotificationsQuery, IEnumerable<Notification>>,
+                GetUserNotificationsQueryHandler>();
+            services.AddScoped<IRequestHandler<GetActiveBookStatisticQuery, ActiveBooksStatistic>,
+                GetActiveBookStatisticQueryHandler>();
+            services.AddScoped<
+                IRequestHandler<GetActiveBooksStatisticByDayQuery, IEnumerable<ActiveBookStatisticByDay>>,
+                GetActiveBooksStatisticByDayQueryHandler>();
 
-            services.AddScoped<IRequestHandler<AuthenticationUserQuery, Result<AuthenticationResult>>, AuthenticationUserQueryHandler>();
+            services.AddScoped<IRequestHandler<AuthenticationUserQuery, Result<AuthenticationResult>>,
+                AuthenticationUserQueryHandler>();
             services.AddScoped<IRequestHandler<GetCurrentUserQuery, CurrentUser>, GetCurrentUserQueryHandler>();
 
             services.AddScoped<IRequestHandler<GetTextOnImageQuery, string>, GetTextOnImageQueryHandler>();

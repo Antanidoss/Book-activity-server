@@ -8,7 +8,8 @@ using System.Threading.Tasks;
 
 namespace BookActivity.Domain.Commands.AppUserCommands.UnsubscribeAppUser;
 
-internal sealed class UnsubscribeAppUserCommandHandler(IDbContext db) : IRequestHandler<UnsubscribeAppUserCommand, ValidationResult>
+internal sealed class UnsubscribeAppUserCommandHandler(IDbContext db) : IRequestHandler<UnsubscribeAppUserCommand,
+    ValidationResult>
 {
     public async Task<ValidationResult> Handle(UnsubscribeAppUserCommand request, CancellationToken cancellationToken)
     {
@@ -16,9 +17,11 @@ internal sealed class UnsubscribeAppUserCommandHandler(IDbContext db) : IRequest
         if (!validation.IsValid)
             return validation;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.AcquireLockAsync($"follow:{request.UserIdWhoUnsubscribed}:{request.UnsubscribedUserId}", cancellationToken);
+        await db.AcquireLockAsync(
+            $"follow:{request.UserIdWhoUnsubscribed}:{request.UnsubscribedUserId}", cancellationToken);
         var subscription = await db.Subscriptions.FirstOrDefaultAsync(s =>
-            s.UserIdWhoSubscribed == request.UserIdWhoUnsubscribed && s.SubscribedUserId == request.UnsubscribedUserId, cancellationToken);
+            s.UserIdWhoSubscribed == request.UserIdWhoUnsubscribed
+                && s.SubscribedUserId == request.UnsubscribedUserId, cancellationToken);
         if (subscription != null)
         {
             db.Subscriptions.Remove(subscription);

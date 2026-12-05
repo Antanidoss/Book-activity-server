@@ -11,7 +11,6 @@ namespace BookActivity.Api.Controllers;
 [Route("api/reader/{activeBookId:guid}/position")]
 public sealed class ReaderPositionController(ISender mediator, CurrentUser user) : ControllerBase
 {
-    public sealed record PositionUpdate(Guid FileVersion, Guid PositionVersion, string Position, double Fraction, int? Page = null);
 
     [HttpGet]
     public async Task<IActionResult> Get(Guid activeBookId, CancellationToken ct)
@@ -23,7 +22,8 @@ public sealed class ReaderPositionController(ISender mediator, CurrentUser user)
     [HttpPut]
     public async Task<IActionResult> Put(Guid activeBookId, PositionUpdate update, CancellationToken ct)
     {
-        var input = update == null ? null : new ReaderPositionInput(update.FileVersion, update.PositionVersion, update.Position, update.Fraction, update.Page);
+        var input = update == null ? null : new ReaderPositionInput(
+            update.FileVersion, update.PositionVersion, update.Position, update.Fraction, update.Page);
         var result = await mediator.Send(new UpdateReaderPosition(activeBookId, user.Id, input), ct);
         return result.Status switch
         {

@@ -13,7 +13,8 @@ using System.Threading.Tasks;
 
 namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay
 {
-    internal sealed class GetActiveBooksStatisticByDayQueryHandler : IRequestHandler<GetActiveBooksStatisticByDayQuery, IEnumerable<ActiveBookStatisticByDay>>
+    internal sealed class GetActiveBooksStatisticByDayQueryHandler
+        : IRequestHandler<GetActiveBooksStatisticByDayQuery, IEnumerable<ActiveBookStatisticByDay>>
     {
         private readonly ActiveBookStatisticCache _cache;
         private readonly IDbContext _efDbContext;
@@ -24,7 +25,8 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             _efDbContext = efDbContext;
         }
 
-        public async Task<IEnumerable<ActiveBookStatisticByDay>> Handle(GetActiveBooksStatisticByDayQuery request, CancellationToken cancellationToken)
+        public async Task<IEnumerable<ActiveBookStatisticByDay>> Handle(
+            GetActiveBooksStatisticByDayQuery request, CancellationToken cancellationToken)
         {
             var activeBooksStatisticByDay = _cache.GetActiveBookStatisticByDay(request.AppUserId, request.Day);
             if (activeBooksStatisticByDay != null)
@@ -36,7 +38,8 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                 .Where(e => e.UserId == request.AppUserId && e.Timestamp >= start && e.Timestamp < end)
                 .ToListAsync(cancellationToken);
             var totals = events.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.Sum(e => e.CountPagesRead));
-            var progress = events.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.Sum(e => e.ProgressDelta ?? 0) * 100);
+            var progress = events.GroupBy(e => e.BookId).ToDictionary(g => g.Key,
+                g => g.Sum(e => e.ProgressDelta ?? 0) * 100);
             var bookIds = totals.Keys.ToArray();
             var books = await _efDbContext.Books.Where(b => bookIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.Title }).ToDictionaryAsync(b => b.Id, cancellationToken);

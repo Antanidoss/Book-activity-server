@@ -31,32 +31,46 @@ namespace BookActivity.Api.Controllers
         {
             addBookOpinionDto.UserId = _currentUser.Id;
 
-            var command = new AddBookOpinionCommand { BookId = addBookOpinionDto.BookId, Grade = addBookOpinionDto.Grade, Descriptions = addBookOpinionDto.Description, UserId = addBookOpinionDto.UserId };
+            var command = new AddBookOpinionCommand
+            {
+                BookId = addBookOpinionDto.BookId,
+                Grade = addBookOpinionDto.Grade,
+                Descriptions = addBookOpinionDto.Description,
+                UserId = addBookOpinionDto.UserId
+            };
             return (await _mediator.SendCommandAsync(command)).ToActionResult();
         }
 
         [HttpPost(ApiConstants.AddBookOpinionDislikeMethod)]
-        public async Task<ActionResult> AddDislikeAsync(Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
+        public async Task<ActionResult> AddDislikeAsync(
+            Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
         {
-            return (await _mediator.SendCommandAsync(new AddDislikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
+            return (await _mediator.SendCommandAsync(
+                new AddDislikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
         }
 
         [HttpPost(ApiConstants.AddBookOpinionLikeMethod)]
-        public async Task<ActionResult> AddLikeAsync(Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
+        public async Task<ActionResult> AddLikeAsync(
+            Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
         {
-            return (await _mediator.SendCommandAsync(new AddLikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
+            return (await _mediator.SendCommandAsync(
+                new AddLikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
         }
 
         [HttpDelete(ApiConstants.RemoveBookOpinionDislikeMethod)]
-        public async Task<ActionResult> RemoveDislikeAsync(Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
+        public async Task<ActionResult> RemoveDislikeAsync(
+            Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
         {
-            return (await _mediator.SendCommandAsync(new RemoveDislikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
+            return (await _mediator.SendCommandAsync(
+                new RemoveDislikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
         }
 
         [HttpDelete(ApiConstants.RemoveBookOpinionLikeMethod)]
-        public async Task<ActionResult> RemoveLikeAsync(Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
+        public async Task<ActionResult> RemoveLikeAsync(
+            Guid bookId, Guid userIdOpinion, [FromServices] CurrentUser currentUser)
         {
-            return (await _mediator.SendCommandAsync(new RemoveLikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
+            return (await _mediator.SendCommandAsync(
+                new RemoveLikeCommand(currentUser.Id, bookId, userIdOpinion))).ToActionResult();
         }
     }
 }

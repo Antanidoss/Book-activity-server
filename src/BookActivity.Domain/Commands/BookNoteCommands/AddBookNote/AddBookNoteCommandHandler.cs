@@ -38,7 +38,8 @@ namespace BookActivity.Domain.Commands.BookNoteCommands.AddBookNote
                 return inputValidation;
 
             if (request.QuoteFileVersion.HasValue && !await _efContext.ReaderFiles.AnyAsync(
-                f => f.ActiveBookId == request.ActiveBookId && f.Version == request.QuoteFileVersion, cancellationToken))
+                f => f.ActiveBookId == request.ActiveBookId
+                    && f.Version == request.QuoteFileVersion, cancellationToken))
             {
                 AddError("Invalid quote location or file version.");
                 return ValidationResult;

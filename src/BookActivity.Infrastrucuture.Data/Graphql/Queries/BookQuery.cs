@@ -18,7 +18,9 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseProjection]
         [UseFiltering]
         [UseSorting]
-        public Task<IQueryable<Book>> GetBooks([Service] ISender mediator, int averageRatingFrom = BookOpinion.GradeMin, int averageRatingTo = BookOpinion.GradeMax)
+        public Task<IQueryable<Book>> GetBooks(
+            [Service] ISender mediator, int averageRatingFrom = BookOpinion.GradeMin,
+            int averageRatingTo = BookOpinion.GradeMax)
         {
             return mediator.Send(new SearchBooks(averageRatingFrom, averageRatingTo));
         }

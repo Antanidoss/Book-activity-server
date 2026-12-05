@@ -19,7 +19,8 @@ namespace BookActivity.Domain.Events.BookEvents
             get; private set;
         }
 
-        public UpdateBookEvent(Guid bookId, string title, string description, IEnumerable<Guid> authorIds, Guid userId) : base(userId, bookId)
+        public UpdateBookEvent(Guid bookId, string title, string description, IEnumerable<Guid> authorIds, Guid userId)
+            : base(userId, bookId)
         {
             Title = title;
             Description = description;

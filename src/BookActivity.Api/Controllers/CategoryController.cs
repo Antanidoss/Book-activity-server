@@ -26,12 +26,4 @@ public sealed class CategoryController(ISender mediator) : ControllerBase
             title = category.Title
         });
     }
-
-    public sealed class CreateCategory
-    {
-        public string Title
-        {
-            get; set;
-        }
-    }
 }

@@ -66,9 +66,17 @@ public static class DemoActivitySeeder
         };
     public static async Task AddDemoActivityAsync(BookActivityContext context)
     {
-        var emails = new[] { "nastyaBookActivity@gmail.com", "nikitaBookActivity@gmail.com", "vladBookActivity@gmail.com", "evelinaBookActivity@gmail.com", "antonBookActivity@gmail.com", "jeckBookActivity@gmail.com", "tonyBookActivity@gmail.com", "andrewBookActivity@gmail.com", "milaBookActivity@gmail.com", "dmitryBookActivity@gmail.com", "olgaBookActivity@gmail.com", "maximBookActivity@gmail.com" };
-        var users = await context.Users.Where(u => u.IsDemo && u.Email != null && emails.Contains(u.Email)).OrderBy(u => u.UserName).ToListAsync();
-        var books = await context.Books.Include(b => b.BookCategories).ThenInclude(c => c.Category).OrderBy(b => b.Title).Take(20).ToListAsync();
+        var emails = new[]
+        {
+            "nastyaBookActivity@gmail.com", "nikitaBookActivity@gmail.com", "vladBookActivity@gmail.com",
+            "evelinaBookActivity@gmail.com", "antonBookActivity@gmail.com", "jeckBookActivity@gmail.com",
+            "tonyBookActivity@gmail.com", "andrewBookActivity@gmail.com", "milaBookActivity@gmail.com",
+            "dmitryBookActivity@gmail.com", "olgaBookActivity@gmail.com", "maximBookActivity@gmail.com"
+        };
+        var users = await context.Users.Where(u => u.IsDemo && u.Email != null && emails.Contains(u.Email))
+            .OrderBy(u => u.UserName).ToListAsync();
+        var books = await context.Books.Include(b => b.BookCategories).ThenInclude(c => c.Category)
+            .OrderBy(b => b.Title).Take(20).ToListAsync();
         if (users.Count == 0 || books.Count == 0)
             return;
 
@@ -78,7 +86,8 @@ public static class DemoActivitySeeder
             for (var k = 1; k <= Math.Min(users.Count - 1, 3); k++)
             {
                 var nextUser = users[(i + k) % users.Count];
-                if (!await context.Subscriptions.AnyAsync(s => s.UserIdWhoSubscribed == user.Id && s.SubscribedUserId == nextUser.Id))
+                if (!await context.Subscriptions.AnyAsync(s =>
+                    s.UserIdWhoSubscribed == user.Id && s.SubscribedUserId == nextUser.Id))
                     context.Subscriptions.Add(new Subscription(user.Id, nextUser.Id));
             }
 
@@ -90,21 +99,43 @@ public static class DemoActivitySeeder
                 var quotes = technical ? TechnicalQuotes : Quotes;
                 var posts = technical ? TechnicalPosts : Posts;
                 var date = DateTime.UtcNow.AddHours(-(i * books.Count + j) * 3);
-                var active = await context.ActiveBooks.SingleOrDefaultAsync(b => b.BookId == book.Id && b.UserId == user.Id);
+                var active = await context.ActiveBooks.SingleOrDefaultAsync(b =>
+                    b.BookId == book.Id && b.UserId == user.Id);
                 if (active == null)
                 {
-                    active = new ActiveBook(300, 30 + ((i * 31 + j * 19) % 271), book.Id, user.Id) { TimeOfCreation = date };
+                    active = new ActiveBook(300, 30 + ((i * 31 + j * 19) % 271), book.Id, user.Id)
+                    {
+                        TimeOfCreation = date
+                    };
                     context.ActiveBooks.Add(active);
                 }
 
                 if (!await context.BookOpinions.AnyAsync(o => o.UserId == user.Id && o.BookId == book.Id))
-                    context.BookOpinions.Add(new BookOpinion(1 + ((i + j) % 5), reviews[(i * 7 + j) % reviews.Length], user.Id, book.Id) { TimeOfCreation = date });
+                    context.BookOpinions.Add(new BookOpinion(
+                        1 + ((i + j) % 5), reviews[(i * 7 + j) % reviews.Length], user.Id, book.Id)
+                    {
+                        TimeOfCreation = date
+                    });
                 var quote = "[Демо] " + quotes[(i * 7 + j) % quotes.Length];
                 if (!await context.BookNotes.AnyAsync(n => n.ActiveBookId == active.Id && n.Note == quote))
-                    context.BookNotes.Add(new BookNote(quote, active.Id) { IsQuote = true, TimeOfCreation = date.AddMinutes(1) });
-                var content = JsonSerializer.Serialize(new[] { new { text = string.Format(posts[(i * 7 + j) % posts.Length], book.Title) } });
-                if (!await context.Posts.AnyAsync(p => p.UserId == user.Id && p.BookId == book.Id && p.Content == content))
-                    context.Posts.Add(new Post { UserId = user.Id, BookId = book.Id, Content = content, TimeOfCreation = date.AddMinutes(2) });
+                    context.BookNotes.Add(new BookNote(quote, active.Id)
+                    {
+                        IsQuote = true,
+                        TimeOfCreation = date.AddMinutes(1)
+                    });
+                var content = JsonSerializer.Serialize(new[]
+                {
+                    new { text = string.Format(posts[(i * 7 + j) % posts.Length], book.Title) }
+                });
+                if (!await context.Posts.AnyAsync(p =>
+                    p.UserId == user.Id && p.BookId == book.Id && p.Content == content))
+                    context.Posts.Add(new Post
+                    {
+                        UserId = user.Id,
+                        BookId = book.Id,
+                        Content = content,
+                        TimeOfCreation = date.AddMinutes(2)
+                    });
             }
         }
 

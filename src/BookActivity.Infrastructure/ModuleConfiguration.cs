@@ -22,7 +22,8 @@ namespace BookActivity.Infrastructure
 
         public static void ConfigureSignalREndpoints(IEndpointRouteBuilder endpoints)
         {
-            endpoints.MapHub<NotificationsHub>("/notificationsHub", options => options.CloseOnAuthenticationExpiration = true);
+            endpoints.MapHub<NotificationsHub>("/notificationsHub",
+                options => options.CloseOnAuthenticationExpiration = true);
         }
 
         private void ConfigureHubs(IServiceCollection services)

@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Domain.Commands.CategoryCommands.CreateCategory;
 
-internal sealed class CreateCategoryCommandHandler(IDbContext db) : IRequestHandler<CreateCategoryCommand, CategoryResult>
+internal sealed class CreateCategoryCommandHandler(IDbContext db) : IRequestHandler<CreateCategoryCommand,
+    CategoryResult>
 {
     public async Task<CategoryResult> Handle(CreateCategoryCommand request, CancellationToken cancellationToken)
     {
@@ -17,7 +18,8 @@ internal sealed class CreateCategoryCommandHandler(IDbContext db) : IRequestHand
         var title = request.Title.Trim();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.AcquireLockAsync("category:create", cancellationToken);
-        var category = await db.Categories.FirstOrDefaultAsync(c => c.Title.ToLower() == title.ToLower(), cancellationToken);
+        var category = await db.Categories.FirstOrDefaultAsync(c => c.Title.ToLower() == title.ToLower(),
+            cancellationToken);
 
         if (category == null)
         {

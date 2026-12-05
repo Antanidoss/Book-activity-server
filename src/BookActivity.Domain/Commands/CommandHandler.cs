@@ -20,7 +20,8 @@ namespace BookActivity.Domain.Commands
             ValidationResult.Errors.Add(new ValidationFailure(string.Empty, mensagem));
         }
 
-        protected async Task<ValidationResult> Commit(IDbContext dbContext, CancellationToken cancellationToken = default)
+        protected async Task<ValidationResult> Commit(IDbContext dbContext,
+            CancellationToken cancellationToken = default)
         {
             try
             {

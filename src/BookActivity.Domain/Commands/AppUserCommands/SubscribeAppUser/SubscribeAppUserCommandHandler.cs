@@ -10,7 +10,8 @@ using System.Threading.Tasks;
 
 namespace BookActivity.Domain.Commands.AppUserCommands.SubscribeAppUser;
 
-internal sealed class SubscribeAppUserCommandHandler(IDbContext db) : IRequestHandler<SubscribeAppUserCommand, ValidationResult>
+internal sealed class SubscribeAppUserCommandHandler(IDbContext db) : IRequestHandler<SubscribeAppUserCommand,
+    ValidationResult>
 {
     public async Task<ValidationResult> Handle(SubscribeAppUserCommand request, CancellationToken cancellationToken)
     {
@@ -19,7 +20,8 @@ internal sealed class SubscribeAppUserCommandHandler(IDbContext db) : IRequestHa
             return validation;
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.AcquireLockAsync($"follow:{request.UserIdWhoSubscribed}:{request.SubscribedUserId}", cancellationToken);
+        await db.AcquireLockAsync(
+            $"follow:{request.UserIdWhoSubscribed}:{request.SubscribedUserId}", cancellationToken);
         if (await db.Subscriptions.AnyAsync(s => s.UserIdWhoSubscribed == request.UserIdWhoSubscribed &&
             s.SubscribedUserId == request.SubscribedUserId, cancellationToken))
             return new();
@@ -28,7 +30,8 @@ internal sealed class SubscribeAppUserCommandHandler(IDbContext db) : IRequestHa
             return new(new[] { new ValidationFailure("", "User not found.") });
 
         var subscription = new Subscription(request.UserIdWhoSubscribed, request.SubscribedUserId);
-        subscription.AddDomainEvent(new SubscribeAppUserEvent(request.SubscribedUserId, request.UserIdWhoSubscribed, user.UserName));
+        subscription.AddDomainEvent(new SubscribeAppUserEvent(request.SubscribedUserId, request.UserIdWhoSubscribed,
+            user.UserName));
         db.Subscriptions.Add(subscription);
         await db.SaveCommandChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

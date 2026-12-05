@@ -16,23 +16,28 @@ using UglyToad.PdfPig;
 namespace BookActivity.Infrastructure.Data.Reader;
 
 internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator) :
-    IRequestHandler<CreateReaderBook, ReaderFileResult>, IRequestHandler<CreateCompletedBook, ReaderFileResult>, IRequestHandler<UploadReaderFile, ReaderFileResult>,
+    IRequestHandler<CreateReaderBook, ReaderFileResult>, IRequestHandler<CreateCompletedBook, ReaderFileResult>,
+    IRequestHandler<UploadReaderFile, ReaderFileResult>,
     IRequestHandler<DownloadReaderFile, ReaderFileResult>, IRequestHandler<DeleteReaderFile, ReaderFileResult>
 {
     public async Task<ReaderFileResult> Handle(CreateReaderBook request, CancellationToken ct)
     {
         if (!await db.Books.AnyAsync(book => book.Id == request.BookId, ct))
             return new(ReaderFileStatus.NotFound);
-        if (request.Upload == null || request.Upload.Length <= 0 || request.Upload.Length > ReaderFileValidation.MaxBytes)
-            return new(ReaderFileStatus.Invalid, "Invalid file size.");
+        var validation = new ReaderUploadValidation().Validate((request.Upload, false));
+        if (!validation.IsValid)
+            return new(ReaderFileStatus.Invalid, validation.Errors[0].ErrorMessage);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.AcquireLockAsync($"reader-create:{request.UserId}:{request.BookId}", ct);
-        var existing = await db.ActiveBooks.AsNoTracking().Where(book => book.UserId == request.UserId && book.BookId == request.BookId)
+        var existing = await db.ActiveBooks.AsNoTracking().Where(book => book.UserId == request.UserId
+            && book.BookId == request.BookId)
             .Select(book => new { book.Id }).FirstOrDefaultAsync(ct);
         if (existing != null)
         {
-            var content = await db.ReaderFiles.AsNoTracking().Where(reader => reader.ActiveBookId == existing.Id).Select(reader => reader.Content).SingleOrDefaultAsync(ct);
+            var content = await db.ReaderFiles.AsNoTracking()
+                .Where(reader => reader.ActiveBookId == existing.Id)
+                .Select(reader => reader.Content).SingleOrDefaultAsync(ct);
             if (content == null || content.Length != request.Upload.Length)
                 return new(ReaderFileStatus.Conflict, "The book is already active with a different file.");
 
@@ -44,7 +49,13 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
                 : new(ReaderFileStatus.Conflict, "The book is already active with a different file.");
         }
 
-        var command = new AddActiveBookCommand { BookId = request.BookId, UserId = request.UserId, TotalNumberPages = null, NumberPagesRead = 0 };
+        var command = new AddActiveBookCommand
+        {
+            BookId = request.BookId,
+            UserId = request.UserId,
+            TotalNumberPages = null,
+            NumberPagesRead = 0
+        };
         var result = await mediator.SendCommandAsync(command, ct);
         if (!result.IsValid)
             return new(ReaderFileStatus.Invalid, Errors: result.Errors.Select(error => error.ErrorMessage).ToArray());
@@ -64,7 +75,8 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.AcquireLockAsync($"reader-create:{request.UserId}:{request.BookId}", ct);
-        var existing = await db.ActiveBooks.AsNoTracking().Where(book => book.UserId == request.UserId && book.BookId == request.BookId)
+        var existing = await db.ActiveBooks.AsNoTracking().Where(book => book.UserId == request.UserId
+            && book.BookId == request.BookId)
             .Select(book => new { book.Id, book.ReadingFraction }).FirstOrDefaultAsync(ct);
         if (existing != null)
             return existing.ReadingFraction >= 1
@@ -83,25 +95,25 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
     public Task<ReaderFileResult> Handle(UploadReaderFile request, CancellationToken ct) =>
         Upload(request.ActiveBookId, request.UserId, request.Upload, request.CreateOnly, ct);
 
-    private async Task<ReaderFileResult> Upload(Guid activeBookId, Guid userId, ReaderUpload file, bool createOnly, CancellationToken ct)
+    private async Task<ReaderFileResult> Upload(Guid activeBookId, Guid userId, ReaderUpload file, bool createOnly,
+        CancellationToken ct)
     {
         var activeBook = await db.ActiveBooks.AsNoTracking().Where(b => b.Id == activeBookId && b.UserId == userId)
             .Select(b => new { b.NumberPagesRead }).SingleOrDefaultAsync(ct);
         if (activeBook == null)
             return new(ReaderFileStatus.NotFound);
-        if (file == null || file.Length <= 0 || file.Length > ReaderFileValidation.MaxBytes)
-            return new(ReaderFileStatus.Invalid, "Invalid file size.");
+        var validation = new ReaderUploadValidation().Validate((file, true));
+        if (!validation.IsValid)
+            return new(ReaderFileStatus.Invalid, validation.Errors[0].ErrorMessage);
 
         var name = Path.GetFileName(file.FileName.Replace('\\', '/'));
-        if (name.Length > 255)
-            return new(ReaderFileStatus.Invalid, "File name is too long.");
-
         await using var input = file.OpenReadStream();
         using var output = new MemoryStream();
         await input.CopyToAsync(output, ct);
         var content = output.ToArray();
-        if (!ReaderFileValidation.IsSupported(name, content))
-            return new(ReaderFileStatus.Invalid, "Invalid or unsupported file.");
+        var contentValidation = new ReaderFileContentValidation().Validate((name, content));
+        if (!contentValidation.IsValid)
+            return new(ReaderFileStatus.Invalid, contentValidation.Errors[0].ErrorMessage);
 
         int? totalPages = null;
         if (Path.GetExtension(name).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
@@ -119,7 +131,8 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
             }
         }
 
-        await using var transaction = db.Database.CurrentTransaction == null ? await db.Database.BeginTransactionAsync(ct) : null;
+        await using var transaction = db.Database.CurrentTransaction == null
+            ? await db.Database.BeginTransactionAsync(ct) : null;
         var existing = await db.ReaderFiles.Where(f => f.ActiveBookId == activeBookId)
             .Select(f => new { f.PositionVersion }).SingleOrDefaultAsync(ct);
         if (createOnly && existing != null)
@@ -127,10 +140,12 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
 
         var version = Guid.NewGuid();
         var positionVersion = Guid.NewGuid();
-        var position = totalPages.HasValue && activeBook.NumberPagesRead > 0 ? $"page:{activeBook.NumberPagesRead}" : null;
+        var position = totalPages.HasValue && activeBook.NumberPagesRead > 0
+            ? $"page:{activeBook.NumberPagesRead}" : null;
         if (existing != null)
         {
-            var updated = await db.ReaderFiles.Where(f => f.ActiveBookId == activeBookId && f.PositionVersion == existing.PositionVersion)
+            var updated = await db.ReaderFiles.Where(f => f.ActiveBookId == activeBookId
+                && f.PositionVersion == existing.PositionVersion)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(f => f.FileName, name)
                     .SetProperty(f => f.Content, content)
                     .SetProperty(f => f.Version, version)
@@ -141,12 +156,22 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         }
         else
         {
-            db.ReaderFiles.Add(new ReaderFile { ActiveBookId = activeBookId, FileName = name, Content = content, Version = version, PositionVersion = positionVersion, Position = position });
+            db.ReaderFiles.Add(new ReaderFile
+            {
+                ActiveBookId = activeBookId,
+                FileName = name,
+                Content = content,
+                Version = version,
+                PositionVersion = positionVersion,
+                Position = position
+            });
             try
             {
                 await db.SaveChangesAsync(ct);
             }
-            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } or SqlException { Number: 2601 or 2627 })
+            catch (DbUpdateException ex) when (ex.InnerException is
+                PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } or
+                SqlException { Number: 2601 or 2627 })
             {
                 return new(ReaderFileStatus.Conflict);
             }
@@ -157,10 +182,12 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
             var changed = await db.ActiveBooks.Where(b => b.Id == activeBookId && b.UserId == userId &&
                 b.NumberPagesRead == activeBook.NumberPagesRead && b.NumberPagesRead <= totalPages.Value)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.TotalNumberPages, totalPages.Value)
-                    .SetProperty(b => b.ReadingFraction, b => b.ReadingFraction < (double)b.NumberPagesRead / totalPages.Value
+                    .SetProperty(b => b.ReadingFraction,
+                        b => b.ReadingFraction < (double)b.NumberPagesRead / totalPages.Value
                         ? (double)b.NumberPagesRead / totalPages.Value : b.ReadingFraction), ct);
             if (changed != 1)
-                return new(ReaderFileStatus.Conflict, "Reading progress changed or the file has fewer pages than the saved progress.");
+                return new(ReaderFileStatus.Conflict,
+                    "Reading progress changed or the file has fewer pages than the saved progress.");
         }
 
         if (transaction != null)
@@ -170,7 +197,8 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
 
     public async Task<ReaderFileResult> Handle(DownloadReaderFile request, CancellationToken ct)
     {
-        var file = await db.ReaderFiles.AsNoTracking().SingleOrDefaultAsync(f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId, ct);
+        var file = await db.ReaderFiles.AsNoTracking().SingleOrDefaultAsync(
+            f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId, ct);
         if (file == null)
             return new(ReaderFileStatus.NotFound);
         if (request.Version.HasValue && file.Version != request.Version.Value)
@@ -180,10 +208,11 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
 
     public async Task<ReaderFileResult> Handle(DeleteReaderFile request, CancellationToken ct)
     {
-        if (!request.Version.HasValue || request.Version.Value == Guid.Empty)
+        if (!new DeleteReaderFileValidation().Validate(request).IsValid)
             return new(ReaderFileStatus.Invalid);
 
-        var files = db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId);
+        var files = db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId
+            && f.ActiveBook.UserId == request.UserId);
         var deleted = await files.Where(f => f.Version == request.Version.Value).ExecuteDeleteAsync(ct);
         if (deleted == 1)
             return new(ReaderFileStatus.Ok);

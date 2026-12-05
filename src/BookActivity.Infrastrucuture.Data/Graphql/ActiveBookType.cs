@@ -12,19 +12,3 @@ public sealed class ActiveBookType : ObjectType<ActiveBook>
         descriptor.Ignore(book => book.BookNotes);
     }
 }
-
-public sealed class ActiveBookFilter : FilterInputType<ActiveBook>
-{
-    protected override void Configure(IFilterInputTypeDescriptor<ActiveBook> descriptor)
-    {
-        descriptor.Ignore(book => book.BookNotes);
-    }
-}
-
-public sealed class ActiveBookSort : SortInputType<ActiveBook>
-{
-    protected override void Configure(ISortInputTypeDescriptor<ActiveBook> descriptor)
-    {
-        descriptor.Ignore(book => book.BookNotes);
-    }
-}

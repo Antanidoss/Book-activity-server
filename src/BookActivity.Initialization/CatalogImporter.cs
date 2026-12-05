@@ -45,8 +45,10 @@ public sealed class CatalogImporter
         ValidateUnique(books.Select(b => b.Title), "book title");
 
         // Read metadata only: existing cover bytes can be much larger than the catalog itself.
-        var existingAuthors = await context.Authors.AsNoTracking().Select(a => new { a.Id, a.FirstName, a.Surname }).ToListAsync();
-        var existingCategories = await context.Categories.AsNoTracking().Select(c => new { c.Id, c.Title }).ToListAsync();
+        var existingAuthors = await context.Authors.AsNoTracking().Select(a => new { a.Id, a.FirstName, a.Surname })
+            .ToListAsync();
+        var existingCategories = await context.Categories.AsNoTracking().Select(c => new { c.Id, c.Title })
+            .ToListAsync();
         var existingBooks = await context.Books.AsNoTracking().Select(b => new { b.Id, b.Title }).ToListAsync();
         var knownAuthors = existingAuthors.Select(a => a.Id).ToHashSet();
         var knownCategories = existingCategories.Select(c => c.Id).ToHashSet();
@@ -59,7 +61,8 @@ public sealed class CatalogImporter
             RejectCollision($"Author '{author.FirstName} {author.Surname}'", author.Id,
                 authorNames[(author.FirstName, author.Surname)].Select(a => a.Id));
         foreach (var category in categories.Where(c => !knownCategories.Contains(c.Id)))
-            RejectCollision($"Category '{category.Title}'", category.Id, categoryNames[category.Title].Select(c => c.Id));
+            RejectCollision(
+                $"Category '{category.Title}'", category.Id, categoryNames[category.Title].Select(c => c.Id));
         foreach (var book in books.Where(b => !knownBooks.Contains(b.Id)))
             RejectCollision($"Book '{book.Title}'", book.Id, bookNames[book.Title].Select(b => b.Id));
 
@@ -101,7 +104,8 @@ public sealed class CatalogImporter
         try
         {
             using var stream = File.OpenRead(Path.Combine(directory, file));
-            var items = await JsonSerializer.DeserializeAsync<T[]>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            var items = await JsonSerializer.DeserializeAsync<T[]>(stream,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web));
             if (items == null || items.Any(item => item == null || getId(item) == Guid.Empty))
                 throw new InvalidDataException($"{file}: expected an array of records with non-empty UUID ids.");
             ValidateUnique(items.Select(getId), $"id in {file}");
@@ -121,7 +125,9 @@ public sealed class CatalogImporter
 
     private static void ValidateReferences(Guid[]? ids, HashSet<Guid> knownIds, Guid bookId, string field)
     {
-        if (ids == null || ids.Length == 0 || ids.Distinct().Count() != ids.Length || ids.Any(id => !knownIds.Contains(id)))
+        if (ids == null || ids.Length == 0
+            || ids.Distinct().Count() != ids.Length
+            || ids.Any(id => !knownIds.Contains(id)))
             throw new InvalidDataException($"Book {bookId}: {field} must contain unique IDs defined in the catalog.");
     }
 
@@ -137,11 +143,8 @@ public sealed class CatalogImporter
     {
         var ids = existingIds.ToArray();
         if (ids.Length > 0)
-            throw new InvalidDataException($"{entity} has catalog ID {requestedId}, but already exists with ID(s): {string.Join(", ", ids)}. " +
+            throw new InvalidDataException(
+                $"{entity} has catalog ID {requestedId}, but already exists with ID(s): {string.Join(", ", ids)}. " +
                 "Confirm the matching record and use its existing ID in the JSON and all references. No records have been imported.");
     }
-
-    private sealed record SeedAuthor(Guid Id, string FirstName, string Surname);
-    private sealed record SeedCategory(Guid Id, string Title);
-    private sealed record SeedBook(Guid Id, string Title, string Description, string Cover, Guid[] AuthorIds, Guid[] CategoryIds);
 }
