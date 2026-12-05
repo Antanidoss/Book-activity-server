@@ -50,7 +50,11 @@ namespace BookActivity.Api.Controllers
         public async Task<ApiResult<AuthenticationResult>> AuthenticationAsync([FromBody] AuthenticationModel authenticationModel)
         {
             CommonValidator.ThrowExceptionIfNull(authenticationModel);
-            return (await _mediator.SendQueryAsync(_mapper.Map<AuthenticationUserQuery>(authenticationModel))).ToApiResult();
+            var result = (await _mediator.SendQueryAsync(_mapper.Map<AuthenticationUserQuery>(authenticationModel))).ToApiResult();
+            if (!result.Success)
+                result.ErrorCode = (int)ApiErrorCode.InvalidCredentials;
+
+            return result;
         }
 
         [HttpPut(ApiConstants.SubscribeAppUserMethod)]

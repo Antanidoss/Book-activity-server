@@ -70,6 +70,28 @@ public class SessionTests : BaseTest
     }
 
     [Test]
+    public async Task DuplicateRegistrationAndInvalidLoginReturnNumericCodes()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var form = new MultipartFormDataContent
+            {
+                { new StringContent("Reader"), "name" },
+                { new StringContent("test@example.com"), "email" },
+                { new StringContent("ValidPassword123!"), "password" }
+            };
+            var registration = await client.PostAsync("/user/add", form);
+            Assert.That(registration.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            using var registrationJson = System.Text.Json.JsonDocument.Parse(await registration.Content.ReadAsStringAsync());
+            Assert.That(registrationJson.RootElement.GetProperty("errorCode").GetInt32(), Is.EqualTo(1001));
+
+            var login = await client.PostAsJsonAsync("/user/authentication", new { email = "test@example.com", password = "wrong" });
+            using var loginJson = System.Text.Json.JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+            Assert.That(loginJson.RootElement.GetProperty("errorCode").GetInt32(), Is.EqualTo(1002));
+        });
+    }
+
+    [Test]
     public async Task AdminUpdatesBookFromJson()
     {
         await WithApi(async (client, services) =>
