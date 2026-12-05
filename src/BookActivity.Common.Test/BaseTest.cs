@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using MongoDB.Driver;
 using Npgsql;
 using System.Reflection;
 
@@ -16,7 +15,6 @@ public class BaseTest
 {
     protected CurrentUser _currentUser;
     private ServiceProvider _serviceProvider;
-    private MongoClient _mongoClient;
     private string _databaseName;
     private bool _postgresCreated;
 
@@ -24,7 +22,6 @@ public class BaseTest
     public async Task SetUp()
     {
         _serviceProvider = null;
-        _mongoClient = null;
         _currentUser = null;
         _postgresCreated = false;
         _databaseName = $"BookActivityTest_{Guid.NewGuid():N}";
@@ -39,7 +36,6 @@ public class BaseTest
         };
         configuration["ConnectionStrings:PostgresSQL"] = postgres.ConnectionString;
         configuration["DbProvider"] = "PostgresSQL";
-        _mongoClient = new MongoClient(configuration.GetConnectionString("EventStoreConnection"));
 
         var services = new ServiceCollection();
         services.AddLogging();
@@ -49,7 +45,6 @@ public class BaseTest
         new Infrastructure.ModuleConfiguration().ConfigureDI(services, configuration);
         new Infrastructure.Data.ModuleConfiguration().ConfigureDI(services, configuration);
         new Application.ModuleConfiguration().ConfigureDI(services, configuration);
-        services.Replace(ServiceDescriptor.Singleton<IMongoDatabase>(_mongoClient.GetDatabase(_databaseName)));
         services.AddScoped(_ => _currentUser);
         ConfigureServices(services);
         _serviceProvider = services.BuildServiceProvider();
@@ -90,17 +85,8 @@ public class BaseTest
         }
         finally
         {
-            try
-            {
-                if (_mongoClient != null && _databaseName != null)
-                    await _mongoClient.DropDatabaseAsync(_databaseName);
-            }
-            finally
-            {
-                _mongoClient?.Dispose();
-                if (_serviceProvider != null)
-                    await _serviceProvider.DisposeAsync();
-            }
+            if (_serviceProvider != null)
+                await _serviceProvider.DisposeAsync();
         }
     }
 }

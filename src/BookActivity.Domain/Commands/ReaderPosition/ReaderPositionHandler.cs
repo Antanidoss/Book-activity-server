@@ -65,7 +65,11 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                 if (progressUpdated != 1)
                     return new(ReaderPositionStatus.Conflict);
                 if (!file.ProgressRestorePending)
-                    db.OutboxMessages.Add(OutboxMessage.Create(new UpdateActiveBookEvent(request.ActiveBookId, fraction - file.ReadingFraction, request.UserId, file.BookId)));
+                {
+                    var progressEvent = new UpdateActiveBookEvent(request.ActiveBookId, fraction - file.ReadingFraction, request.UserId, file.BookId);
+                    db.ReadingEvents.Add(new ReadingEvent(progressEvent));
+                    await mediator.PublishEventsAsync(new[] { progressEvent }, ct);
+                }
             }
 
             if (!file.ProgressRestorePending && pages > file.NumberPagesRead)

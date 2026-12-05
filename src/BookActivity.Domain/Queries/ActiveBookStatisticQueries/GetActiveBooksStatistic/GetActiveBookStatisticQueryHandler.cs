@@ -1,11 +1,10 @@
 ﻿using BookActivity.Domain.Cache;
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
 using Microsoft.EntityFrameworkCore;
 using BookActivity.Domain.Constants;
 using BookActivity.Domain.Events.ActiveBookEvent;
-using BookActivity.Domain.Specifications.EventSpecs;
 using MediatR;
-using MongoDB.Driver;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -18,13 +17,11 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
     internal sealed class GetActiveBookStatisticQueryHandler : IRequestHandler<GetActiveBookStatisticQuery, ActiveBooksStatistic>
     {
         private readonly ActiveBookStatisticCache _cache;
-        private readonly IMongoDatabase _mongoDbContext;
         private readonly IDbContext _dbContext;
 
-        public GetActiveBookStatisticQueryHandler(ActiveBookStatisticCache cache, IMongoDatabase mongoDbContext, IDbContext dbContext)
+        public GetActiveBookStatisticQueryHandler(ActiveBookStatisticCache cache, IDbContext dbContext)
         {
             _cache = cache;
-            _mongoDbContext = mongoDbContext;
             _dbContext = dbContext;
         }
 
@@ -34,12 +31,8 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             if (activeBookStatistics != null)
                 return activeBookStatistics;
 
-            var specification = new EventByUserIdSpec<UpdateActiveBookEvent>(request.AppUserId);
-
-            var usersReadInfos = _mongoDbContext.GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook)
-                .AsQueryable()
-                .Where(specification)
-                .ToArray();
+            var usersReadInfos = await _dbContext.ReadingEvents.AsNoTracking()
+                .Where(e => e.UserId == request.AppUserId).ToArrayAsync(cancellationToken);
 
             var books = await _dbContext.ActiveBooks.Where(b => b.UserId == request.AppUserId)
                 .Select(b => new { b.Id, b.BookId, b.Book.Title, b.ReadingFraction }).ToListAsync(cancellationToken);
@@ -47,7 +40,7 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             var bookStatistics = books.Select(book =>
             {
                 totals.TryGetValue(book.BookId, out var events);
-                events ??= Array.Empty<UpdateActiveBookEvent>();
+                events ??= Array.Empty<ReadingEvent>();
                 return new BookReadingStatistic
                 {
                     BookId = book.BookId,
@@ -90,7 +83,7 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             return activeBookStatistics;
         }
 
-        private int CalculateAveragePagesReadPerDay(IEnumerable<UpdateActiveBookEvent> userReadInfos)
+        private int CalculateAveragePagesReadPerDay(IEnumerable<ReadingEvent> userReadInfos)
         {
             return (int)(userReadInfos
                 .GroupBy(i => i.Timestamp.Date)
@@ -98,7 +91,7 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                 .Average());
         }
 
-        private int CalculateAveragePagesReadPerMouth(IEnumerable<UpdateActiveBookEvent> userReadInfos)
+        private int CalculateAveragePagesReadPerMouth(IEnumerable<ReadingEvent> userReadInfos)
         {
             return (int)(userReadInfos
                 .GroupBy(i => new { i.Timestamp.Year, i.Timestamp.Month })
@@ -106,7 +99,7 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                 .Average());
         }
 
-        private int CalculateAveragePagesReadPerWeek(IEnumerable<UpdateActiveBookEvent> userReadInfos)
+        private int CalculateAveragePagesReadPerWeek(IEnumerable<ReadingEvent> userReadInfos)
         {
             return (int)(userReadInfos
                 .GroupBy(i => new { Year = ISOWeek.GetYear(i.Timestamp), Week = ISOWeek.GetWeekOfYear(i.Timestamp) })
@@ -114,7 +107,7 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                 .Average());
         }
 
-        private IEnumerable<NumberOfPagesReadPerDay> GetСalendarStatistics(IEnumerable<UpdateActiveBookEvent> userReadInfos)
+        private IEnumerable<NumberOfPagesReadPerDay> GetСalendarStatistics(IEnumerable<ReadingEvent> userReadInfos)
         {
             return userReadInfos
                 .OrderBy(u => u.Timestamp.Date)

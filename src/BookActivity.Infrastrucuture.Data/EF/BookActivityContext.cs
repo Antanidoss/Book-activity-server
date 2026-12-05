@@ -17,8 +17,18 @@ namespace BookActivity.Infrastructure.Data.EF
 {
     public sealed class BookActivityContext : IdentityDbContext<AppUser, AppRole, Guid>, IDbContext
     {
+        public DbSet<Post> Posts { get; set; }
+        public DbSet<FeedView> FeedViews { get; set; }
+        public DbSet<FeedDelivery> FeedDeliveries { get; set; }
+        public DbSet<FeedSession> FeedSessions { get; set; }
         private const string _postgresSQLProviderName = "PostgresSQL";
         private const string _mSSQLProviderName = "MSSQL";
+
+        public DbSet<ReadingEvent> ReadingEvents
+        {
+            get; set;
+        }
+
         public DbSet<OutboxMessage> OutboxMessages
         {
             get; set;
@@ -140,6 +150,18 @@ namespace BookActivity.Infrastructure.Data.EF
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            builder.Entity<Post>().Property(p => p.Content).HasMaxLength(30000).IsRequired();
+            builder.Entity<Post>().HasOne(p => p.User).WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<Post>().HasOne(p => p.Book).WithMany().HasForeignKey(p => p.BookId).OnDelete(DeleteBehavior.SetNull);
+            builder.Entity<FeedView>().HasKey(v => new { v.UserId, v.ItemType, v.ItemId });
+            builder.Entity<FeedView>().Property(v => v.ItemType).HasMaxLength(10);
+            builder.Entity<FeedView>().HasOne<AppUser>().WithMany().HasForeignKey(v => v.UserId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<FeedDelivery>().HasKey(v => new { v.UserId, v.SessionId, v.ItemType, v.ItemId });
+            builder.Entity<FeedDelivery>().Property(v => v.ItemType).HasMaxLength(10);
+            builder.Entity<FeedSession>().HasKey(s => new { s.UserId, s.Id });
+            builder.Entity<FeedSession>().HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<FeedSession>().HasIndex(s => s.LastActivity);
+            builder.Entity<FeedDelivery>().HasOne<FeedSession>().WithMany().HasForeignKey(v => new { v.UserId, v.SessionId }).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<ReaderNote>().HasOne(n => n.ActiveBook).WithMany().HasForeignKey(n => n.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<ReaderNote>().Property(n => n.Text).HasMaxLength(30000).IsRequired();
             builder.Entity<ReaderNote>().Property(n => n.Position).HasMaxLength(2048);
@@ -153,6 +175,10 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<ReaderFile>().Property(f => f.Content).IsRequired();
             builder.Ignore<ValidationResult>();
             builder.Ignore<Event>();
+            builder.Entity<ReadingEvent>().HasIndex(e => new { e.UserId, e.Timestamp });
+            builder.Entity<ReadingEvent>().HasIndex(e => e.ActiveBookId);
+            builder.Entity<ReadingEvent>().HasOne<ActiveBook>().WithMany()
+                .HasForeignKey(e => e.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<ActiveBook>().Property(b => b.NumberPagesRead).IsConcurrencyToken();
             builder.Entity<ActiveBook>().Property(b => b.TotalNumberPages).IsConcurrencyToken();
             builder.Entity<OutboxMessage>().Property(m => m.MessageType).HasMaxLength(100).IsRequired();

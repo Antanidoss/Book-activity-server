@@ -12,8 +12,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using MongoDB.Bson;
-using MongoDB.Driver;
 using Moq;
 using Newtonsoft.Json.Linq;
 
@@ -24,73 +22,6 @@ public class DeliveryAndCatalogTests : BaseTest
     protected override void ConfigureServices(IServiceCollection services) =>
         services.Replace(ServiceDescriptor.Singleton(Mock.Of<INotificationsHub>()));
 
-    [Test]
-    public async Task FailedStreamWaitsWhileOtherBooksContinue()
-    {
-        var blockedBook = Guid.NewGuid();
-        var otherBook = Guid.NewGuid();
-        await WithServicesAsync(async (services, db) =>
-        {
-            var failed = OutboxMessage.Create(new UpdateActiveBookEvent(blockedBook, 10, 0, _currentUser.Id, Guid.NewGuid()));
-            failed.MessageType = "Unknown";
-            db.OutboxMessages.Add(failed);
-            await db.SaveChangesAsync();
-            db.OutboxMessages.Add(OutboxMessage.Create(new RemoveActiveBookEvent(blockedBook, _currentUser.Id)));
-            await db.SaveChangesAsync();
-            db.OutboxMessages.Add(OutboxMessage.Create(new UpdateActiveBookEvent(otherBook, 20, 0, _currentUser.Id, Guid.NewGuid())));
-            await db.SaveChangesAsync();
-
-            var dispatcher = services.GetRequiredService<OutboxDispatcher>();
-            Assert.That(await dispatcher.DispatchAsync(), Is.EqualTo(2));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(2));
-            var pending = await db.OutboxMessages.OrderBy(m => m.Id).FirstAsync();
-            Assert.That(pending.Attempts, Is.EqualTo(1));
-            Assert.That(pending.NextAttemptAt, Is.GreaterThan(DateTime.UtcNow));
-            Assert.That(await dispatcher.DispatchAsync(), Is.Zero);
-            var collection = services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook);
-            Assert.That(await collection.CountDocumentsAsync(e => e.AggregateId == otherBook), Is.EqualTo(1));
-            pending.MessageType = nameof(UpdateActiveBookEvent);
-            pending.NextAttemptAt = null;
-            await db.SaveChangesAsync();
-            Assert.That(await dispatcher.DispatchAsync(), Is.EqualTo(2));
-            Assert.That(await collection.CountDocumentsAsync(e => e.AggregateId == blockedBook), Is.Zero);
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
-        });
-    }
-
-    [Test]
-    public async Task ReplayOfAlreadyWrittenMongoEventDoesNotDoubleStatistics()
-    {
-        await WithServicesAsync(async (services, db) =>
-        {
-            var pending = OutboxMessage.Create(new UpdateActiveBookEvent(Guid.NewGuid(), 30, 10, _currentUser.Id, Guid.NewGuid()));
-            db.OutboxMessages.Add(pending);
-            await db.SaveChangesAsync();
-            var mongo = services.GetRequiredService<IMongoDatabase>();
-            var document = BsonDocument.Parse(pending.Payload);
-            document["_id"] = pending.Id;
-            // Simulate a crash after Mongo acknowledged the event but before SQL acknowledged delivery.
-            await mongo.GetCollection<BsonDocument>(EventMessageTypeConstants.UpdateActiveBook).InsertOneAsync(document);
-            await services.GetRequiredService<OutboxDispatcher>().DispatchAsync();
-            var events = await mongo.GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook).Find(_ => true).ToListAsync();
-            Assert.That(events, Has.Count.EqualTo(1));
-            Assert.That(events[0].CountPagesRead, Is.EqualTo(20));
-        });
-    }
-
-    [Test]
-    public async Task PercentageProgressSurvivesOutboxDelivery()
-    {
-        await WithServicesAsync(async (services, db) =>
-        {
-            var bookId = Guid.NewGuid();
-            db.OutboxMessages.Add(OutboxMessage.Create(new UpdateActiveBookEvent(Guid.NewGuid(), .25, _currentUser.Id, bookId)));
-            await db.SaveChangesAsync();
-            Assert.That(await services.GetRequiredService<OutboxDispatcher>().DispatchAsync(), Is.EqualTo(1));
-            var events = await services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook).Find(e => e.BookId == bookId).ToListAsync();
-            Assert.That(events.Single().ProgressDelta, Is.EqualTo(.25).Within(.0001));
-        });
-    }
     [Test]
     public async Task MigrationPreservesPendingLegacyMessages()
     {

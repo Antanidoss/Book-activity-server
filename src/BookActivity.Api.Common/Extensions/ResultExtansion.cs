@@ -4,6 +4,7 @@ using FluentValidation.Results;
 using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
 using System.Text;
+using System.Linq;
 
 namespace BookActivity.Api.Common.Extansions
 {
@@ -24,7 +25,13 @@ namespace BookActivity.Api.Common.Extansions
 
         public static ActionResult ToActionResult(this ValidationResult validationResult)
         {
-            return validationResult.IsValid ? new OkResult() : new BadRequestObjectResult(ValidationErrorsToString(validationResult.Errors));
+            if (validationResult.IsValid)
+                return new OkResult();
+
+            var codedError = validationResult.Errors.FirstOrDefault(error => int.TryParse(error.ErrorCode, out _));
+            return codedError != null
+                ? new BadRequestObjectResult(new { ErrorCode = int.Parse(codedError.ErrorCode) })
+                : new BadRequestObjectResult(ValidationErrorsToString(validationResult.Errors));
         }
 
         private static string ValidationErrorsToString(List<ValidationFailure> errors)

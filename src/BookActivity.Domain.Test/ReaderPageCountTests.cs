@@ -41,14 +41,12 @@ public class ReaderPageCountTests : BaseTest
             Assert.That(saved.ReadingFraction, Is.EqualTo(.5).Within(.00001));
             Assert.That(saved.NumberPagesRead, Is.EqualTo(10));
             Assert.That(file.Position, Is.EqualTo("page:10"));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.Zero);
 
             Assert.That(await new ReaderPositionController(sender, _currentUser).Put(active.Id,
                 new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:11", .55, 11), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
-            var messages = await db.OutboxMessages.ToListAsync();
-            var progress = messages.Select(message => MongoDB.Bson.Serialization.BsonSerializer.Deserialize<BookActivity.Domain.Events.ActiveBookEvent.UpdateActiveBookEvent>(message.Payload))
-                .Single(message => message.ProgressDelta.HasValue);
+            var progress = await db.ReadingEvents.SingleAsync(message => message.ProgressDelta.HasValue);
             Assert.That(progress.ProgressDelta, Is.EqualTo(.05).Within(.00001));
         });
     }
@@ -67,7 +65,7 @@ public class ReaderPageCountTests : BaseTest
             Assert.That(await controller.Upload(active.Id, Pdf(20), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
             Assert.That((await db.ActiveBooks.SingleAsync()).ReadingFraction, Is.EqualTo(.8).Within(.00001));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.Zero);
         });
     }
 
@@ -145,7 +143,7 @@ public class ReaderPageCountTests : BaseTest
             var result = await db.ActiveBooks.SingleAsync();
             Assert.That(result.TotalNumberPages, Is.Null);
             Assert.That(result.ReadingFraction, Is.EqualTo(.6).Within(.0001));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+            Assert.That((await db.ReadingEvents.SingleAsync()).ProgressDelta, Is.EqualTo(.6).Within(.0001));
         });
     }
 
@@ -184,7 +182,7 @@ public class ReaderPageCountTests : BaseTest
             Assert.That(result.NumberPagesRead, Is.EqualTo(10));
             Assert.That(result.TotalNumberPages, Is.EqualTo(100));
             Assert.That(result.ReadingFraction, Is.EqualTo(.6).Within(.0001));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(1));
         });
     }
     [Test]
@@ -270,7 +268,7 @@ public class ReaderPageCountTests : BaseTest
             Assert.That(await controller.Create(book.Id, invalid, default), Is.InstanceOf<BadRequestObjectResult>());
             db.ChangeTracker.Clear();
             Assert.That(await db.ActiveBooks.CountAsync(), Is.Zero);
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.Zero);
             Assert.That(await controller.Create(book.Id, Pdf(3), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
             Assert.That(await db.ActiveBooks.CountAsync(), Is.EqualTo(1));

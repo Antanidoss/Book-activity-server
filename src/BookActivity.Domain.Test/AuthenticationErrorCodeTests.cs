@@ -27,7 +27,7 @@ public class AuthenticationErrorCodeTests : BaseTest
                 var result = await controller.AuthenticationAsync(new AuthenticationModel { Email = email, Password = password });
                 var json = JsonSerializer.SerializeToElement(result, new JsonSerializerOptions(JsonSerializerDefaults.Web));
                 Assert.That(json.GetProperty("success").GetBoolean(), Is.False);
-                Assert.That(json.TryGetProperty("errorCode", out var code) && code.GetInt32() == 4003, Is.True);
+                Assert.That(json.TryGetProperty("errorCode", out var code) && code.GetInt32() == 1002, Is.True);
                 return json.GetProperty("errorMessage").GetString();
             }
 

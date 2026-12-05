@@ -8,7 +8,6 @@ using BookActivity.Domain.Interfaces.Hubs;
 using BookActivity.Infrastructure.Data.Outbox;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using MongoDB.Driver;
 using Moq;
 
 namespace BookActivity.Domain.Test;
@@ -131,22 +130,16 @@ public class ReaderMigrationTests : BaseTest
             db.Set<BookNoteLike>().Add(new BookNoteLike(note.Id, _currentUser.Id));
             db.Set<BookNoteDislike>().Add(new BookNoteDislike(note.Id, _currentUser.Id));
             await db.SaveChangesAsync();
-            var events = services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook);
-            await events.InsertManyAsync(new[] { new UpdateActiveBookEvent(old.Id, 42, 0, _currentUser.Id, first.Id), new UpdateActiveBookEvent(kept.Id, 25, 0, _currentUser.Id, second.Id) });
-            var addedEvents = services.GetRequiredService<IMongoDatabase>().GetCollection<AddActiveBookEvent>(EventMessageTypeConstants.AddActiveBook);
-            await addedEvents.InsertManyAsync(new[] { new AddActiveBookEvent(old.Id, 100, 42, first.Id, _currentUser.Id), new AddActiveBookEvent(kept.Id, 100, 25, second.Id, _currentUser.Id) });
+            db.ReadingEvents.AddRange(new ReadingEvent(new UpdateActiveBookEvent(old.Id, 42, 0, _currentUser.Id, first.Id)), new ReadingEvent(new UpdateActiveBookEvent(kept.Id, 25, 0, _currentUser.Id, second.Id)));
+            await db.SaveChangesAsync();
             await SchemaMigrations.ApplyAsync(db);
             await SchemaMigrations.ApplyAsync(db);
             db.ChangeTracker.Clear();
             Assert.That(await db.ActiveBooks.CountAsync(), Is.EqualTo(1));
             Assert.That((await db.ActiveBooks.SingleAsync()).Id, Is.EqualTo(kept.Id));
             Assert.That(await db.BookNotes.CountAsync(), Is.Zero);
-            Assert.That(await db.OutboxMessages.CountAsync(m => m.MessageType == "RemoveActiveBookEvent"), Is.EqualTo(1));
-            await services.GetRequiredService<OutboxDispatcher>().DispatchAsync();
-            Assert.That(await events.CountDocumentsAsync(e => e.AggregateId == old.Id), Is.Zero);
-            Assert.That(await events.CountDocumentsAsync(e => e.AggregateId == kept.Id), Is.EqualTo(1));
-            Assert.That(await addedEvents.CountDocumentsAsync(e => e.AggregateId == old.Id), Is.Zero);
-            Assert.That(await addedEvents.CountDocumentsAsync(e => e.AggregateId == kept.Id), Is.EqualTo(1));
+            Assert.That(await db.ReadingEvents.CountAsync(e => e.ActiveBookId == old.Id), Is.Zero);
+            Assert.That(await db.ReadingEvents.CountAsync(e => e.ActiveBookId == kept.Id), Is.EqualTo(1));
         });
     }
     [Test]

@@ -43,14 +43,14 @@ namespace BookActivity.Initialization
 
             const string password = "Password123#";
 
-            await userManager.CreateAsync(new AppUser("Nastya", GetImageData("Women red.jpg"), "nastyaBookActivity@gmail.com"), password);
-            await userManager.CreateAsync(new AppUser("Nikita", GetImageData("Nikita.jpeg"), "nikitaBookActivity@gmail.com"), password);
-            await userManager.CreateAsync(new AppUser("Vlad", GetImageData("Vlad.jpeg"), "vladBookActivity@gmail.com"), password);
-            await userManager.CreateAsync(new AppUser("Evelina", GetImageData("Evelina.jpeg"), "evelinaBookActivity@gmail.com"), password);
-            await userManager.CreateAsync(new AppUser("Anton", GetImageData("Anton.jpeg"), "antonBookActivity@gmail.com"), password);
-            await userManager.CreateAsync(new AppUser("Jeck", GetImageData("Jeck.jpeg"), "jeckBookActivity@gmail.com"), password);
-            await userManager.CreateAsync(new AppUser("Tony", GetImageData("Tony.jpeg"), "tonyBookActivity@gmail.com"), password);
-            await userManager.CreateAsync(new AppUser("Andrew", GetImageData("Andrew.jpeg"), "andrewBookActivity@gmail.com"), password);
+            await userManager.CreateAsync(new AppUser("Nastya", GetImageData("Women red.jpg"), "nastyaBookActivity@gmail.com") { IsDemo = true }, password);
+            await userManager.CreateAsync(new AppUser("Nikita", GetImageData("Nikita.jpeg"), "nikitaBookActivity@gmail.com") { IsDemo = true }, password);
+            await userManager.CreateAsync(new AppUser("Vlad", GetImageData("Vlad.jpeg"), "vladBookActivity@gmail.com") { IsDemo = true }, password);
+            await userManager.CreateAsync(new AppUser("Evelina", GetImageData("Evelina.jpeg"), "evelinaBookActivity@gmail.com") { IsDemo = true }, password);
+            await userManager.CreateAsync(new AppUser("Anton", GetImageData("Anton.jpeg"), "antonBookActivity@gmail.com") { IsDemo = true }, password);
+            await userManager.CreateAsync(new AppUser("Jeck", GetImageData("Jeck.jpeg"), "jeckBookActivity@gmail.com") { IsDemo = true }, password);
+            await userManager.CreateAsync(new AppUser("Tony", GetImageData("Tony.jpeg"), "tonyBookActivity@gmail.com") { IsDemo = true }, password);
+            await userManager.CreateAsync(new AppUser("Andrew", GetImageData("Andrew.jpeg"), "andrewBookActivity@gmail.com") { IsDemo = true }, password);
         }
 
         private byte[] GetImageData(string imageName)

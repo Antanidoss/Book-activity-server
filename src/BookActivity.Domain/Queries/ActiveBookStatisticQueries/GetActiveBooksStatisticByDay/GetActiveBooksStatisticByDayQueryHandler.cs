@@ -3,9 +3,8 @@ using BookActivity.Domain.Constants;
 using BookActivity.Domain.Events.ActiveBookEvent;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Specifications.BookSpecs;
-using BookActivity.Domain.Specifications.EventSpecs;
 using MediatR;
-using MongoDB.Driver;
+using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
@@ -17,13 +16,11 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
     internal sealed class GetActiveBooksStatisticByDayQueryHandler : IRequestHandler<GetActiveBooksStatisticByDayQuery, IEnumerable<ActiveBookStatisticByDay>>
     {
         private readonly ActiveBookStatisticCache _cache;
-        private readonly IMongoDatabase _mongoDbContext;
         private readonly IDbContext _efDbContext;
 
-        public GetActiveBooksStatisticByDayQueryHandler(ActiveBookStatisticCache cache, IMongoDatabase mongoDbContext, IDbContext efDbContext)
+        public GetActiveBooksStatisticByDayQueryHandler(ActiveBookStatisticCache cache, IDbContext efDbContext)
         {
             _cache = cache;
-            _mongoDbContext = mongoDbContext;
             _efDbContext = efDbContext;
         }
 
@@ -33,11 +30,11 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             if (activeBooksStatisticByDay != null)
                 return activeBooksStatisticByDay;
 
-            var specification = new EventByUserIdSpec<UpdateActiveBookEvent>(request.AppUserId) & new EventByDateCreateSpec<UpdateActiveBookEvent>(request.Day);
-
-            var events = await MongoDB.Driver.Linq.MongoQueryable.ToListAsync(
-                _mongoDbContext.GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook)
-                    .AsQueryable().Where(specification), cancellationToken);
+            var start = DateTime.SpecifyKind(request.Day.Date, DateTimeKind.Utc);
+            var end = start.AddDays(1);
+            var events = await _efDbContext.ReadingEvents.AsNoTracking()
+                .Where(e => e.UserId == request.AppUserId && e.Timestamp >= start && e.Timestamp < end)
+                .ToListAsync(cancellationToken);
             var totals = events.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.Sum(e => e.CountPagesRead));
             var progress = events.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.Sum(e => e.ProgressDelta ?? 0) * 100);
             var bookIds = totals.Keys.ToArray();

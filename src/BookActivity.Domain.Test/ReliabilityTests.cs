@@ -16,7 +16,6 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using MongoDB.Driver;
 using Moq;
 
 namespace BookActivity.Domain.Test;
@@ -46,7 +45,7 @@ public class ReliabilityTests : BaseTest
                 .Handle(new(active.Id, owner ? _currentUser.Id : Guid.NewGuid()), default);
             Assert.That(result.IsValid, Is.EqualTo(owner));
             Assert.That(await db.ActiveBooks.AnyAsync(), Is.EqualTo(!owner));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(owner ? 1 : 0));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
         });
     }
 
@@ -74,7 +73,7 @@ public class ReliabilityTests : BaseTest
             Assert.That(result.IsValid, Is.EqualTo(valid));
             db.ClearChangeTracker();
             Assert.That((await db.ActiveBooks.SingleAsync()).NumberPagesRead, Is.EqualTo(valid ? pages : 10));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(valid && pages != 10 ? 1 : 0));
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(valid && pages != 10 ? 1 : 0));
         });
     }
 
@@ -124,12 +123,12 @@ public class ReliabilityTests : BaseTest
                 }, default);
             Assert.That(staleResult.IsValid, Is.False);
             Assert.That((await staleDb.ActiveBooks.SingleAsync()).NumberPagesRead, Is.EqualTo(50));
-            Assert.That(await staleDb.OutboxMessages.CountAsync(), Is.EqualTo(1));
+            Assert.That(await staleDb.ReadingEvents.CountAsync(), Is.EqualTo(1));
         });
     }
 
     [Test]
-    public async Task RolledBackProgressDoesNotReachMongo()
+    public async Task RolledBackProgressDoesNotReachStatistics()
     {
         await WithServicesAsync(async (services, db) =>
         {
@@ -153,50 +152,69 @@ public class ReliabilityTests : BaseTest
             db.ClearChangeTracker();
             Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
             Assert.That((await db.ActiveBooks.SingleAsync()).NumberPagesRead, Is.EqualTo(10));
-            Assert.That(await services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(
-                EventMessageTypeConstants.UpdateActiveBook).CountDocumentsAsync(_ => true), Is.Zero);
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.Zero);
         });
     }
 
     [Test]
-    public async Task RetryAfterDeliveryFailureDoesNotDuplicateProgressAndDeleteStaysLast()
+    public async Task RemovingBookDeletesItsStatistics()
     {
-        Guid activeId = Guid.NewGuid();
-        DateTime timestamp = default;
         await WithServicesAsync(async (services, db) =>
         {
-            var progress = new UpdateActiveBookEvent(activeId, 25, 10, _currentUser.Id, Guid.NewGuid());
-            timestamp = progress.Timestamp;
-            db.OutboxMessages.Add(OutboxMessage.Create(progress));
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            db.ReadingEvents.Add(new ReadingEvent(new UpdateActiveBookEvent(active.Id, .2, _currentUser.Id, book.Id)));
             await db.SaveChangesAsync();
+            var mediator = services.GetRequiredService<IMediatorHandler>();
+            var query = new BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay.GetActiveBooksStatisticByDayQuery(DateTime.UtcNow.Date, _currentUser.Id);
+            Assert.That((await mediator.SendQueryAsync(query)).Single().Progress, Is.EqualTo(20).Within(.001));
+            var result = await services.GetRequiredService<IRequestHandler<RemoveActiveBookCommand, ValidationResult>>()
+                .Handle(new(active.Id, _currentUser.Id), default);
+            Assert.That(result.IsValid, Is.True);
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.Zero);
+            Assert.That(await mediator.SendQueryAsync(query), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task DatabaseCascadesHistoryWhenActiveBookIsDeleted()
+    {
+        await WithServicesAsync(async (_, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            db.ReadingEvents.Add(new ReadingEvent(new UpdateActiveBookEvent(active.Id, .2, _currentUser.Id, book.Id)));
+            await db.SaveChangesAsync();
+            db.ActiveBooks.Remove(active);
+            await db.SaveChangesAsync();
+            db.ClearChangeTracker();
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task FailedNotificationIsRetriedWithoutDuplicatingStoredNotification()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
             var notification = new Notification("hello", _currentUser.Id);
             db.Notifications.Add(notification);
             db.OutboxMessages.Add(OutboxMessage.Create(new NotificationModel(notification.Id, _currentUser.Id, "hello")));
             await db.SaveChangesAsync();
-        });
-        _hub.Setup(h => h.SendAsync(It.IsAny<NotificationModel>())).ThrowsAsync(new IOException("offline"));
-        await WithServicesAsync(async (services, _) =>
-            await services.GetRequiredService<OutboxDispatcher>().DispatchAsync());
-        _hub.Setup(h => h.SendAsync(It.IsAny<NotificationModel>())).Returns(Task.CompletedTask);
-        await WithServicesAsync(async (services, db) =>
-        {
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+            _hub.Setup(h => h.SendAsync(It.IsAny<NotificationModel>())).ThrowsAsync(new IOException("offline"));
+            var dispatcher = services.GetRequiredService<OutboxDispatcher>();
+            await dispatcher.DispatchAsync();
             var pending = await db.OutboxMessages.SingleAsync();
             Assert.That(pending.Attempts, Is.EqualTo(1));
             pending.NextAttemptAt = null;
             await db.SaveChangesAsync();
-            await services.GetRequiredService<OutboxDispatcher>().DispatchAsync();
-            var collection = services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(
-                EventMessageTypeConstants.UpdateActiveBook);
-            var events = await collection.Find(_ => true).ToListAsync();
-            Assert.That(events, Has.Count.EqualTo(1));
-            Assert.That(events[0].CountPagesRead, Is.EqualTo(15));
-            Assert.That(events[0].Timestamp, Is.EqualTo(timestamp).Within(TimeSpan.FromMilliseconds(1)));
-            db.OutboxMessages.Add(OutboxMessage.Create(new RemoveActiveBookEvent(activeId, _currentUser.Id)));
-            await db.SaveChangesAsync();
-            await services.GetRequiredService<OutboxDispatcher>().DispatchAsync();
-            Assert.That(await collection.CountDocumentsAsync(_ => true), Is.Zero);
+            _hub.Setup(h => h.SendAsync(It.IsAny<NotificationModel>())).Returns(Task.CompletedTask);
+            await dispatcher.DispatchAsync();
             Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
+            Assert.That(await db.Notifications.CountAsync(), Is.EqualTo(1));
+            _hub.Verify(h => h.SendAsync(It.IsAny<NotificationModel>()), Times.Exactly(2));
         });
     }
 
@@ -343,42 +361,43 @@ public class ReliabilityTests : BaseTest
     }
 
     [Test]
-    public async Task DailyStatisticsCombineUpdatesAndHandleMissingBooks()
+    public async Task DailyStatisticsCombineUpdates()
     {
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var missingBookId = Guid.NewGuid();
-            var events = services.GetRequiredService<IMongoDatabase>()
-                .GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook);
-            await events.InsertManyAsync(new[]
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            db.ReadingEvents.AddRange(new[]
             {
-                new UpdateActiveBookEvent(Guid.NewGuid(), 20, 10, _currentUser.Id, book.Id),
-                new UpdateActiveBookEvent(Guid.NewGuid(), 35, 20, _currentUser.Id, book.Id),
-                new UpdateActiveBookEvent(Guid.NewGuid(), 7, 0, _currentUser.Id, missingBookId)
+                new ReadingEvent(new UpdateActiveBookEvent(active.Id, 20, 10, _currentUser.Id, book.Id)),
+                new ReadingEvent(new UpdateActiveBookEvent(active.Id, 35, 20, _currentUser.Id, book.Id))
             });
+            await db.SaveChangesAsync();
             var query = new BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay.GetActiveBooksStatisticByDayQuery(DateTime.UtcNow.Date, _currentUser.Id);
             var result = (await services.GetRequiredService<IMediatorHandler>().SendQueryAsync(query)).ToArray();
-            Assert.That(result, Has.Length.EqualTo(2));
+            Assert.That(result, Has.Length.EqualTo(1));
             Assert.That(result.Single(r => r.BookId == book.Id).CountPagesRead, Is.EqualTo(25));
-            Assert.That(result.Single(r => r.BookId == null).CountPagesRead, Is.EqualTo(7));
         });
     }
 
     [Test]
-    public void DayFilterExcludesOtherDaysInTheSameYear()
+    public async Task DayFilterExcludesOtherDaysInTheSameYear()
     {
         var day = new DateTime(2026, 6, 15, 0, 0, 0, DateTimeKind.Utc);
-        var filter = new BookActivity.Domain.Specifications.EventSpecs.EventByDateCreateSpec<UpdateActiveBookEvent>(day)
-            .ToExpression().Compile();
-        foreach (var offset in new[] { -1, 0, 86399999, 86400000 })
+        await WithServicesAsync(async (services, db) =>
         {
-            var payload = MongoDB.Bson.BsonDocument.Parse(OutboxMessage.Create(
-                new UpdateActiveBookEvent(Guid.NewGuid(), 10, 0, _currentUser.Id, Guid.NewGuid())).Payload);
-            payload["Timestamp"] = new MongoDB.Bson.BsonDateTime(day.AddMilliseconds(offset));
-            var progress = MongoDB.Bson.Serialization.BsonSerializer.Deserialize<UpdateActiveBookEvent>(payload);
-            Assert.That(filter(progress), Is.EqualTo(offset >= 0 && offset < 86400000));
-        }
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            foreach (var offset in new[] { -1, 0, 86399999, 86400000 })
+                db.ReadingEvents.Add(new ReadingEvent { BookId = book.Id, UserId = _currentUser.Id,
+                    ActiveBookId = active.Id, Timestamp = day.AddMilliseconds(offset), ProgressDelta = .1 });
+            await db.SaveChangesAsync();
+            var query = new BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay.GetActiveBooksStatisticByDayQuery(day, _currentUser.Id);
+            var result = await services.GetRequiredService<IMediatorHandler>().SendQueryAsync(query);
+            Assert.That(result.Single().Progress, Is.EqualTo(20).Within(.001));
+        });
     }
 
     [Test]

@@ -65,8 +65,7 @@ public static class SchemaMigrations
             await db.Set<BookNoteLike>().Where(like => noteIds.Contains(like.BookNoteId)).ExecuteDeleteAsync(cancellationToken);
             await db.Set<BookNoteDislike>().Where(dislike => noteIds.Contains(dislike.BookNoteId)).ExecuteDeleteAsync(cancellationToken);
             await db.BookNotes.Where(note => ids.Contains(note.ActiveBookId)).ExecuteDeleteAsync(cancellationToken);
-            foreach (var book in withoutFiles)
-                db.OutboxMessages.Add(OutboxMessage.Create(new RemoveActiveBookEvent(book.Id, book.UserId)));
+            await db.ReadingEvents.Where(e => ids.Contains(e.ActiveBookId)).ExecuteDeleteAsync(cancellationToken);
             await db.ActiveBooks.Where(book => ids.Contains(book.Id)).ExecuteDeleteAsync(cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             await db.Database.ExecuteSqlRawAsync(provider == "postgresql" ? "INSERT INTO \"SchemaMigrations\" (\"Version\") VALUES (6)" : "INSERT INTO [SchemaMigrations] ([Version]) VALUES (6)", cancellationToken);

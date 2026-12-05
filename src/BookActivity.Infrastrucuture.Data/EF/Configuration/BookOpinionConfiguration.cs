@@ -10,7 +10,8 @@ namespace BookActivity.Infrastructure.Data.EF.Configuration
         {
             builder.Property(o => o.Description).HasMaxLength(1000).IsRequired();
             builder.ToTable(t => t.HasCheckConstraint("CK_BookOpinions_Grade", "\"Grade\" >= 0 AND \"Grade\" <= 5"));
-            builder.Ignore(s => s.Id).HasKey(o => new { o.BookId, o.UserId });
+            builder.HasKey(o => new { o.BookId, o.UserId });
+            builder.HasIndex(o => o.Id).IsUnique();
 
             builder.HasMany(o => o.Likes)
                 .WithOne(l => l.BookOpinion)
