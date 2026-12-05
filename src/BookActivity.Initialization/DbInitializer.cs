@@ -25,7 +25,10 @@ namespace BookActivity.Initialization
             await new CatalogImporter().ImportAsync(context, Path.Combine(AppContext.BaseDirectory, "SeedData"));
 
             if (_environment.IsDevelopment() && _configuration.GetValue<bool>("SeedDemoUsers"))
+            {
                 await AddUsersAsync(userManager, roleManager);
+                await DemoActivitySeeder.AddDemoActivityAsync(context);
+            }
             await context.SaveChangesAsync();
         }
 
@@ -51,6 +54,10 @@ namespace BookActivity.Initialization
             await userManager.CreateAsync(new AppUser("Jeck", GetImageData("Jeck.jpeg"), "jeckBookActivity@gmail.com") { IsDemo = true }, password);
             await userManager.CreateAsync(new AppUser("Tony", GetImageData("Tony.jpeg"), "tonyBookActivity@gmail.com") { IsDemo = true }, password);
             await userManager.CreateAsync(new AppUser("Andrew", GetImageData("Andrew.jpeg"), "andrewBookActivity@gmail.com") { IsDemo = true }, password);
+            await userManager.CreateAsync(new AppUser("Mila", GetImageData("Women red.jpg"), "milaBookActivity@gmail.com") { IsDemo = true }, password);
+            await userManager.CreateAsync(new AppUser("Dmitry", GetImageData("Man with beard.jpg"), "dmitryBookActivity@gmail.com") { IsDemo = true }, password);
+            await userManager.CreateAsync(new AppUser("Olga", GetImageData("Evelina.jpeg"), "olgaBookActivity@gmail.com") { IsDemo = true }, password);
+            await userManager.CreateAsync(new AppUser("Maxim", GetImageData("Nikita.jpeg"), "maximBookActivity@gmail.com") { IsDemo = true }, password);
         }
 
         private byte[] GetImageData(string imageName)

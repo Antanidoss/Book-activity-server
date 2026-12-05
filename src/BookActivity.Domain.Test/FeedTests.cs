@@ -13,6 +13,33 @@ namespace BookActivity.Domain.Test;
 public class FeedTests : BaseTest
 {
     [Test]
+    public async Task GuestFeedPagesPublicActivityWithoutSavingViews()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            db.BookNotes.Add(new BookNote("public quote", active.Id) { IsQuote = true });
+            db.BookNotes.Add(new BookNote("private note", active.Id));
+            db.BookOpinions.Add(new BookOpinion(4, "review", _currentUser.Id, book.Id));
+            for (var i = 0; i < 25; i++) db.Posts.Add(new Post { UserId = _currentUser.Id, Content = "[{\"text\":\"post\"}]" });
+            await db.SaveChangesAsync();
+            var mediator = services.GetRequiredService<ISender>();
+            var first = await mediator.Send(new GetGuestFeed(null, null, null));
+            var last = first[^1];
+            var second = await mediator.Send(new GetGuestFeed(last.CreatedAt, last.Id, last.Type));
+            var all = first.Concat(second).ToList();
+            Assert.That(first, Has.Count.EqualTo(20));
+            Assert.That(all, Has.Count.EqualTo(27));
+            Assert.That(all.Select(x => (x.Type, x.Id)).Distinct().Count(), Is.EqualTo(27));
+            Assert.That(all.Select(x => x.Content), Does.Contain("public quote").And.Contain("review").And.Not.Contain("private note"));
+            Assert.That(all.Single(x => x.Type == "review").Grade, Is.EqualTo(4));
+            Assert.That(await db.FeedViews.CountAsync(), Is.Zero);
+            Assert.That(await db.FeedSessions.CountAsync(), Is.Zero);
+        });
+    }
+    [Test]
     public async Task FeedMixesSubscriptionsAndRecommendationsAndPersistsViews()
     {
         await WithServicesAsync(async (services, db) =>

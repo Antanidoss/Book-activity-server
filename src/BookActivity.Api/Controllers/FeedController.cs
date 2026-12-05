@@ -14,6 +14,14 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     public sealed record FeedInput(bool Seen, ViewInput[] Exclude, Guid? SessionId, DateTime? Before);
     public sealed record PostInput(string Content, Guid? BookId);
 
+    [HttpGet("guest")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Guest([FromQuery] DateTime? before, [FromQuery] Guid? afterId, [FromQuery] string afterType, CancellationToken ct)
+    {
+        if (before.HasValue != afterId.HasValue || (before.HasValue && (before.Value.Kind != DateTimeKind.Utc || (afterType != "post" && afterType != "quote" && afterType != "review")))) return BadRequest();
+        return Ok(await mediator.Send(new GetGuestFeed(before, afterId, afterType), ct));
+    }
+
     [HttpPost("list")]
     public async Task<IActionResult> List(FeedInput input, [FromServices] CurrentUser user, CancellationToken ct)
     {
