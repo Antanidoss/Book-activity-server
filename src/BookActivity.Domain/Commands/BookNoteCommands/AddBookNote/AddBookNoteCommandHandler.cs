@@ -33,6 +33,24 @@ namespace BookActivity.Domain.Commands.BookNoteCommands.AddBookNote
                 return ValidationResult;
             }
 
+            if (string.IsNullOrWhiteSpace(request.Note) || request.Note.Length > 3000 || request.Note.Contains('\0'))
+            {
+                ValidationResult.Errors.Add(new ValidationFailure(nameof(request.Note), "Note text must contain 1 to 3000 characters.")
+                {
+                    ErrorCode = AddBookNoteCommand.InvalidTextErrorCode.ToString()
+                });
+                return ValidationResult;
+            }
+
+            if (request.QuoteLocation?.Contains('\0') == true)
+            {
+                ValidationResult.Errors.Add(new ValidationFailure(nameof(request.QuoteLocation), "Invalid note position.")
+                {
+                    ErrorCode = AddBookNoteCommand.InvalidLocationErrorCode.ToString()
+                });
+                return ValidationResult;
+            }
+
             if ((request.QuoteFileVersion.HasValue || request.QuoteLocation != null) &&
                 (!request.IsQuote || !request.QuoteFileVersion.HasValue || string.IsNullOrWhiteSpace(request.QuoteLocation) ||
                  request.QuoteLocation.Length > 2048 || !await _efContext.ReaderFiles.AnyAsync(

@@ -22,6 +22,16 @@ namespace BookActivity.Domain.Commands.AuthorCommands.AddAuthor
             if (!request.IsValid())
                 return request.ValidationResult;
 
+            if (string.IsNullOrWhiteSpace(request.FirstName) || request.FirstName.Length > 50 || request.FirstName.Contains('\0') ||
+                string.IsNullOrWhiteSpace(request.Surname) || request.Surname.Length > 50 || request.Surname.Contains('\0'))
+            {
+                ValidationResult.Errors.Add(new ValidationFailure(nameof(request.FirstName), "Author first name and surname must be non-empty and at most 50 characters.")
+                {
+                    ErrorCode = AddAuthorCommand.InvalidNameErrorCode.ToString()
+                });
+                return ValidationResult;
+            }
+
             Author newAuthor = new(request.FirstName, request.Surname);
 
             await _efContext.Authors.AddAsync(newAuthor, cancellationToken);

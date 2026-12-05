@@ -12,6 +12,47 @@ namespace BookActivity.Domain.Test;
 public class ReadingProgressStatisticTests : BaseTest
 {
     [Test]
+    public async Task PagesPerWeekUsesIsoWeekAndYear()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var events = services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook);
+            var first = new UpdateActiveBookEvent(Guid.NewGuid(), 10, 0, _currentUser.Id, book.Id);
+            var second = new UpdateActiveBookEvent(Guid.NewGuid(), 20, 0, _currentUser.Id, book.Id);
+            typeof(BookActivity.Domain.Core.Event).GetProperty(nameof(first.Timestamp))!.SetValue(first, new DateTime(2025, 1, 10, 0, 0, 0, DateTimeKind.Utc));
+            typeof(BookActivity.Domain.Core.Event).GetProperty(nameof(second.Timestamp))!.SetValue(second, new DateTime(2026, 1, 9, 0, 0, 0, DateTimeKind.Utc));
+            await events.InsertManyAsync(new[] { first, second });
+
+            var stats = await services.GetRequiredService<IMediatorHandler>().SendQueryAsync(new GetActiveBookStatisticQuery(_currentUser.Id));
+
+            Assert.That(stats.AveragePagesReadPerWeek, Is.EqualTo(15));
+        });
+    }
+
+    [Test]
+    public async Task PagesPerYearIncludesOnlyLast364UtcDays()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var events = services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook);
+            var dates = new[] { DateTime.UtcNow.Date.AddDays(-364), DateTime.UtcNow.Date.AddDays(-363), DateTime.UtcNow.Date, DateTime.UtcNow.Date.AddDays(1) };
+            var entries = dates.Select((date, index) =>
+            {
+                var entry = new UpdateActiveBookEvent(Guid.NewGuid(), index == 3 ? 80 : (index + 1) * 10, 0, _currentUser.Id, book.Id);
+                typeof(BookActivity.Domain.Core.Event).GetProperty(nameof(entry.Timestamp))!.SetValue(entry, date);
+                return entry;
+            }).ToArray();
+            await events.InsertManyAsync(entries);
+
+            var stats = await services.GetRequiredService<IMediatorHandler>().SendQueryAsync(new GetActiveBookStatisticQuery(_currentUser.Id));
+
+            Assert.That(stats.NumberPagesReadPerYear, Is.EqualTo(50));
+        });
+    }
+
+    [Test]
     public async Task ReportsPercentagePointsAndIgnoresHistoricalPageCounts()
     {
         await WithServicesAsync(async (services, db) =>

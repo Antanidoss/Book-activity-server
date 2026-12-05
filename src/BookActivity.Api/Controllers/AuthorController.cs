@@ -10,6 +10,7 @@ using BookActivity.Domain.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using BookActivity.Api.Attributes;
 using BookActivity.Shared.Constants;
+using System.Linq;
 
 namespace BookActivity.Api.Controllers
 {
@@ -28,11 +29,14 @@ namespace BookActivity.Api.Controllers
 
         [HttpPost(ApiConstants.AddAuthorMethod)]
         [DtoValidator]
-        public async Task<ApiResult<Guid>> AddAuthorAsync(CreateAuthorDto createAuthor)
+        public async Task<ActionResult<ApiResult<Guid>>> AddAuthorAsync(CreateAuthorDto createAuthor)
         {
             createAuthor.Validate();
             var command = _mapper.Map<AddAuthorCommand>(createAuthor);
             var result = await _mediator.SendCommandAsync(command);
+            if (result.Errors.Any(error => error.ErrorCode == AddAuthorCommand.InvalidNameErrorCode.ToString()))
+                return BadRequest(new { errorCode = AddAuthorCommand.InvalidNameErrorCode });
+
             return result.ToResult(command.Id).ToApiResult();
         }
     }

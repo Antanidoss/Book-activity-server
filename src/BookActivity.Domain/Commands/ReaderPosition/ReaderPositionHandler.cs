@@ -31,34 +31,41 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var file = await db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId)
-            .Select(f => new { f.Version, f.PositionVersion, f.ActiveBook.TotalNumberPages, f.ActiveBook.NumberPagesRead, f.ActiveBook.ReadingFraction, f.ActiveBook.ProgressRestorePending, f.ActiveBook.BookId })
+            .Select(f => new { f.Version, f.PositionVersion, f.FileName, f.ActiveBook.TotalNumberPages, f.ActiveBook.NumberPagesRead, f.ActiveBook.ReadingFraction, f.ActiveBook.ProgressRestorePending, f.ActiveBook.BookId })
             .SingleOrDefaultAsync(ct);
         if (file == null)
             return new(ReaderPositionStatus.NotFound);
         if (file.Version != update.FileVersion || file.PositionVersion != update.PositionVersion)
             return new(ReaderPositionStatus.Conflict);
 
-        var pages = file.TotalNumberPages.HasValue
-            ? update.Page.HasValue ? Math.Min(update.Page.Value, file.TotalNumberPages.Value) : (int)Math.Floor(file.TotalNumberPages.Value * update.Fraction)
-            : 0;
+        var pages = 0;
+        var fraction = update.Fraction;
+        if (file.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) && file.TotalNumberPages.HasValue)
+        {
+            if (!update.Position.StartsWith("page:", StringComparison.Ordinal) ||
+                !int.TryParse(update.Position.AsSpan(5), out pages) || pages <= 0 || pages > file.TotalNumberPages.Value ||
+                (update.Page.HasValue && update.Page.Value != pages))
+                return new(ReaderPositionStatus.Invalid);
+            fraction = (double)pages / file.TotalNumberPages.Value;
+        }
         var positionVersion = Guid.NewGuid();
         try
         {
             var updated = await db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId &&
-                f.Version == update.FileVersion && f.PositionVersion == update.PositionVersion)
+                f.Version == update.FileVersion && f.PositionVersion == update.PositionVersion && f.ActiveBook.TotalNumberPages == file.TotalNumberPages)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(f => f.Position, update.Position)
                     .SetProperty(f => f.PositionVersion, positionVersion), ct);
             if (updated != 1)
                 return new(ReaderPositionStatus.Conflict);
 
-            if (file.ProgressRestorePending || update.Fraction > file.ReadingFraction)
+            if (file.ProgressRestorePending || fraction > file.ReadingFraction)
             {
-                var progressUpdated = await db.ActiveBooks.Where(b => b.Id == request.ActiveBookId && b.UserId == request.UserId && b.ReadingFraction == file.ReadingFraction && b.ProgressRestorePending == file.ProgressRestorePending)
-                    .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.ReadingFraction, update.Fraction).SetProperty(b => b.ProgressRestorePending, false), ct);
+                var progressUpdated = await db.ActiveBooks.Where(b => b.Id == request.ActiveBookId && b.UserId == request.UserId && b.ReadingFraction == file.ReadingFraction && b.ProgressRestorePending == file.ProgressRestorePending && b.TotalNumberPages == file.TotalNumberPages)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.ReadingFraction, fraction).SetProperty(b => b.ProgressRestorePending, false), ct);
                 if (progressUpdated != 1)
                     return new(ReaderPositionStatus.Conflict);
                 if (!file.ProgressRestorePending)
-                    db.OutboxMessages.Add(OutboxMessage.Create(new UpdateActiveBookEvent(request.ActiveBookId, update.Fraction - file.ReadingFraction, request.UserId, file.BookId)));
+                    db.OutboxMessages.Add(OutboxMessage.Create(new UpdateActiveBookEvent(request.ActiveBookId, fraction - file.ReadingFraction, request.UserId, file.BookId)));
             }
 
             if (!file.ProgressRestorePending && pages > file.NumberPagesRead)

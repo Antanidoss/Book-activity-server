@@ -12,7 +12,7 @@ internal sealed class CreateCategoryCommandHandler(IDbContext db) : IRequestHand
     public async Task<CategoryResult> Handle(CreateCategoryCommand request, CancellationToken cancellationToken)
     {
         var title = request.Title?.Trim();
-        if (string.IsNullOrEmpty(title) || title.Length > 100)
+        if (string.IsNullOrEmpty(title) || title.Length > 100 || title.Contains('\0'))
             return null;
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

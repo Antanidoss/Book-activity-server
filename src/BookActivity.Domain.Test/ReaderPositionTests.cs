@@ -15,6 +15,52 @@ namespace BookActivity.Domain.Test;
 
 public class ReaderPositionTests : BaseTest
 {
+    [TestCase(50)]
+    [TestCase(null)]
+    public async Task PdfProgressUsesPageRatherThanClientFraction(int? page)
+    {
+        await WithServicesAsync(async (services, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1 } };
+            db.ReaderFiles.Add(file);
+            await db.SaveChangesAsync();
+            var controller = new ReaderPositionController(services.GetRequiredService<ISender>(), _currentUser);
+            Assert.That(await controller.Put(active.Id, new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:50", .3, page), default), Is.InstanceOf<OkObjectResult>());
+            db.ChangeTracker.Clear();
+            var saved = await db.ActiveBooks.SingleAsync();
+            Assert.That(saved.NumberPagesRead, Is.EqualTo(50));
+            Assert.That(saved.ReadingFraction, Is.EqualTo(.5).Within(.00001));
+            var messages = await db.OutboxMessages.ToListAsync();
+            var progress = messages.Select(message => MongoDB.Bson.Serialization.BsonSerializer.Deserialize<BookActivity.Domain.Events.ActiveBookEvent.UpdateActiveBookEvent>(message.Payload))
+                .Single(message => message.ProgressDelta.HasValue);
+            Assert.That(progress.ProgressDelta, Is.EqualTo(.4).Within(.00001));
+        });
+    }
+
+    [TestCase("page:50", 51)]
+    [TestCase("page:101", 101)]
+    [TestCase("invalid", 50)]
+    public async Task RejectsInvalidPdfPageWithoutChangingPosition(string position, int page)
+    {
+        await WithServicesAsync(async (services, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Position = "page:10", Content = new byte[] { 1 } };
+            db.ReaderFiles.Add(file);
+            await db.SaveChangesAsync();
+            var controller = new ReaderPositionController(services.GetRequiredService<ISender>(), _currentUser);
+            Assert.That(await controller.Put(active.Id, new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, position, .5, page), default), Is.InstanceOf<BadRequestResult>());
+            db.ChangeTracker.Clear();
+            Assert.That((await db.ReaderFiles.SingleAsync()).Position, Is.EqualTo("page:10"));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
+        });
+    }
+
     [Test]
     public async Task SavesPositionAndProgressAtomicallyAndRejectsStaleOrForeignUpdates()
     {

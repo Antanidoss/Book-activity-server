@@ -14,6 +14,13 @@
         {
             get; set;
         }
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public int? ErrorCode
+        {
+            get; set;
+        }
+
         public ApiResult(T result, bool success)
         {
             Result = result;

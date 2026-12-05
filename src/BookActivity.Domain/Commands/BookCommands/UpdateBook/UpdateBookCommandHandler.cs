@@ -32,7 +32,10 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
                 .FirstOrDefaultAsync(bookByIdSpec, cancellationToken);
 
             if (book == null)
-                throw new Exception();
+            {
+                AddError("Book not found.");
+                return ValidationResult;
+            }
 
             var authorIds = request.AuthorIds?.Distinct().ToArray();
             var categoryIds = request.CategoryIds?.Distinct().ToArray();

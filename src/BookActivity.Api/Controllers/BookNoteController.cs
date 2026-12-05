@@ -9,6 +9,7 @@ using BookActivity.Domain.Commands.BookNoteCommands;
 using BookActivity.Shared.Models;
 using BookActivity.Domain.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using System.Linq;
 
 namespace BookActivity.Api.Controllers
 {
@@ -43,7 +44,13 @@ namespace BookActivity.Api.Controllers
         {
             createBookNoteModel.Validate();
             var command = _mapper.Map<AddBookNoteCommand>(createBookNoteModel);
-            return (await _mediator.SendCommandAsync(command)).ToActionResult();
+            var result = await _mediator.SendCommandAsync(command);
+            if (result.Errors.Any(error => error.ErrorCode == AddBookNoteCommand.InvalidTextErrorCode.ToString()))
+                return BadRequest(new { errorCode = AddBookNoteCommand.InvalidTextErrorCode });
+            if (result.Errors.Any(error => error.ErrorCode == AddBookNoteCommand.InvalidLocationErrorCode.ToString()))
+                return BadRequest(new { errorCode = AddBookNoteCommand.InvalidLocationErrorCode });
+
+            return result.ToActionResult();
         }
     }
 }

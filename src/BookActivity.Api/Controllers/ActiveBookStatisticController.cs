@@ -29,11 +29,14 @@ namespace BookActivity.Api.Controllers
         }
 
         [HttpGet(ApiConstants.GetActiveBooksStatisticByDayMethod)]
-        public async Task<ActionResult<ApiResult<IEnumerable<ActiveBookStatisticByDay>>>> GetActiveBooksStatisticByDayAsync(DateTime day, Guid? userId)
+        public async Task<ActionResult<ApiResult<IEnumerable<ActiveBookStatisticByDay>>>> GetActiveBooksStatisticByDayAsync(DateTime? day, Guid? userId)
         {
             if (!userId.HasValue && _currentUser == null)
                 return Unauthorized();
-            return (await _mediator.SendQueryAsync(new GetActiveBooksStatisticByDayQuery(day, userId ?? _currentUser.Id))).ToApiResult();
+            if (!ModelState.IsValid || !day.HasValue || day.Value.Date == DateTime.MaxValue.Date)
+                return BadRequest("A valid day before 9999-12-31 is required.");
+
+            return (await _mediator.SendQueryAsync(new GetActiveBooksStatisticByDayQuery(day.Value, userId ?? _currentUser.Id))).ToApiResult();
         }
     }
 }

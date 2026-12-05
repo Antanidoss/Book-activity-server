@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using UglyToad.PdfPig.Writer;
 using UglyToad.PdfPig.Content;
+using System.IO.Compression;
 
 namespace BookActivity.Domain.Test;
 
@@ -20,6 +21,87 @@ public class ReaderPageCountTests : BaseTest
             builder.AddPage(PageSize.A4);
         var bytes = builder.Build();
         return new FormFile(new MemoryStream(bytes), 0, bytes.Length, "file", "book.pdf");
+    }
+
+    [Test]
+    public async Task UploadPdfAlignsProgressWithoutRecordingReading()
+    {
+        await WithServicesAsync(async (services, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            await db.SaveChangesAsync();
+            var sender = services.GetRequiredService<MediatR.ISender>();
+            Assert.That(await new ReaderFileController(sender, _currentUser).Upload(active.Id, Pdf(20), default), Is.InstanceOf<OkObjectResult>());
+            db.ChangeTracker.Clear();
+            var saved = await db.ActiveBooks.SingleAsync();
+            var file = await db.ReaderFiles.SingleAsync();
+            Assert.That(saved.ReadingFraction, Is.EqualTo(.5).Within(.00001));
+            Assert.That(saved.NumberPagesRead, Is.EqualTo(10));
+            Assert.That(file.Position, Is.EqualTo("page:10"));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
+
+            Assert.That(await new ReaderPositionController(sender, _currentUser).Put(active.Id,
+                new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:11", .55, 11), default), Is.InstanceOf<OkObjectResult>());
+            db.ChangeTracker.Clear();
+            var messages = await db.OutboxMessages.ToListAsync();
+            var progress = messages.Select(message => MongoDB.Bson.Serialization.BsonSerializer.Deserialize<BookActivity.Domain.Events.ActiveBookEvent.UpdateActiveBookEvent>(message.Payload))
+                .Single(message => message.ProgressDelta.HasValue);
+            Assert.That(progress.ProgressDelta, Is.EqualTo(.05).Within(.00001));
+        });
+    }
+
+    [Test]
+    public async Task UploadPdfDoesNotReduceAlreadyHigherProgress()
+    {
+        await WithServicesAsync(async (services, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id) { ReadingFraction = .8 };
+            db.ActiveBooks.Add(active);
+            await db.SaveChangesAsync();
+            var controller = new ReaderFileController(services.GetRequiredService<MediatR.ISender>(), _currentUser);
+            Assert.That(await controller.Upload(active.Id, Pdf(20), default), Is.InstanceOf<OkObjectResult>());
+            db.ChangeTracker.Clear();
+            Assert.That((await db.ActiveBooks.SingleAsync()).ReadingFraction, Is.EqualTo(.8).Within(.00001));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task UploadPdfRejectsProgressChangedDuringFileRead()
+    {
+        await WithServicesAsync(async (services, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            await db.SaveChangesAsync();
+            using var buffer = new MemoryStream();
+            await Pdf(20).CopyToAsync(buffer);
+            var bytes = buffer.ToArray();
+            await WithServicesAsync(async (_, otherContext) =>
+            {
+                var upload = new BookActivity.Domain.Commands.ReaderFiles.ReaderUpload("book.pdf", bytes.Length, () =>
+                {
+                    otherContext.ActiveBooks.Where(b => b.Id == active.Id).ExecuteUpdate(setters => setters
+                        .SetProperty(b => b.NumberPagesRead, 11).SetProperty(b => b.ReadingFraction, .11));
+                    return new MemoryStream(bytes);
+                });
+                var result = await services.GetRequiredService<MediatR.ISender>().Send(
+                    new BookActivity.Domain.Commands.ReaderFiles.UploadReaderFile(active.Id, _currentUser.Id, upload, true));
+                Assert.That(result.Status, Is.EqualTo(BookActivity.Domain.Commands.ReaderFiles.ReaderFileStatus.Conflict));
+            });
+            db.ChangeTracker.Clear();
+            var saved = await db.ActiveBooks.SingleAsync();
+            Assert.That(saved.NumberPagesRead, Is.EqualTo(11));
+            Assert.That(saved.TotalNumberPages, Is.EqualTo(100));
+            Assert.That(await db.ReaderFiles.CountAsync(), Is.Zero);
+        });
     }
 
     [Test]
@@ -62,6 +144,45 @@ public class ReaderPageCountTests : BaseTest
             db.ChangeTracker.Clear();
             var result = await db.ActiveBooks.SingleAsync();
             Assert.That(result.TotalNumberPages, Is.Null);
+            Assert.That(result.ReadingFraction, Is.EqualTo(.6).Within(.0001));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+        });
+    }
+
+    [TestCase(null)]
+    [TestCase(60)]
+    public async Task EpubWithExistingPageCountDoesNotAddPages(int? page)
+    {
+        await WithServicesAsync(async (services, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            await db.SaveChangesAsync();
+            using var content = new MemoryStream();
+            using (var zip = new ZipArchive(content, ZipArchiveMode.Create, true))
+            {
+                using (var writer = new StreamWriter(zip.CreateEntry("mimetype").Open()))
+                    writer.Write("application/epub+zip");
+                using (var writer = new StreamWriter(zip.CreateEntry("META-INF/container.xml").Open()))
+                    writer.Write("<container><rootfiles><rootfile full-path=\"book.opf\"/></rootfiles></container>");
+                using (var writer = new StreamWriter(zip.CreateEntry("book.opf").Open()))
+                    writer.Write("<package><metadata/><manifest><item id=\"chapter\" href=\"chapter.xhtml\"/></manifest><spine><itemref idref=\"chapter\"/></spine></package>");
+                using (var writer = new StreamWriter(zip.CreateEntry("chapter.xhtml").Open()))
+                    writer.Write("<html xmlns=\"http://www.w3.org/1999/xhtml\"><head/><body>text</body></html>");
+            }
+            content.Position = 0;
+            var upload = new FormFile(content, 0, content.Length, "file", "book.EPUB");
+            var sender = services.GetRequiredService<MediatR.ISender>();
+            Assert.That(await new ReaderFileController(sender, _currentUser).Upload(active.Id, upload, default), Is.InstanceOf<OkObjectResult>());
+            var file = await db.ReaderFiles.AsNoTracking().SingleAsync();
+            Assert.That(await new ReaderPositionController(sender, _currentUser).Put(active.Id,
+                new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "epubcfi(/6/2)", .6, page), default), Is.InstanceOf<OkObjectResult>());
+            db.ChangeTracker.Clear();
+            var result = await db.ActiveBooks.SingleAsync();
+            Assert.That(result.NumberPagesRead, Is.EqualTo(10));
+            Assert.That(result.TotalNumberPages, Is.EqualTo(100));
             Assert.That(result.ReadingFraction, Is.EqualTo(.6).Within(.0001));
             Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
         });

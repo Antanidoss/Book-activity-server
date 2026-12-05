@@ -15,7 +15,7 @@ public sealed class CategoryController(ISender mediator) : ControllerBase
     {
         var category = await mediator.Send(new CreateCategoryCommand(request?.Title), cancellationToken);
         if (category == null)
-            return BadRequest("Category title must contain 1 to 100 characters.");
+            return BadRequest(new { errorCode = CreateCategoryCommand.InvalidTitleErrorCode });
 
         return Ok(new
         {

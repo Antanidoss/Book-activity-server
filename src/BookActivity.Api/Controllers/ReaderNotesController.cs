@@ -47,6 +47,7 @@ public sealed class ReaderNotesController(ISender mediator, CurrentUser user) : 
     {
         ReaderNoteStatus.NotFound => NotFound(),
         ReaderNoteStatus.Invalid => BadRequest(),
+        ReaderNoteStatus.InvalidContent => BadRequest(new { errorCode = 4005 }),
         ReaderNoteStatus.Conflict => Conflict(),
         _ => throw new InvalidOperationException("Unexpected reader note result.")
     };
