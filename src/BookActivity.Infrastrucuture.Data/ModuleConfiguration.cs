@@ -104,7 +104,6 @@ namespace BookActivity.Infrastructure.Data
         {
             var context = serviceScope.ServiceProvider.GetRequiredService<IDbContext>() as DbContext;
             var dbCreated = context.Database.EnsureCreated();
-            SchemaMigrations.ApplyAsync((BookActivityContext)context).GetAwaiter().GetResult();
 
             if (dbCreated && context is BookActivityContext)
             {
