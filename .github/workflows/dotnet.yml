@@ -29,6 +29,10 @@ jobs:
         dotnet-version: 10.0.x
     - name: Restore dependencies
       run: dotnet restore
+    - name: Check C# formatting
+      run: |
+        dotnet format whitespace BookActivity.sln --no-restore --verify-no-changes
+        dotnet format style BookActivity.sln --no-restore --verify-no-changes --diagnostics IDE2000 IDE2001 IDE2003 --severity info
     - name: Build
       run: dotnet build --no-restore
     - name: Test

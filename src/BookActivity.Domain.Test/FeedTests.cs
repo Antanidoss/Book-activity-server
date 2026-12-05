@@ -23,7 +23,8 @@ public class FeedTests : BaseTest
             db.BookNotes.Add(new BookNote("public quote", active.Id) { IsQuote = true });
             db.BookNotes.Add(new BookNote("private note", active.Id));
             db.BookOpinions.Add(new BookOpinion(4, "review", _currentUser.Id, book.Id));
-            for (var i = 0; i < 25; i++) db.Posts.Add(new Post { UserId = _currentUser.Id, Content = "[{\"text\":\"post\"}]" });
+            for (var i = 0; i < 25; i++)
+                db.Posts.Add(new Post { UserId = _currentUser.Id, Content = "[{\"text\":\"post\"}]" });
             await db.SaveChangesAsync();
             var mediator = services.GetRequiredService<ISender>();
             var first = await mediator.Send(new GetGuestFeed(null, null, null));
@@ -50,7 +51,8 @@ public class FeedTests : BaseTest
             Assert.That((await manager.CreateAsync(followed)).Succeeded, Is.True);
             Assert.That((await manager.CreateAsync(other)).Succeeded, Is.True);
             db.Subscriptions.Add(new Subscription(_currentUser.Id, followed.Id));
-            for (var i = 0; i < 4; i++) db.Posts.Add(new Post { UserId = followed.Id, Content = "[{\"text\":\"followed\"}]" });
+            for (var i = 0; i < 4; i++)
+                db.Posts.Add(new Post { UserId = followed.Id, Content = "[{\"text\":\"followed\"}]" });
             db.Posts.Add(new Post { UserId = other.Id, Content = "[{\"text\":\"suggested\"}]" });
             await db.SaveChangesAsync();
             var mediator = services.GetRequiredService<ISender>();
@@ -161,7 +163,8 @@ public class FeedTests : BaseTest
         {
             var author = new AppUser("Writer", "writer@example.com");
             Assert.That((await services.GetRequiredService<UserManager<AppUser>>().CreateAsync(author)).Succeeded, Is.True);
-            for (var i = 0; i < 25; i++) db.Posts.Add(new Post { UserId = author.Id, Content = "[{\"text\":\"post\"}]" });
+            for (var i = 0; i < 25; i++)
+                db.Posts.Add(new Post { UserId = author.Id, Content = "[{\"text\":\"post\"}]" });
             await db.SaveChangesAsync();
             var before = DateTime.UtcNow;
             var mediator = services.GetRequiredService<ISender>();
@@ -189,7 +192,8 @@ public class FeedTests : BaseTest
     {
         await WithServicesAsync(async (services, db) =>
         {
-            for (var i = 0; i < 25; i++) db.Posts.Add(new Post { UserId = _currentUser.Id, Content = "[{\"text\":\"post\"}]" });
+            for (var i = 0; i < 25; i++)
+                db.Posts.Add(new Post { UserId = _currentUser.Id, Content = "[{\"text\":\"post\"}]" });
             await db.SaveChangesAsync();
             var mediator = services.GetRequiredService<ISender>();
             var first = await mediator.Send(new GetPosts(_currentUser.Id));

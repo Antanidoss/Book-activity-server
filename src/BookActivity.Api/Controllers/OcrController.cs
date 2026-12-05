@@ -22,7 +22,10 @@ namespace BookActivity.Api.Controllers
         public async Task<ActionResult<ApiResult<string>>> GetTextOnImageAsync(IFormFile image)
         {
             if (image == null || image.Length == 0)
-                return BadRequest(new { errorCode = 4001 });
+                return BadRequest(new
+                {
+                    errorCode = 4001
+                });
 
             var query = new GetTextOnImageQuery(image.ConvertToBuffer(), Path.GetExtension(image.FileName));
             return (await _mediator.SendQueryAsync(query)).ToApiResult();

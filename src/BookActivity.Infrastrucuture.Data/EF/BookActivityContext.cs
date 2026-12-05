@@ -17,10 +17,22 @@ namespace BookActivity.Infrastructure.Data.EF
 {
     public sealed class BookActivityContext : IdentityDbContext<AppUser, AppRole, Guid>, IDbContext
     {
-        public DbSet<Post> Posts { get; set; }
-        public DbSet<FeedView> FeedViews { get; set; }
-        public DbSet<FeedDelivery> FeedDeliveries { get; set; }
-        public DbSet<FeedSession> FeedSessions { get; set; }
+        public DbSet<Post> Posts
+        {
+            get; set;
+        }
+        public DbSet<FeedView> FeedViews
+        {
+            get; set;
+        }
+        public DbSet<FeedDelivery> FeedDeliveries
+        {
+            get; set;
+        }
+        public DbSet<FeedSession> FeedSessions
+        {
+            get; set;
+        }
         private const string _postgresSQLProviderName = "PostgresSQL";
         private const string _mSSQLProviderName = "MSSQL";
 

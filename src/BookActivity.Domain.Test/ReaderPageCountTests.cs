@@ -170,6 +170,7 @@ public class ReaderPageCountTests : BaseTest
                 using (var writer = new StreamWriter(zip.CreateEntry("chapter.xhtml").Open()))
                     writer.Write("<html xmlns=\"http://www.w3.org/1999/xhtml\"><head/><body>text</body></html>");
             }
+
             content.Position = 0;
             var upload = new FormFile(content, 0, content.Length, "file", "book.EPUB");
             var sender = services.GetRequiredService<MediatR.ISender>();

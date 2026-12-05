@@ -57,7 +57,10 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             }).ToArray();
 
             if (!usersReadInfos.Any())
-                return new() { Books = bookStatistics };
+                return new()
+                {
+                    Books = bookStatistics
+                };
 
             var progress = usersReadInfos.Where(e => e.ProgressDelta.HasValue && e.ProgressDelta > 0).ToArray();
             var today = DateTime.UtcNow.Date;

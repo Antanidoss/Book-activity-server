@@ -20,8 +20,9 @@ internal sealed class ChangeQuoteLikeHandler(IDbContext db) : IRequestHandler<Ch
 {
     public async Task<ValidationResult> Handle(ChangeQuoteLike request, CancellationToken cancellationToken)
     {
-        if (request.QuoteId == Guid.Empty || request.UserId == Guid.Empty)
-            return new(new[] { new ValidationFailure("", "Quote and user are required.") });
+        var validation = new ChangeQuoteLikeValidation().Validate(request);
+        if (!validation.IsValid)
+            return validation;
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.AcquireLockAsync($"quote-like:{request.QuoteId}:{request.UserId}", cancellationToken);

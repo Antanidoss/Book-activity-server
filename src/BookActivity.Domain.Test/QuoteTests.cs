@@ -33,6 +33,7 @@ public class QuoteTests : BaseTest
                 Assert.That(result.IsValid, Is.False);
                 Assert.That(result.Errors.Single().ErrorCode, Is.EqualTo("4002"));
             }
+
             Assert.That(await db.BookNotes.CountAsync(), Is.Zero);
             using var validScope = services.CreateScope();
             var valid = await validScope.ServiceProvider.GetRequiredService<IMediatorHandler>().SendCommandAsync(new AddBookNoteCommand(active.Id, new string('x', 3000)) { IsQuote = isQuote });

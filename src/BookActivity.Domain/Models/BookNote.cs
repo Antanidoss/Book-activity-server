@@ -6,11 +6,20 @@ namespace BookActivity.Domain.Models
 {
     public sealed class BookNote : BaseEntity
     {
-        public bool IsQuote { get; set; }
+        public bool IsQuote
+        {
+            get; set;
+        }
 
-        public Guid? QuoteFileVersion { get; set; }
+        public Guid? QuoteFileVersion
+        {
+            get; set;
+        }
 
-        public string QuoteLocation { get; set; }
+        public string QuoteLocation
+        {
+            get; set;
+        }
 
         public string Note
         {

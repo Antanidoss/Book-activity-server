@@ -30,7 +30,10 @@ public class SessionTests : BaseTest
     {
         await WithApi(async (client, services) =>
         {
-            var guest = await client.PostAsJsonAsync("/category/add", new { title = "bad\0title" });
+            var guest = await client.PostAsJsonAsync("/category/add", new
+            {
+                title = "bad\0title"
+            });
             Assert.That(guest.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             using var scope = services.CreateScope();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
@@ -39,7 +42,10 @@ public class SessionTests : BaseTest
             await roles.CreateAsync(new AppRole { Name = RoleNamesConstants.Admin });
             await users.AddToRoleAsync(user, RoleNamesConstants.Admin);
             await Login(client);
-            var response = await client.PostAsJsonAsync("/category/add", new { title = "bad\0title" });
+            var response = await client.PostAsJsonAsync("/category/add", new
+            {
+                title = "bad\0title"
+            });
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
             Assert.That(body.GetProperty("errorCode").GetInt32(), Is.EqualTo(4006));
@@ -58,7 +64,11 @@ public class SessionTests : BaseTest
             await roles.CreateAsync(new AppRole { Name = RoleNamesConstants.Admin });
             await users.AddToRoleAsync(user, RoleNamesConstants.Admin);
             await Login(client);
-            var response = await client.PostAsJsonAsync("/author/add", new { firstName = new string('a', 51), surname = "Valid" });
+            var response = await client.PostAsJsonAsync("/author/add", new
+            {
+                firstName = new string('a', 51),
+                surname = "Valid"
+            });
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
             Assert.That(body.GetProperty("errorCode").GetInt32(), Is.EqualTo(4004));
@@ -139,7 +149,11 @@ public class SessionTests : BaseTest
             using var registrationJson = System.Text.Json.JsonDocument.Parse(await registration.Content.ReadAsStringAsync());
             Assert.That(registrationJson.RootElement.GetProperty("errorCode").GetInt32(), Is.EqualTo(1001));
 
-            var login = await client.PostAsJsonAsync("/user/authentication", new { email = "test@example.com", password = "wrong" });
+            var login = await client.PostAsJsonAsync("/user/authentication", new
+            {
+                email = "test@example.com",
+                password = "wrong"
+            });
             using var loginJson = System.Text.Json.JsonDocument.Parse(await login.Content.ReadAsStringAsync());
             Assert.That(loginJson.RootElement.GetProperty("errorCode").GetInt32(), Is.EqualTo(1002));
         });
@@ -185,7 +199,11 @@ public class SessionTests : BaseTest
             await users.AddToRoleAsync(user, RoleNamesConstants.Admin);
             await Login(client);
 
-            var response = await client.PutAsJsonAsync("/book/update", new { bookId = Guid.NewGuid(), title = "Changed" });
+            var response = await client.PutAsJsonAsync("/book/update", new
+            {
+                bookId = Guid.NewGuid(),
+                title = "Changed"
+            });
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("Book not found"));

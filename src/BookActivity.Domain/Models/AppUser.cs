@@ -7,7 +7,10 @@ namespace BookActivity.Domain.Models
 {
     public sealed class AppUser : IdentityUser<Guid>, IAggregateRoot
     {
-        public bool IsDemo { get; set; }
+        public bool IsDemo
+        {
+            get; set;
+        }
         public ICollection<Subscription> Subscribers
         {
             get; set;

@@ -35,7 +35,10 @@ namespace BookActivity.Api.Controllers
             var command = _mapper.Map<AddAuthorCommand>(createAuthor);
             var result = await _mediator.SendCommandAsync(command);
             if (result.Errors.Any(error => error.ErrorCode == AddAuthorCommand.InvalidNameErrorCode.ToString()))
-                return BadRequest(new { errorCode = AddAuthorCommand.InvalidNameErrorCode });
+                return BadRequest(new
+                {
+                    errorCode = AddAuthorCommand.InvalidNameErrorCode
+                });
 
             return result.ToResult(command.Id).ToApiResult();
         }

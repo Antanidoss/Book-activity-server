@@ -14,7 +14,7 @@ internal sealed class SetFavoriteCategoriesHandler(IDbContext db) : IRequestHand
 {
     public async Task<bool> Handle(SetFavoriteCategories request, CancellationToken cancellationToken)
     {
-        if (request.CategoryIds == null || request.CategoryIds.Length > 3 || request.CategoryIds.Distinct().Count() != request.CategoryIds.Length)
+        if (!new SetFavoriteCategoriesValidation().Validate(request).IsValid)
             return false;
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

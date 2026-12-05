@@ -25,8 +25,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
     public async Task<ReaderPositionResult> Handle(UpdateReaderPosition request, CancellationToken ct)
     {
         var update = request.Input;
-        if (update == null || string.IsNullOrWhiteSpace(update.Position) || update.Position.Length > 2048 ||
-            !double.IsFinite(update.Fraction) || update.Fraction < 0 || update.Fraction > 1 || update.Page is <= 0)
+        if (!new ReaderPositionInputValidation().Validate(request).IsValid)
             return new(ReaderPositionStatus.Invalid);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -48,6 +47,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                 return new(ReaderPositionStatus.Invalid);
             fraction = (double)pages / file.TotalNumberPages.Value;
         }
+
         var positionVersion = Guid.NewGuid();
         try
         {

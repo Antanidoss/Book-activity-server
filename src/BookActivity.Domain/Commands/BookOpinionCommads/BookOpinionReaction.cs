@@ -13,8 +13,9 @@ internal static class BookOpinionReaction
     public static async Task<ValidationResult> ChangeAsync(IDbContext db, Guid bookId, Guid authorId,
         Guid userId, bool like, bool add, CancellationToken cancellationToken)
     {
-        if (bookId == Guid.Empty || authorId == Guid.Empty || userId == Guid.Empty)
-            return new(new[] { new ValidationFailure("", "Book, review author and user are required.") });
+        var validation = new BookOpinionReactionValidation().Validate((bookId, authorId, userId));
+        if (!validation.IsValid)
+            return validation;
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.AcquireLockAsync($"reaction:{bookId}:{authorId}:{userId}", cancellationToken);

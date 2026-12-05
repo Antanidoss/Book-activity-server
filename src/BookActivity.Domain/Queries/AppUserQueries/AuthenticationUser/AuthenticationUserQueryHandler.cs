@@ -24,7 +24,7 @@ internal sealed class AuthenticationUserQueryHandler : IRequestHandler<Authentic
     public async Task<Result<AuthenticationResult>> Handle(AuthenticationUserQuery request, CancellationToken cancellationToken)
     {
         const string failure = "Invalid email or password.";
-        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password))
+        if (!new AuthenticationUserQueryValidation().Validate(request).IsValid)
             return Result<AuthenticationResult>.Error(failure);
 
         var user = await _userManager.FindByEmailAsync(request.Email.Trim());

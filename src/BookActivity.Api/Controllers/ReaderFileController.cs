@@ -27,7 +27,10 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
     public async Task<IActionResult> CreateCompleted([FromBody] Guid bookId, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new CreateCompletedBook(bookId, currentUser.Id), cancellationToken);
-        return result.Status == ReaderFileStatus.Ok ? Ok(new { result.ActiveBookId }) : Error(result);
+        return result.Status == ReaderFileStatus.Ok ? Ok(new
+        {
+            result.ActiveBookId
+        }) : Error(result);
     }
 
     [HttpPost]

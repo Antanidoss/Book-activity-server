@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Interfaces;
@@ -17,17 +16,50 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
 {
     private sealed class Candidate
     {
-        public string Type { get; set; }
-        public Guid Id { get; set; }
-        public Guid UserId { get; set; }
-        public string UserName { get; set; }
-        public string Content { get; set; }
-        public DateTime CreatedAt { get; set; }
-        public Guid? BookId { get; set; }
-        public string BookTitle { get; set; }
-        public bool Following { get; set; }
-        public bool Relevant { get; set; }
-        public float? Grade { get; set; }
+        public string Type
+        {
+            get; set;
+        }
+        public Guid Id
+        {
+            get; set;
+        }
+        public Guid UserId
+        {
+            get; set;
+        }
+        public string UserName
+        {
+            get; set;
+        }
+        public string Content
+        {
+            get; set;
+        }
+        public DateTime CreatedAt
+        {
+            get; set;
+        }
+        public Guid? BookId
+        {
+            get; set;
+        }
+        public string BookTitle
+        {
+            get; set;
+        }
+        public bool Following
+        {
+            get; set;
+        }
+        public bool Relevant
+        {
+            get; set;
+        }
+        public float? Grade
+        {
+            get; set;
+        }
         public FeedItem ToItem() => new(Type, Id, UserId, UserName, Content, CreatedAt, BookId, BookTitle, Following, Relevant, Grade);
     }
     public async Task<IReadOnlyList<FeedItem>> Handle(GetPosts request, CancellationToken ct) =>
@@ -40,36 +72,20 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
 
     public async Task<bool> Handle(CreatePost request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Content) || request.Content.Length > 30000 || !ValidContent(request.Content)) return false;
-        if (request.BookId.HasValue && !await db.Books.AnyAsync(b => b.Id == request.BookId, ct)) return false;
+        if (!new CreatePostValidation().Validate(request).IsValid)
+            return false;
+        if (request.BookId.HasValue && !await db.Books.AnyAsync(b => b.Id == request.BookId, ct))
+            return false;
         db.Posts.Add(new Post { UserId = request.UserId, Content = request.Content, BookId = request.BookId });
         await db.SaveChangesAsync(ct);
         return true;
     }
 
-    private static bool ValidContent(string content)
-    {
-        try
-        {
-            using var json = JsonDocument.Parse(content);
-            if (json.RootElement.ValueKind != JsonValueKind.Array || json.RootElement.GetArrayLength() is 0 or > 200) return false;
-            var hasText = false;
-            foreach (var part in json.RootElement.EnumerateArray())
-            {
-                if (part.ValueKind != JsonValueKind.Object || !part.TryGetProperty("text", out var text) || text.ValueKind != JsonValueKind.String) return false;
-                hasText |= !string.IsNullOrWhiteSpace(text.GetString());
-                foreach (var property in part.EnumerateObject())
-                    if (property.Name != "text" && ((property.Name != "bold" && property.Name != "italic") || property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))) return false;
-            }
-            return hasText;
-        }
-        catch (JsonException) { return false; }
-    }
-
     public async Task<bool> Handle(DeletePost request, CancellationToken ct)
     {
         var post = await db.Posts.SingleOrDefaultAsync(p => p.Id == request.Id && p.UserId == request.UserId, ct);
-        if (post == null) return false;
+        if (post == null)
+            return false;
         db.Posts.Remove(post);
         await db.SaveChangesAsync(ct);
         return true;
@@ -77,7 +93,8 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
 
     public async Task<bool> Handle(MarkFeedViews request, CancellationToken ct)
     {
-        if (request.Items == null || request.Items.Length > 100 || request.Items.Any(v => v == null || v.Id == Guid.Empty || (v.Type != "post" && v.Type != "quote" && v.Type != "review"))) return false;
+        if (!new MarkFeedViewsValidation().Validate(request).IsValid)
+            return false;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.AcquireLockAsync($"feed-views:{request.UserId}", ct);
         var ids = request.Items.Select(item => item.Id).Distinct().ToArray();
@@ -88,7 +105,8 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
         var existing = await db.FeedViews.Where(v => v.UserId == request.UserId && ids.Contains(v.ItemId)).ToListAsync(ct);
         var keys = existing.Select(v => (v.ItemType, v.ItemId)).ToHashSet();
         foreach (var item in request.Items)
-            if (valid.Contains((item.Type, item.Id)) && keys.Add((item.Type, item.Id))) db.FeedViews.Add(new FeedView { UserId = request.UserId, ItemType = item.Type, ItemId = item.Id });
+            if (valid.Contains((item.Type, item.Id)) && keys.Add((item.Type, item.Id)))
+                db.FeedViews.Add(new FeedView { UserId = request.UserId, ItemType = item.Type, ItemId = item.Id });
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return true;
@@ -108,7 +126,8 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
                 db.FeedSessions.RemoveRange(oldSessions);
                 db.FeedSessions.Add(new FeedSession { UserId = request.UserId, Id = request.SessionId.Value, LastActivity = now });
             }
-            else session.LastActivity = now;
+            else
+                session.LastActivity = now;
             await db.SaveChangesAsync(ct);
             await db.FeedSessions.Where(s => s.UserId == request.UserId && s.LastActivity < now.AddDays(-1) && s.Id != request.SessionId).ExecuteDeleteAsync(ct);
             var acknowledged = (request.Exclude ?? Array.Empty<ViewInput>()).Where(x => x != null && (x.Type == "post" || x.Type == "quote" || x.Type == "review")).DistinctBy(x => (x.Type, x.Id)).ToArray();
@@ -121,6 +140,7 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
             db.FeedDeliveries.AddRange(acknowledged.Where(item => valid.Contains((item.Type, item.Id)) && recorded.Add((item.Type, item.Id))).Select(item => new FeedDelivery { UserId = request.UserId, SessionId = request.SessionId.Value, ItemType = item.Type, ItemId = item.Id }));
             await db.SaveChangesAsync(ct);
         }
+
         var follows = await db.Subscriptions.Where(s => s.UserIdWhoSubscribed == request.UserId).Select(s => s.SubscribedUserId).ToArrayAsync(ct);
         var categories = await db.Users.Where(u => u.Id == request.UserId).SelectMany(u => u.FavoriteCategories).Select(c => c.Id).ToListAsync(ct);
         var books = await db.ActiveBooks.Where(b => b.UserId == request.UserId).Select(b => b.BookId).ToListAsync(ct);
@@ -132,24 +152,59 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
         var posts = db.Posts.AsNoTracking().Where(p => p.UserId != request.UserId && (!request.Before.HasValue || p.TimeOfCreation <= request.Before) && !excludedPosts.Contains(p.Id) &&
             (!request.SessionId.HasValue || !db.FeedDeliveries.Any(d => d.UserId == request.UserId && d.SessionId == request.SessionId && d.ItemType == "post" && d.ItemId == p.Id)) &&
             db.FeedViews.Any(v => v.UserId == request.UserId && v.ItemType == "post" && v.ItemId == p.Id) == request.Seen)
-            .Select(p => new Candidate { Type = "post", Id = p.Id, UserId = p.UserId, UserName = p.User.UserName, Content = p.Content, CreatedAt = p.TimeOfCreation, BookId = p.BookId, BookTitle = p.Book.Title,
-                Following = follows.Contains(p.UserId), Relevant = p.BookId.HasValue && relevant.Contains(p.BookId.Value) });
+            .Select(p => new Candidate
+            {
+                Type = "post",
+                Id = p.Id,
+                UserId = p.UserId,
+                UserName = p.User.UserName,
+                Content = p.Content,
+                CreatedAt = p.TimeOfCreation,
+                BookId = p.BookId,
+                BookTitle = p.Book.Title,
+                Following = follows.Contains(p.UserId),
+                Relevant = p.BookId.HasValue && relevant.Contains(p.BookId.Value)
+            });
         var reviews = db.BookOpinions.AsNoTracking().Where(p => p.UserId != request.UserId && (!request.Before.HasValue || p.TimeOfCreation <= request.Before) && !excludedReviews.Contains(p.Id) &&
             (!request.SessionId.HasValue || !db.FeedDeliveries.Any(d => d.UserId == request.UserId && d.SessionId == request.SessionId && d.ItemType == "review" && d.ItemId == p.Id)) &&
             db.FeedViews.Any(v => v.UserId == request.UserId && v.ItemType == "review" && v.ItemId == p.Id) == request.Seen)
-            .Select(p => new Candidate { Type = "review", Id = p.Id, UserId = p.UserId, UserName = p.User.UserName, Content = p.Description, CreatedAt = p.TimeOfCreation, BookId = p.BookId, BookTitle = p.Book.Title,
-                Following = follows.Contains(p.UserId), Relevant = relevant.Contains(p.BookId), Grade = p.Grade });
+            .Select(p => new Candidate
+            {
+                Type = "review",
+                Id = p.Id,
+                UserId = p.UserId,
+                UserName = p.User.UserName,
+                Content = p.Description,
+                CreatedAt = p.TimeOfCreation,
+                BookId = p.BookId,
+                BookTitle = p.Book.Title,
+                Following = follows.Contains(p.UserId),
+                Relevant = relevant.Contains(p.BookId),
+                Grade = p.Grade
+            });
         var quotes = db.BookNotes.AsNoTracking().Where(p => p.IsQuote && p.ActiveBook.UserId != request.UserId && (!request.Before.HasValue || p.TimeOfCreation <= request.Before) && !excludedQuotes.Contains(p.Id) &&
             (!request.SessionId.HasValue || !db.FeedDeliveries.Any(d => d.UserId == request.UserId && d.SessionId == request.SessionId && d.ItemType == "quote" && d.ItemId == p.Id)) &&
             db.FeedViews.Any(v => v.UserId == request.UserId && v.ItemType == "quote" && v.ItemId == p.Id) == request.Seen)
-            .Select(p => new Candidate { Type = "quote", Id = p.Id, UserId = p.ActiveBook.UserId, UserName = p.ActiveBook.User.UserName, Content = p.Note, CreatedAt = p.TimeOfCreation, BookId = p.ActiveBook.BookId, BookTitle = p.ActiveBook.Book.Title,
-                Following = follows.Contains(p.ActiveBook.UserId), Relevant = relevant.Contains(p.ActiveBook.BookId) });
+            .Select(p => new Candidate
+            {
+                Type = "quote",
+                Id = p.Id,
+                UserId = p.ActiveBook.UserId,
+                UserName = p.ActiveBook.User.UserName,
+                Content = p.Note,
+                CreatedAt = p.TimeOfCreation,
+                BookId = p.ActiveBook.BookId,
+                BookTitle = p.ActiveBook.Book.Title,
+                Following = follows.Contains(p.ActiveBook.UserId),
+                Relevant = relevant.Contains(p.ActiveBook.BookId)
+            });
         var all = new List<FeedItem>();
         foreach (var source in new[] { posts, reviews, quotes })
         {
             all.AddRange((await source.Where(p => p.Following).OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Take(20).ToListAsync(ct)).Select(p => p.ToItem()));
             all.AddRange((await source.Where(p => !p.Following).OrderByDescending(p => p.Relevant).ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Take(20).ToListAsync(ct)).Select(p => p.ToItem()));
         }
+
         var following = all.Where(p => p.Following).OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).ToList();
         var recommendations = all.Where(p => !p.Following).OrderByDescending(p => p.Relevant).ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id).ToList();
         var result = new List<FeedItem>();
@@ -158,14 +213,17 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
             var useRecommendation = recommendations.Count > 0 && (following.Count == 0 || result.Count % 4 == 3);
             var source = useRecommendation ? recommendations : following;
             var index = result.Count == 0 ? 0 : source.FindIndex(item => item.UserId != result[^1].UserId && (useRecommendation ? item.Relevant == source[0].Relevant : true));
-            if (index < 0) index = 0;
+            if (index < 0)
+                index = 0;
             result.Add(source[index]);
             source.RemoveAt(index);
         }
+
         if (request.SessionId.HasValue)
         {
             await transaction.CommitAsync(ct);
         }
+
         return result;
     }
 }

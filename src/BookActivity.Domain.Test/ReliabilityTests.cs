@@ -391,8 +391,14 @@ public class ReliabilityTests : BaseTest
             var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
             db.ActiveBooks.Add(active);
             foreach (var offset in new[] { -1, 0, 86399999, 86400000 })
-                db.ReadingEvents.Add(new ReadingEvent { BookId = book.Id, UserId = _currentUser.Id,
-                    ActiveBookId = active.Id, Timestamp = day.AddMilliseconds(offset), ProgressDelta = .1 });
+                db.ReadingEvents.Add(new ReadingEvent
+                {
+                    BookId = book.Id,
+                    UserId = _currentUser.Id,
+                    ActiveBookId = active.Id,
+                    Timestamp = day.AddMilliseconds(offset),
+                    ProgressDelta = .1
+                });
             await db.SaveChangesAsync();
             var query = new BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay.GetActiveBooksStatisticByDayQuery(day, _currentUser.Id);
             var result = await services.GetRequiredService<IMediatorHandler>().SendQueryAsync(query);

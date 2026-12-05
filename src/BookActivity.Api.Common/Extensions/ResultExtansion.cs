@@ -30,7 +30,10 @@ namespace BookActivity.Api.Common.Extansions
 
             var codedError = validationResult.Errors.FirstOrDefault(error => int.TryParse(error.ErrorCode, out _));
             return codedError != null
-                ? new BadRequestObjectResult(new { ErrorCode = int.Parse(codedError.ErrorCode) })
+                ? new BadRequestObjectResult(new
+                {
+                    ErrorCode = int.Parse(codedError.ErrorCode)
+                })
                 : new BadRequestObjectResult(ValidationErrorsToString(validationResult.Errors));
         }
 

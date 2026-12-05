@@ -99,6 +99,7 @@ public class NulNoteTests : BaseTest
                 Assert.That(response, Is.InstanceOf<BadRequestObjectResult>());
                 Assert.That(((BadRequestObjectResult)response).Value, Has.Property("errorCode").EqualTo(4005));
             }
+
             db.ClearChangeTracker();
             Assert.That(await db.ReaderNotes.CountAsync(), Is.EqualTo(1));
             Assert.That((await db.ReaderNotes.SingleAsync()).Text, Is.EqualTo("original"));

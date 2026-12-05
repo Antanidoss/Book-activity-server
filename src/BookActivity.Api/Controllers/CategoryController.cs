@@ -15,7 +15,10 @@ public sealed class CategoryController(ISender mediator) : ControllerBase
     {
         var category = await mediator.Send(new CreateCategoryCommand(request?.Title), cancellationToken);
         if (category == null)
-            return BadRequest(new { errorCode = CreateCategoryCommand.InvalidTitleErrorCode });
+            return BadRequest(new
+            {
+                errorCode = CreateCategoryCommand.InvalidTitleErrorCode
+            });
 
         return Ok(new
         {

@@ -11,7 +11,8 @@ namespace BookActivity.Api
         {
             if (args.FirstOrDefault() == "--seed-demo-activity")
             {
-                if (args.Length != 1) return 1;
+                if (args.Length != 1)
+                    return 1;
                 try
                 {
                     using var host = CreateHostBuilder(Array.Empty<string>()).Build();
@@ -21,6 +22,7 @@ namespace BookActivity.Api
                         Console.Error.WriteLine("Demo activity is available only in Development with SeedDemoUsers enabled.");
                         return 1;
                     }
+
                     using var scope = host.Services.CreateScope();
                     await DemoActivitySeeder.AddDemoActivityAsync(scope.ServiceProvider.GetRequiredService<BookActivityContext>());
                     Console.WriteLine("Demo activity populated.");

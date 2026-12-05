@@ -53,7 +53,6 @@ namespace BookActivity.Domain.Events.NotificationsEvents
                     )));
             }
 
-
         }
 
         public async Task Handle(SubscribeAppUserEvent notification, CancellationToken cancellationToken)
@@ -78,7 +77,6 @@ namespace BookActivity.Domain.Events.NotificationsEvents
                        notification.UserIdWhoSubscribed,
                        avatarImage == null ? null : Convert.ToBase64String(avatarImage)
                    )));
-
 
         }
     }

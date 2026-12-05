@@ -102,8 +102,10 @@ public class AccessControlTests : BaseTest
             db.BookNotes.Add(new BookNote("public quote", active.Id) { IsQuote = true });
             await db.SaveChangesAsync();
             var ownerId = _currentUser.Id;
-            if (viewer == "guest") _currentUser = null;
-            if (viewer == "other") _currentUser.Id = Guid.NewGuid();
+            if (viewer == "guest")
+                _currentUser = null;
+            if (viewer == "other")
+                _currentUser.Id = Guid.NewGuid();
 
             var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
             var schema = executor.Schema.ToString();
@@ -113,6 +115,7 @@ public class AccessControlTests : BaseTest
                 Assert.That(definition, Is.Not.Empty, type);
                 Assert.That(definition, Does.Not.Contain("bookNotes"), type);
             }
+
             var queries = new[]
             {
                 $"{{ bookById(bookId: \"{book.Id}\") {{ activeBooks {{ bookNotes {{ note }} }} }} }}",

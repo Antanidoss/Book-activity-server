@@ -29,6 +29,7 @@ namespace BookActivity.Initialization
                 await AddUsersAsync(userManager, roleManager);
                 await DemoActivitySeeder.AddDemoActivityAsync(context);
             }
+
             await context.SaveChangesAsync();
         }
 

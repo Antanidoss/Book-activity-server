@@ -14,7 +14,7 @@ internal sealed class SetWantedBookHandler(IDbContext db) : IRequestHandler<SetW
 {
     public async Task<bool> Handle(SetWantedBook request, CancellationToken cancellationToken)
     {
-        if (request.UserId == Guid.Empty || request.BookId == Guid.Empty)
+        if (!new SetWantedBookValidation().Validate(request).IsValid)
             return false;
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

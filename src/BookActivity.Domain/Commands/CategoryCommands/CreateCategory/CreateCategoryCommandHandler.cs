@@ -11,10 +11,10 @@ internal sealed class CreateCategoryCommandHandler(IDbContext db) : IRequestHand
 {
     public async Task<CategoryResult> Handle(CreateCategoryCommand request, CancellationToken cancellationToken)
     {
-        var title = request.Title?.Trim();
-        if (string.IsNullOrEmpty(title) || title.Length > 100 || title.Contains('\0'))
+        if (!new CreateCategoryCommandValidation().Validate(request).IsValid)
             return null;
 
+        var title = request.Title.Trim();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.AcquireLockAsync("category:create", cancellationToken);
         var category = await db.Categories.FirstOrDefaultAsync(c => c.Title.ToLower() == title.ToLower(), cancellationToken);

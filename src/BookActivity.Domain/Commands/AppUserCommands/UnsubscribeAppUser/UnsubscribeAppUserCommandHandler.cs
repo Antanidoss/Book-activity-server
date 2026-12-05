@@ -12,8 +12,9 @@ internal sealed class UnsubscribeAppUserCommandHandler(IDbContext db) : IRequest
 {
     public async Task<ValidationResult> Handle(UnsubscribeAppUserCommand request, CancellationToken cancellationToken)
     {
-        if (request.UserIdWhoUnsubscribed == Guid.Empty || request.UnsubscribedUserId == Guid.Empty)
-            return new(new[] { new ValidationFailure("", "User IDs are required.") });
+        var validation = new UnsubscribeAppUserCommandValidation().Validate(request);
+        if (!validation.IsValid)
+            return validation;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.AcquireLockAsync($"follow:{request.UserIdWhoUnsubscribed}:{request.UnsubscribedUserId}", cancellationToken);
         var subscription = await db.Subscriptions.FirstOrDefaultAsync(s =>

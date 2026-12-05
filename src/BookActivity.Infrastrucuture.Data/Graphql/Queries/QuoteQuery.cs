@@ -9,17 +9,50 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries;
 
 public sealed class QuoteItem
 {
-    public Guid Id { get; set; }
-    public string Note { get; set; }
-    public Guid BookId { get; set; }
-    public string BookTitle { get; set; }
-    public Guid UserId { get; set; }
-    public string UserName { get; set; }
-    public int LikesCount { get; set; }
-    public bool HasLike { get; set; }
-    public Guid? ActiveBookId { get; set; }
-    public Guid? QuoteFileVersion { get; set; }
-    public string QuoteLocation { get; set; }
+    public Guid Id
+    {
+        get; set;
+    }
+    public string Note
+    {
+        get; set;
+    }
+    public Guid BookId
+    {
+        get; set;
+    }
+    public string BookTitle
+    {
+        get; set;
+    }
+    public Guid UserId
+    {
+        get; set;
+    }
+    public string UserName
+    {
+        get; set;
+    }
+    public int LikesCount
+    {
+        get; set;
+    }
+    public bool HasLike
+    {
+        get; set;
+    }
+    public Guid? ActiveBookId
+    {
+        get; set;
+    }
+    public Guid? QuoteFileVersion
+    {
+        get; set;
+    }
+    public string QuoteLocation
+    {
+        get; set;
+    }
 }
 
 [ExtendObjectType("Query")]
@@ -42,18 +75,18 @@ public sealed class QuoteQuery
             ? quotes.OrderByDescending(n => n.Likes.Count).ThenBy(n => n.Id)
             : quotes.OrderByDescending(n => n.TimeOfCreation).ThenBy(n => n.Id);
         return ordered.Select(n => new QuoteItem
-            {
-                Id = n.Id,
-                Note = n.Note,
-                BookId = n.ActiveBook.BookId,
-                BookTitle = n.ActiveBook.Book.Title,
-                UserId = n.ActiveBook.UserId,
-                UserName = n.ActiveBook.User.UserName,
-                LikesCount = n.Likes.Count,
-                HasLike = n.Likes.Any(l => l.UserIdWhoLike == currentUserId),
-                ActiveBookId = n.ActiveBook.UserId == currentUserId && db.ReaderFiles.Any(f => f.ActiveBookId == n.ActiveBookId && f.Version == n.QuoteFileVersion) ? n.ActiveBookId : null,
-                QuoteFileVersion = n.ActiveBook.UserId == currentUserId ? n.QuoteFileVersion : null,
-                QuoteLocation = n.ActiveBook.UserId == currentUserId ? n.QuoteLocation : null
-            });
+        {
+            Id = n.Id,
+            Note = n.Note,
+            BookId = n.ActiveBook.BookId,
+            BookTitle = n.ActiveBook.Book.Title,
+            UserId = n.ActiveBook.UserId,
+            UserName = n.ActiveBook.User.UserName,
+            LikesCount = n.Likes.Count,
+            HasLike = n.Likes.Any(l => l.UserIdWhoLike == currentUserId),
+            ActiveBookId = n.ActiveBook.UserId == currentUserId && db.ReaderFiles.Any(f => f.ActiveBookId == n.ActiveBookId && f.Version == n.QuoteFileVersion) ? n.ActiveBookId : null,
+            QuoteFileVersion = n.ActiveBook.UserId == currentUserId ? n.QuoteFileVersion : null,
+            QuoteLocation = n.ActiveBook.UserId == currentUserId ? n.QuoteLocation : null
+        });
     }
 }

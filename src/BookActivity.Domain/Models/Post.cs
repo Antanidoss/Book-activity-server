@@ -5,9 +5,24 @@ namespace BookActivity.Domain.Models;
 
 public sealed class Post : BaseEntity
 {
-    public Guid UserId { get; set; }
-    public AppUser User { get; set; }
-    public string Content { get; set; }
-    public Guid? BookId { get; set; }
-    public Book Book { get; set; }
+    public Guid UserId
+    {
+        get; set;
+    }
+    public AppUser User
+    {
+        get; set;
+    }
+    public string Content
+    {
+        get; set;
+    }
+    public Guid? BookId
+    {
+        get; set;
+    }
+    public Book Book
+    {
+        get; set;
+    }
 }

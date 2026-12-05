@@ -2,7 +2,10 @@
 {
     public class AddActiveBookCommand : ActiveBookCommand
     {
-        public bool Completed { get; set; }
+        public bool Completed
+        {
+            get; set;
+        }
 
         public override bool IsValid()
         {

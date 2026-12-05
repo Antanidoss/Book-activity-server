@@ -14,9 +14,9 @@ internal sealed class SubscribeAppUserCommandHandler(IDbContext db) : IRequestHa
 {
     public async Task<ValidationResult> Handle(SubscribeAppUserCommand request, CancellationToken cancellationToken)
     {
-        if (request.UserIdWhoSubscribed == Guid.Empty || request.SubscribedUserId == Guid.Empty ||
-            request.UserIdWhoSubscribed == request.SubscribedUserId)
-            return new(new[] { new ValidationFailure("", "Choose another user to follow.") });
+        var validation = new SubscribeAppUserCommandValidation().Validate(request);
+        if (!validation.IsValid)
+            return validation;
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.AcquireLockAsync($"follow:{request.UserIdWhoSubscribed}:{request.SubscribedUserId}", cancellationToken);

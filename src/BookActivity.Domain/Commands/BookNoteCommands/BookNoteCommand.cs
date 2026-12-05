@@ -4,11 +4,20 @@ namespace BookActivity.Domain.Commands.BookNoteCommands
 {
     public abstract class BookNoteCommand : Command
     {
-        public bool IsQuote { get; set; }
+        public bool IsQuote
+        {
+            get; set;
+        }
 
-        public Guid? QuoteFileVersion { get; set; }
+        public Guid? QuoteFileVersion
+        {
+            get; set;
+        }
 
-        public string QuoteLocation { get; set; }
+        public string QuoteLocation
+        {
+            get; set;
+        }
 
         public Guid BookNoteId
         {

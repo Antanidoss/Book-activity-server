@@ -18,25 +18,33 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> Guest([FromQuery] DateTime? before, [FromQuery] Guid? afterId, [FromQuery] string afterType, CancellationToken ct)
     {
-        if (before.HasValue != afterId.HasValue || (before.HasValue && (before.Value.Kind != DateTimeKind.Utc || (afterType != "post" && afterType != "quote" && afterType != "review")))) return BadRequest();
+        if (before.HasValue != afterId.HasValue || (before.HasValue && (before.Value.Kind != DateTimeKind.Utc || (afterType != "post" && afterType != "quote" && afterType != "review"))))
+            return BadRequest();
         return Ok(await mediator.Send(new GetGuestFeed(before, afterId, afterType), ct));
     }
 
     [HttpPost("list")]
     public async Task<IActionResult> List(FeedInput input, [FromServices] CurrentUser user, CancellationToken ct)
     {
-        if (!input.SessionId.HasValue || input.SessionId == Guid.Empty || input.Exclude?.Length > 200) return BadRequest();
+        if (!input.SessionId.HasValue || input.SessionId == Guid.Empty || input.Exclude?.Length > 200)
+            return BadRequest();
         var before = input.Before ?? DateTime.UtcNow;
-        if (before.Kind != DateTimeKind.Utc || before > DateTime.UtcNow.AddMinutes(1)) return BadRequest();
+        if (before.Kind != DateTimeKind.Utc || before > DateTime.UtcNow.AddMinutes(1))
+            return BadRequest();
         var items = await mediator.Send(new GetFeed(user.Id, input.Seen, input.Exclude, input.SessionId, before), ct);
-        return Ok(new { items, before });
+        return Ok(new
+        {
+            items,
+            before
+        });
     }
 
     [HttpGet("posts/{userId:guid}")]
     [AllowAnonymous]
     public async Task<IActionResult> Posts(Guid userId, [FromQuery] DateTime? before, [FromQuery] Guid? afterId, CancellationToken ct)
     {
-        if (before.HasValue != afterId.HasValue || (before.HasValue && before.Value.Kind != DateTimeKind.Utc)) return BadRequest();
+        if (before.HasValue != afterId.HasValue || (before.HasValue && before.Value.Kind != DateTimeKind.Utc))
+            return BadRequest();
         return Ok(await mediator.Send(new GetPosts(userId, before, afterId), ct));
     }
 
