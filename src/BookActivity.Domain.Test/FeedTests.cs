@@ -1,0 +1,180 @@
+using BookActivity.Common.Test;
+using BookActivity.Domain.Commands.Feed;
+using BookActivity.Domain.Models;
+using MediatR;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using BookActivity.Initialization;
+using BookActivity.Infrastructure.Data.EF;
+
+namespace BookActivity.Domain.Test;
+
+public class FeedTests : BaseTest
+{
+    [Test]
+    public async Task FeedMixesSubscriptionsAndRecommendationsAndPersistsViews()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var manager = services.GetRequiredService<UserManager<AppUser>>();
+            var followed = new AppUser("Followed", "followed@example.com");
+            var other = new AppUser("Other", "other@example.com");
+            Assert.That((await manager.CreateAsync(followed)).Succeeded, Is.True);
+            Assert.That((await manager.CreateAsync(other)).Succeeded, Is.True);
+            db.Subscriptions.Add(new Subscription(_currentUser.Id, followed.Id));
+            for (var i = 0; i < 4; i++) db.Posts.Add(new Post { UserId = followed.Id, Content = "[{\"text\":\"followed\"}]" });
+            db.Posts.Add(new Post { UserId = other.Id, Content = "[{\"text\":\"suggested\"}]" });
+            await db.SaveChangesAsync();
+            var mediator = services.GetRequiredService<ISender>();
+            var feed = await mediator.Send(new GetFeed(_currentUser.Id, false, Array.Empty<ViewInput>()));
+            Assert.That(feed, Has.Count.EqualTo(5));
+            Assert.That(feed.Take(3).All(x => x.Following), Is.True);
+            Assert.That(feed[3].Following, Is.False);
+            var viewed = new ViewInput(feed[0].Type, feed[0].Id);
+            Assert.That(await mediator.Send(new MarkFeedViews(_currentUser.Id, new[] { viewed, viewed })), Is.True);
+            Assert.That(await mediator.Send(new MarkFeedViews(_currentUser.Id, new[] { viewed })), Is.True);
+            Assert.That(await db.FeedViews.CountAsync(), Is.EqualTo(1));
+            var next = await mediator.Send(new GetFeed(_currentUser.Id, false, Array.Empty<ViewInput>()));
+            Assert.That(next.Any(x => x.Id == viewed.Id), Is.False);
+            Assert.That((await mediator.Send(new GetFeed(_currentUser.Id, true, Array.Empty<ViewInput>()))).Any(x => x.Id == viewed.Id), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task PostsValidateContentAndOnlyOwnerMayDelete()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var mediator = services.GetRequiredService<ISender>();
+            Assert.That(await mediator.Send(new CreatePost(_currentUser.Id, "<script>bad</script>", null)), Is.False);
+            Assert.That(await mediator.Send(new CreatePost(_currentUser.Id, "[{\"text\":\"Hello\",\"bold\":true}]", null)), Is.True);
+            var post = await db.Posts.SingleAsync();
+            Assert.That((await mediator.Send(new GetPost(post.Id))).Content, Does.Contain("Hello"));
+            Assert.That(await mediator.Send(new GetPost(Guid.NewGuid())), Is.Null);
+            Assert.That(await mediator.Send(new DeletePost(Guid.NewGuid(), post.Id)), Is.False);
+            Assert.That(await mediator.Send(new DeletePost(_currentUser.Id, post.Id)), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task FeedShowsOnlyPublishedQuotesAndFallsBackToOtherBooks()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var author = new AppUser("Writer", "writer@example.com");
+            Assert.That((await services.GetRequiredService<UserManager<AppUser>>().CreateAsync(author)).Succeeded, Is.True);
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, author.Id);
+            db.ActiveBooks.Add(active);
+            db.BookNotes.Add(new BookNote("public quote", active.Id) { IsQuote = true });
+            db.BookNotes.Add(new BookNote("private note", active.Id));
+            db.BookOpinions.Add(new BookOpinion(4, "review", author.Id, book.Id));
+            await db.SaveChangesAsync();
+            var feed = await services.GetRequiredService<ISender>().Send(new GetFeed(_currentUser.Id, false, Array.Empty<ViewInput>()));
+            Assert.That(feed.Select(x => x.Content), Does.Contain("public quote").And.Contain("review").And.Not.Contain("private note"));
+            var review = feed.Single(x => x.Type == "review");
+            Assert.That(review.Grade, Is.EqualTo(4));
+            var mediator = services.GetRequiredService<ISender>();
+            Assert.That(await mediator.Send(new MarkFeedViews(_currentUser.Id, new[] { new ViewInput("review", review.Id) })), Is.True);
+            Assert.That((await mediator.Send(new GetFeed(_currentUser.Id, false, Array.Empty<ViewInput>()))).Any(x => x.Id == review.Id), Is.False);
+            Assert.That((await mediator.Send(new GetFeed(_currentUser.Id, true, Array.Empty<ViewInput>()))).Any(x => x.Id == review.Id), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task RecommendationsPreferBooksInFavoriteCategories()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var author = new AppUser("Writer", "writer@example.com");
+            Assert.That((await services.GetRequiredService<UserManager<AppUser>>().CreateAsync(author)).Succeeded, Is.True);
+            var otherAuthor = new AppUser("OtherWriter", "otherwriter@example.com");
+            Assert.That((await services.GetRequiredService<UserManager<AppUser>>().CreateAsync(otherAuthor)).Succeeded, Is.True);
+            var favorite = await DbDataCreator.CreateCategoryAsync(db, "Favorite");
+            var match = await DbDataCreator.CreateBookAsync(db, "Match", categoryIds: new[] { favorite.Id });
+            var other = await DbDataCreator.CreateBookAsync(db, "Other");
+            var reader = await db.Users.Include(u => u.FavoriteCategories).SingleAsync(u => u.Id == _currentUser.Id);
+            reader.FavoriteCategories.Add(favorite);
+            db.Posts.Add(new Post { UserId = otherAuthor.Id, BookId = other.Id, Content = "[{\"text\":\"other\"}]" });
+            db.Posts.Add(new Post { UserId = author.Id, BookId = match.Id, Content = "[{\"text\":\"match\"}]" });
+            db.Posts.Add(new Post { UserId = author.Id, BookId = match.Id, Content = "[{\"text\":\"match2\"}]" });
+            await db.SaveChangesAsync();
+            var feed = await services.GetRequiredService<ISender>().Send(new GetFeed(_currentUser.Id, false, Array.Empty<ViewInput>()));
+            Assert.That(feed.Select(x => x.BookId), Is.EqualTo(new[] { match.Id, match.Id, other.Id }));
+        });
+    }
+
+    [Test]
+    public async Task DemoActivityCanBeSeededTwiceWithoutDuplicates()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var manager = services.GetRequiredService<UserManager<AppUser>>();
+            Assert.That((await manager.CreateAsync(new AppUser("Nastya", "nastyaBookActivity@gmail.com") { IsDemo = true })).Succeeded, Is.True);
+            Assert.That((await manager.CreateAsync(new AppUser("Nikita", "nikitaBookActivity@gmail.com") { IsDemo = true })).Succeeded, Is.True);
+            await DbDataCreator.CreateBookAsync(db);
+            var context = (BookActivityContext)db;
+            await DemoActivitySeeder.AddDemoActivityAsync(context);
+            await DemoActivitySeeder.AddDemoActivityAsync(context);
+            Assert.Multiple(() =>
+            {
+                Assert.That(db.Posts.Count(), Is.EqualTo(2));
+                Assert.That(db.BookOpinions.Count(), Is.EqualTo(2));
+                Assert.That(db.BookNotes.Count(), Is.EqualTo(2));
+                Assert.That(db.Subscriptions.Count(), Is.EqualTo(2));
+            });
+        });
+    }
+
+    [Test]
+    public async Task FeedSessionExcludesDeliveredItemsAndNewPostsUntilRefresh()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var author = new AppUser("Writer", "writer@example.com");
+            Assert.That((await services.GetRequiredService<UserManager<AppUser>>().CreateAsync(author)).Succeeded, Is.True);
+            for (var i = 0; i < 25; i++) db.Posts.Add(new Post { UserId = author.Id, Content = "[{\"text\":\"post\"}]" });
+            await db.SaveChangesAsync();
+            var before = DateTime.UtcNow;
+            var mediator = services.GetRequiredService<ISender>();
+            var session = Guid.NewGuid();
+            var first = await mediator.Send(new GetFeed(_currentUser.Id, false, Array.Empty<ViewInput>(), session, before));
+            db.Posts.Add(new Post { UserId = author.Id, Content = "[{\"text\":\"new\"}]", TimeOfCreation = before.AddSeconds(1) });
+            await db.SaveChangesAsync();
+            var invalid = Guid.NewGuid();
+            var previous = first.Select(x => new ViewInput(x.Type, x.Id)).Append(new ViewInput("post", invalid)).ToArray();
+            var second = await mediator.Send(new GetFeed(_currentUser.Id, false, previous, session, before));
+            var retry = await mediator.Send(new GetFeed(_currentUser.Id, false, previous, session, before));
+            Assert.That(first, Has.Count.EqualTo(20));
+            Assert.That(second, Has.Count.EqualTo(5));
+            Assert.That(first.Select(x => x.Id).Intersect(second.Select(x => x.Id)), Is.Empty);
+            Assert.That(retry.Select(x => x.Id), Is.EqualTo(second.Select(x => x.Id)));
+            Assert.That(await db.FeedDeliveries.AnyAsync(d => d.ItemId == invalid), Is.False);
+            Assert.That(second.Any(x => x.Content.Contains("new")), Is.False);
+            Assert.That(await mediator.Send(new MarkFeedViews(_currentUser.Id, new[] { new ViewInput("post", Guid.NewGuid()) })), Is.True);
+            Assert.That(await db.FeedViews.CountAsync(), Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task ProfilePaginationDoesNotShiftWhenPostsAreAddedOrDeleted()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            for (var i = 0; i < 25; i++) db.Posts.Add(new Post { UserId = _currentUser.Id, Content = "[{\"text\":\"post\"}]" });
+            await db.SaveChangesAsync();
+            var mediator = services.GetRequiredService<ISender>();
+            var first = await mediator.Send(new GetPosts(_currentUser.Id));
+            db.Posts.Add(new Post { UserId = _currentUser.Id, Content = "[{\"text\":\"new\"}]" });
+            var deleted = await db.Posts.SingleAsync(p => p.Id == first[0].Id);
+            db.Posts.Remove(deleted);
+            await db.SaveChangesAsync();
+            var last = first[^1];
+            var second = await mediator.Send(new GetPosts(_currentUser.Id, last.CreatedAt, last.Id));
+            Assert.That(second, Has.Count.EqualTo(5));
+            Assert.That(first.Select(p => p.Id).Intersect(second.Select(p => p.Id)), Is.Empty);
+            Assert.That(second.Any(p => p.Content.Contains("new")), Is.False);
+        });
+    }
+}

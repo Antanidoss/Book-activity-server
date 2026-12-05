@@ -9,6 +9,10 @@ namespace BookActivity.Domain.Interfaces
 {
     public interface IDbContext
     {
+        DbSet<Post> Posts { get; set; }
+        DbSet<FeedView> FeedViews { get; set; }
+        DbSet<FeedDelivery> FeedDeliveries { get; set; }
+        DbSet<FeedSession> FeedSessions { get; set; }
         DbSet<ReadingEvent> ReadingEvents
         {
             get; set;

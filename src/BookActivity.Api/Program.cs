@@ -9,6 +9,30 @@ namespace BookActivity.Api
     {
         public static async Task<int> Main(string[] args)
         {
+            if (args.FirstOrDefault() == "--seed-demo-activity")
+            {
+                if (args.Length != 1) return 1;
+                try
+                {
+                    using var host = CreateHostBuilder(Array.Empty<string>()).Build();
+                    if (!host.Services.GetRequiredService<IHostEnvironment>().IsDevelopment() ||
+                        !host.Services.GetRequiredService<IConfiguration>().GetValue<bool>("SeedDemoUsers"))
+                    {
+                        Console.Error.WriteLine("Demo activity is available only in Development with SeedDemoUsers enabled.");
+                        return 1;
+                    }
+                    using var scope = host.Services.CreateScope();
+                    await DemoActivitySeeder.AddDemoActivityAsync(scope.ServiceProvider.GetRequiredService<BookActivityContext>());
+                    Console.WriteLine("Demo activity populated.");
+                    return 0;
+                }
+                catch (Exception exception)
+                {
+                    Console.Error.WriteLine($"Demo activity seed failed: {exception.Message}");
+                    return 1;
+                }
+            }
+
             if (args.FirstOrDefault() == "--import-catalog")
             {
                 if (args.Length != 2)
