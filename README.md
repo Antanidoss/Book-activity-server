@@ -84,11 +84,11 @@ Each integration test creates a uniquely named `BookActivityTest_<id>` PostgreSQ
 
 ## Надёжность и обновление схемы
 
-Изменения прогресса и уведомления используют транзакционную очередь SQL. Перед обновлением существующей установки прочитайте [порядок миграции и ограничения доставки](docs/reliability.md).
+Изменения прогресса и уведомления используют транзакционную очередь SQL. Схема создаётся при создании базы; при её изменении локальную базу необходимо пересоздать. Подробнее об [ограничениях доставки](docs/reliability.md).
 
 ## Отзывы, очередь и Docker
 
-Проверки отзывов, повторные реакции/подписки, миграция 002 и актуальный Docker/CI описаны в [audit-fixes.md](docs/audit-fixes.md). Для существующего Docker-развёртывания сначала выполните описанное резервное копирование: исправление путей томов не переносит старые данные.
+Проверки отзывов, повторные реакции/подписки и актуальный Docker/CI описаны в [audit-fixes.md](docs/audit-fixes.md). Для существующего Docker-развёртывания сначала выполните описанное резервное копирование: исправление путей томов не переносит старые данные.
 
 GitHub Actions runs the solution tests with PostgreSQL on every push and on pull requests targeting `master`.
 
@@ -98,4 +98,4 @@ Reading history is stored in PostgreSQL. Existing MongoDB history is not migrate
 
 Published quotes are stored separately from ordinary notes using `BookNotes.IsQuote`. The book page orders quotes by likes and displays ten per page; profiles show the user's published quotes. Authenticated users can add or remove one like per quote. Ordinary notes are not included in public quote lists.
 
-The database is updated automatically on startup. Existing notes are preserved and classified as ordinary notes because older records do not distinguish notes from quotes.
+The database schema is created on first startup. Recreate the local database after schema changes.

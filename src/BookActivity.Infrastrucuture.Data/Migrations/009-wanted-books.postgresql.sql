@@ -1,1 +1,0 @@
-CREATE TABLE IF NOT EXISTS "WantedBooks" ("UserId" uuid NOT NULL REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE, "BookId" uuid NOT NULL REFERENCES "Books" ("Id") ON DELETE CASCADE, PRIMARY KEY ("UserId", "BookId"));

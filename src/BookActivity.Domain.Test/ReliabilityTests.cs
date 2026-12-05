@@ -249,23 +249,6 @@ public class ReliabilityTests : BaseTest
     }
 
     [Test]
-    public async Task MigrationUpgradesLegacySchemaAndIsRepeatable()
-    {
-        await WithServicesAsync(async (services, db) =>
-        {
-            var book = await DbDataCreator.CreateBookAsync(db);
-            await db.Database.ExecuteSqlRawAsync("DROP TABLE \"OutboxMessages\"");
-            var context = (BookActivityContext)db;
-            await SchemaMigrations.ApplyAsync(context);
-            await SchemaMigrations.ApplyAsync(context);
-            Assert.That(await db.Books.AnyAsync(b => b.Id == book.Id), Is.True);
-            db.OutboxMessages.Add(OutboxMessage.Create(new RemoveActiveBookEvent(Guid.NewGuid(), _currentUser.Id)));
-            await db.SaveChangesAsync();
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
-        });
-    }
-
-    [Test]
     public async Task DatesPreserveHistoricalCreationAndRefreshEveryUpdate()
     {
         await WithServicesAsync(async (services, db) =>
