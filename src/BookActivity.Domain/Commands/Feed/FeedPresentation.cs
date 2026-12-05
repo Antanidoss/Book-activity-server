@@ -26,11 +26,13 @@ internal static class FeedPresentation
         foreach (var item in items)
         {
             item.AvatarDataBase64 = byUser.GetValueOrDefault(item.UserId);
-            if (item.Type != "post") continue;
+            if (item.Type != "post")
+                continue;
             var ids = (item.BookId.HasValue ? new[] { item.BookId.Value } : Array.Empty<Guid>())
                 .Concat(links.Where(p => p.PostId == item.Id).Select(p => p.BookId)).Distinct();
             item.Books = ids.Where(byId.ContainsKey).Select(id => byId[id]).ToArray();
         }
+
         return items;
     }
 }

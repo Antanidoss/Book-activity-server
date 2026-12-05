@@ -17,7 +17,10 @@ namespace BookActivity.Infrastructure.Data.EF
 {
     public sealed class BookActivityContext : IdentityDbContext<AppUser, AppRole, Guid>, IDbContext
     {
-        public DbSet<PostBook> PostBooks { get; set; }
+        public DbSet<PostBook> PostBooks
+        {
+            get; set;
+        }
         public DbSet<Post> Posts
         {
             get; set;
