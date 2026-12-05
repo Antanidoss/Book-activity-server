@@ -9,6 +9,7 @@ namespace BookActivity.Domain.Interfaces
 {
     public interface IDbContext
     {
+        DbSet<PostBook> PostBooks { get; set; }
         DbSet<Post> Posts
         {
             get; set;

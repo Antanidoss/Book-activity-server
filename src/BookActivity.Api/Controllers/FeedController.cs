@@ -12,7 +12,7 @@ namespace BookActivity.Api.Controllers;
 public sealed class FeedController(ISender mediator) : ControllerBase
 {
     public sealed record FeedInput(bool Seen, ViewInput[] Exclude, Guid? SessionId, DateTime? Before);
-    public sealed record PostInput(string Content, Guid? BookId);
+    public sealed record PostInput(string Content, Guid? BookId, Guid[] BookIds);
 
     [HttpGet("guest")]
     [AllowAnonymous]
@@ -58,7 +58,7 @@ public sealed class FeedController(ISender mediator) : ControllerBase
 
     [HttpPost("posts")]
     public async Task<IActionResult> Create(PostInput input, [FromServices] CurrentUser user, CancellationToken ct) =>
-        await mediator.Send(new CreatePost(user.Id, input.Content, input.BookId), ct) ? NoContent() : BadRequest();
+        await mediator.Send(new CreatePost(user.Id, input.Content, input.BookId, input.BookIds), ct) ? NoContent() : BadRequest();
 
     [HttpDelete("posts/{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, [FromServices] CurrentUser user, CancellationToken ct) =>

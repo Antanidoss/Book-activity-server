@@ -13,6 +13,29 @@ namespace BookActivity.Domain.Test;
 public class FeedTests : BaseTest
 {
     [Test]
+    public async Task PostsPreserveMultipleBooksAndShowCoversAndAuthorAvatar()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var author = new AppUser("Writer", new byte[] { 1, 2 }, "writer@example.com");
+            Assert.That((await services.GetRequiredService<UserManager<AppUser>>().CreateAsync(author)).Succeeded, Is.True);
+            var first = await DbDataCreator.CreateBookAsync(db, title: "First", imageData: new byte[] { 3 }, categoryIds: Array.Empty<Guid>(), authorIds: Array.Empty<Guid>());
+            var second = await DbDataCreator.CreateBookAsync(db, title: "Second", imageData: new byte[] { 4 }, categoryIds: Array.Empty<Guid>(), authorIds: Array.Empty<Guid>());
+            var mediator = services.GetRequiredService<ISender>();
+            Assert.That(await mediator.Send(new CreatePost(author.Id, "[{\"text\":\"Books\"}]", null, new[] { first.Id, second.Id })), Is.True);
+            Assert.That(await mediator.Send(new CreatePost(author.Id, "[{\"text\":\"Invalid\"}]", null, new[] { Guid.NewGuid() })), Is.False);
+            var id = await db.Posts.Select(p => p.Id).SingleAsync();
+            var post = await mediator.Send(new GetPost(id));
+            Assert.That(post.AvatarDataBase64, Is.EqualTo(Convert.ToBase64String(new byte[] { 1, 2 })));
+            Assert.That(post.Books.Select(b => b.Id), Is.EquivalentTo(new[] { first.Id, second.Id }));
+            Assert.That(post.Books.Single(b => b.Id == first.Id).ImageDataBase64, Is.EqualTo(Convert.ToBase64String(new byte[] { 3 })));
+            Assert.That((await mediator.Send(new GetGuestFeed(null, null, null))).Single(p => p.Id == id).Books, Has.Count.EqualTo(2));
+            Assert.That((await mediator.Send(new GetPosts(author.Id))).Single().Books, Has.Count.EqualTo(2));
+            Assert.That(await mediator.Send(new CreatePost(author.Id, "[{\"text\":\"Legacy\"}]", first.Id)), Is.True);
+            Assert.That((await mediator.Send(new GetPosts(author.Id))).Single(p => p.Content.Contains("Legacy")).Books.Single().Id, Is.EqualTo(first.Id));
+        });
+    }
+    [Test]
     public async Task GuestFeedPagesPublicActivityWithoutSavingViews()
     {
         await WithServicesAsync(async (services, db) =>

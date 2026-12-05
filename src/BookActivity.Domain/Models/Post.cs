@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using BookActivity.Domain.Core;
 
 namespace BookActivity.Domain.Models;
 
 public sealed class Post : BaseEntity
 {
+    public ICollection<PostBook> Books { get; set; } = new List<PostBook>();
     public Guid UserId
     {
         get; set;

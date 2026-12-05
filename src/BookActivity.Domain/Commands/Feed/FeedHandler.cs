@@ -62,21 +62,33 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
         }
         public FeedItem ToItem() => new(Type, Id, UserId, UserName, Content, CreatedAt, BookId, BookTitle, Following, Relevant, Grade);
     }
-    public async Task<IReadOnlyList<FeedItem>> Handle(GetPosts request, CancellationToken ct) =>
-        await db.Posts.AsNoTracking().Where(p => p.UserId == request.UserId && (!request.Before.HasValue || p.TimeOfCreation < request.Before || (p.TimeOfCreation == request.Before && p.Id.CompareTo(request.AfterId.Value) > 0))).OrderByDescending(p => p.TimeOfCreation).ThenBy(p => p.Id).Take(20)
+    public async Task<IReadOnlyList<FeedItem>> Handle(GetPosts request, CancellationToken ct)
+    {
+        var items = await db.Posts.AsNoTracking().Where(p => p.UserId == request.UserId && (!request.Before.HasValue || p.TimeOfCreation < request.Before || (p.TimeOfCreation == request.Before && p.Id.CompareTo(request.AfterId.Value) > 0))).OrderByDescending(p => p.TimeOfCreation).ThenBy(p => p.Id).Take(20)
             .Select(p => new FeedItem("post", p.Id, p.UserId, p.User.UserName, p.Content, p.TimeOfCreation, p.BookId, p.Book.Title, false, false, null)).ToListAsync(ct);
+        return await FeedPresentation.PopulateAsync(db, items, ct);
+    }
 
-    public async Task<FeedItem> Handle(GetPost request, CancellationToken ct) =>
-        await db.Posts.AsNoTracking().Where(p => p.Id == request.Id)
+    public async Task<FeedItem> Handle(GetPost request, CancellationToken ct)
+    {
+        var item = await db.Posts.AsNoTracking().Where(p => p.Id == request.Id)
             .Select(p => new FeedItem("post", p.Id, p.UserId, p.User.UserName, p.Content, p.TimeOfCreation, p.BookId, p.Book.Title, false, false, null)).SingleOrDefaultAsync(ct);
+        if (item == null) return null;
+        await FeedPresentation.PopulateAsync(db, new[] { item }, ct);
+        return item;
+    }
 
     public async Task<bool> Handle(CreatePost request, CancellationToken ct)
     {
         if (!new CreatePostValidation().Validate(request).IsValid)
             return false;
-        if (request.BookId.HasValue && !await db.Books.AnyAsync(b => b.Id == request.BookId, ct))
+        if (request.BookIds?.Length > 20) return false;
+        var ids = (request.BookIds ?? Array.Empty<Guid>()).Concat(request.BookId.HasValue ? new[] { request.BookId.Value } : Array.Empty<Guid>()).Distinct().ToArray();
+        if (ids.Length > 20 || ids.Contains(Guid.Empty) || await db.Books.CountAsync(b => ids.Contains(b.Id), ct) != ids.Length)
             return false;
-        db.Posts.Add(new Post { UserId = request.UserId, Content = request.Content, BookId = request.BookId });
+        var post = new Post { UserId = request.UserId, Content = request.Content, BookId = ids.Length > 0 ? ids[0] : null };
+        foreach (var id in ids.Skip(1)) post.Books.Add(new PostBook { PostId = post.Id, BookId = id });
+        db.Posts.Add(post);
         await db.SaveChangesAsync(ct);
         return true;
     }
@@ -163,7 +175,7 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
                 BookId = p.BookId,
                 BookTitle = p.Book.Title,
                 Following = follows.Contains(p.UserId),
-                Relevant = p.BookId.HasValue && relevant.Contains(p.BookId.Value)
+                Relevant = (p.BookId.HasValue && relevant.Contains(p.BookId.Value)) || p.Books.Any(b => relevant.Contains(b.BookId))
             });
         var reviews = db.BookOpinions.AsNoTracking().Where(p => p.UserId != request.UserId && (!request.Before.HasValue || p.TimeOfCreation <= request.Before) && !excludedReviews.Contains(p.Id) &&
             (!request.SessionId.HasValue || !db.FeedDeliveries.Any(d => d.UserId == request.UserId && d.SessionId == request.SessionId && d.ItemType == "review" && d.ItemId == p.Id)) &&
@@ -224,6 +236,6 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
             await transaction.CommitAsync(ct);
         }
 
-        return result;
+        return await FeedPresentation.PopulateAsync(db, result, ct);
     }
 }

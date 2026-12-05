@@ -17,6 +17,7 @@ namespace BookActivity.Infrastructure.Data.EF
 {
     public sealed class BookActivityContext : IdentityDbContext<AppUser, AppRole, Guid>, IDbContext
     {
+        public DbSet<PostBook> PostBooks { get; set; }
         public DbSet<Post> Posts
         {
             get; set;
@@ -165,6 +166,9 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<Post>().Property(p => p.Content).HasMaxLength(30000).IsRequired();
             builder.Entity<Post>().HasOne(p => p.User).WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<Post>().HasOne(p => p.Book).WithMany().HasForeignKey(p => p.BookId).OnDelete(DeleteBehavior.SetNull);
+            builder.Entity<PostBook>().HasKey(p => new { p.PostId, p.BookId });
+            builder.Entity<PostBook>().HasOne(p => p.Post).WithMany(p => p.Books).HasForeignKey(p => p.PostId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<PostBook>().HasOne(p => p.Book).WithMany().HasForeignKey(p => p.BookId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<FeedView>().HasKey(v => new { v.UserId, v.ItemType, v.ItemId });
             builder.Entity<FeedView>().Property(v => v.ItemType).HasMaxLength(10);
             builder.Entity<FeedView>().HasOne<AppUser>().WithMany().HasForeignKey(v => v.UserId).OnDelete(DeleteBehavior.Cascade);

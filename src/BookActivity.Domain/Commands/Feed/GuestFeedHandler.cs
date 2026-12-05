@@ -28,6 +28,7 @@ internal sealed class GuestFeedHandler(IDbContext db) : IRequestHandler<GetGuest
             (p.TimeOfCreation == request.Before && (p.Id.CompareTo(request.AfterId.Value) > 0 || (p.Id == request.AfterId && quoteTie)))))
             .OrderByDescending(p => p.TimeOfCreation).ThenBy(p => p.Id).Take(20)
             .Select(p => new FeedItem("quote", p.Id, p.ActiveBook.UserId, p.ActiveBook.User.UserName, p.Note, p.TimeOfCreation, p.ActiveBook.BookId, p.ActiveBook.Book.Title, false, false, null)).ToListAsync(ct);
-        return posts.Concat(reviews).Concat(quotes).OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).ThenBy(p => p.Type, StringComparer.Ordinal).Take(20).ToList();
+        var items = posts.Concat(reviews).Concat(quotes).OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).ThenBy(p => p.Type, StringComparer.Ordinal).Take(20).ToList();
+        return await FeedPresentation.PopulateAsync(db, items, ct);
     }
 }
