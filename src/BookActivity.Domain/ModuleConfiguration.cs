@@ -4,6 +4,7 @@ using BookActivity.Domain.Commands.ActiveBookCommands;
 using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
 using BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook;
 using BookActivity.Domain.Commands.ActiveBookCommands.UpdateActiveBook;
+using BookActivity.Domain.Commands.AppUserCommands;
 using BookActivity.Domain.Commands.AppUserCommands.AddAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.Logout;
 using BookActivity.Domain.Commands.AppUserCommands.SubscribeAppUser;
@@ -60,6 +61,7 @@ namespace BookActivity.Domain
 
         private void ConfigureCommandHandlers(IServiceCollection services)
         {
+            services.AddScoped<IRequestHandler<SetWantedBook, bool>, SetWantedBookHandler>();
             services.AddScoped<IRequestHandler<SetFavoriteCategories, bool>, SetFavoriteCategoriesHandler>();
             services.AddScoped<IRequestHandler<CreateCategoryCommand, CategoryResult>, CreateCategoryCommandHandler>();
             services.AddScoped<IRequestHandler<ListReaderNotes, ReaderNoteResult>, ReaderNoteHandler>();

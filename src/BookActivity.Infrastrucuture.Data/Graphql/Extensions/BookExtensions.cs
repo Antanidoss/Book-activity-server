@@ -16,6 +16,10 @@ public sealed class BookExtensions
         [Service] IServiceProvider services, CancellationToken ct) =>
         (await loader.LoadAsync(new BookSummaryKey(book.Id, services.GetService<CurrentUser>()?.Id), ct)).IsActive;
 
+    public async Task<bool> GetIsWanted([Parent(requires: nameof(Book.Id))] Book book, BookSummaryDataLoader loader,
+        [Service] IServiceProvider services, CancellationToken ct) =>
+        (await loader.LoadAsync(new BookSummaryKey(book.Id, services.GetService<CurrentUser>()?.Id), ct)).IsWanted;
+
     [BindMember(nameof(Book.ImageData))]
     public string GetImageDataBase64([Parent] Book book) =>
         book.ImageData == null ? null : Convert.ToBase64String(book.ImageData);

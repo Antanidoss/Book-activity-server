@@ -23,6 +23,11 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
             return mediator.Send(new SearchBooks(averageRatingFrom, averageRatingTo));
         }
 
+        [UseOffsetPaging(IncludeTotalCount = true)]
+        [UseProjection]
+        public Task<IQueryable<Book>> GetWantedBooks([Service] ISender mediator, Guid userId) =>
+            mediator.Send(new SearchWantedBooks(userId));
+
         [UseProjection]
         public IQueryable<Book> GetBookById([Service] BookActivityContext context, Guid bookId)
         {

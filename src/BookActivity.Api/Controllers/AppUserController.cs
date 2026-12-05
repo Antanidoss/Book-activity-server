@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Validations;
+using BookActivity.Domain.Commands.AppUserCommands;
 using BookActivity.Domain.Commands.AppUserCommands.AddAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.Logout;
 using BookActivity.Domain.Commands.AppUserCommands.FavoriteCategories;
@@ -88,6 +89,14 @@ namespace BookActivity.Api.Controllers
 
             CommonValidator.ThrowExceptionIfEmpty(updateUserModel.UserId, nameof(updateUserModel.UserId));
             return (await _mediator.SendCommandAsync(_mapper.Map<UpdateAppUserCommand>(updateUserModel))).ToActionResult();
+        }
+
+        [HttpPut("wanted-books/{bookId}")]
+        [Authorize]
+        public async Task<IActionResult> SetWantedBook(Guid bookId, [FromBody] bool wanted, [FromServices] MediatR.ISender mediator, CancellationToken cancellationToken)
+        {
+            var updated = await mediator.Send(new SetWantedBook(_currentUser.Id, bookId, wanted), cancellationToken);
+            return updated ? NoContent() : BadRequest();
         }
 
         [HttpPut("favorite-categories")]

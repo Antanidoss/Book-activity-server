@@ -12,11 +12,12 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries;
 internal sealed record SearchBooks(int MinimumRating, int MaximumRating) : IRequest<IQueryable<Book>>;
 internal sealed record SearchUsers(string Name, string CompletedBook) : IRequest<IQueryable<AppUser>>;
 internal sealed record SearchActiveBooks(Guid UserId, bool WithFullRead, bool? Completed) : IRequest<IQueryable<ActiveBook>>;
+internal sealed record SearchWantedBooks(Guid UserId) : IRequest<IQueryable<Book>>;
 internal sealed record SearchFollowUsers(Guid UserId, bool Followers) : IRequest<IQueryable<AppUser>>;
 
 internal sealed class CatalogQueryHandlers(BookActivityContext context) : IRequestHandler<SearchBooks, IQueryable<Book>>,
     IRequestHandler<SearchUsers, IQueryable<AppUser>>, IRequestHandler<SearchActiveBooks, IQueryable<ActiveBook>>,
-    IRequestHandler<SearchFollowUsers, IQueryable<AppUser>>
+    IRequestHandler<SearchFollowUsers, IQueryable<AppUser>>, IRequestHandler<SearchWantedBooks, IQueryable<Book>>
 {
     public Task<IQueryable<Book>> Handle(SearchBooks request, CancellationToken cancellationToken)
     {
@@ -58,6 +59,9 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
 
         return Task.FromResult(query);
     }
+
+    public Task<IQueryable<Book>> Handle(SearchWantedBooks request, CancellationToken cancellationToken) =>
+        Task.FromResult(context.Users.Where(u => u.Id == request.UserId).SelectMany(u => u.WantedBooks).OrderBy(b => b.Id).AsQueryable());
 
     public Task<IQueryable<AppUser>> Handle(SearchFollowUsers request, CancellationToken cancellationToken)
     {

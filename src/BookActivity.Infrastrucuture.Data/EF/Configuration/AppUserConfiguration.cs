@@ -44,6 +44,9 @@ namespace BookActivity.Infrastructure.Data.EF.Configuration
                .HasForeignKey(l => l.UserId);
 
             builder.HasMany(u => u.FavoriteCategories).WithMany();
+            builder.HasMany(u => u.WantedBooks).WithMany().UsingEntity("WantedBooks",
+                r => r.HasOne(typeof(Book)).WithMany().HasForeignKey("BookId").OnDelete(DeleteBehavior.Cascade),
+                l => l.HasOne(typeof(AppUser)).WithMany().HasForeignKey("UserId").OnDelete(DeleteBehavior.Cascade));
 
             builder.Property(u => u.Description).HasMaxLength(100);
         }

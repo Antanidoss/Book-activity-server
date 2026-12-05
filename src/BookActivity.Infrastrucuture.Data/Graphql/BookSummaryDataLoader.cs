@@ -12,7 +12,7 @@ using MediatR;
 namespace BookActivity.Infrastructure.Data.Graphql;
 
 public readonly record struct BookSummaryKey(Guid BookId, Guid? UserId);
-public sealed record BookSummary(float Rating, int Opinions, bool IsActive, bool HasOpinion);
+public sealed record BookSummary(float Rating, int Opinions, bool IsActive, bool HasOpinion, bool IsWanted);
 internal sealed record GetBookSummaries(IReadOnlyList<BookSummaryKey> Keys) : IRequest<IReadOnlyDictionary<BookSummaryKey, BookSummary>>;
 
 public sealed class BookSummaryDataLoader(IBatchScheduler scheduler, IServiceScopeFactory scopes)
@@ -43,7 +43,8 @@ internal sealed class GetBookSummariesHandler(BookActivityContext db) : IRequest
                     b.BookOpinions.Select(o => (float?)o.Grade).Average() ?? 0,
                     b.BookOpinions.Count,
                     userId != null && b.ActiveBooks.Any(a => a.UserId == userId),
-                    userId != null && b.BookOpinions.Any(o => o.UserId == userId))
+                    userId != null && b.BookOpinions.Any(o => o.UserId == userId),
+                    userId != null && db.Users.Any(u => u.Id == userId && u.WantedBooks.Any(w => w.Id == b.Id)))
             }).ToListAsync(cancellationToken);
             foreach (var summary in summaries)
                 result[new(summary.Id, userId)] = summary.Summary;
