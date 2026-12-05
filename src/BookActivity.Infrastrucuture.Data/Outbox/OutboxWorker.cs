@@ -16,7 +16,8 @@ internal sealed class OutboxWorker(IServiceScopeFactory scopes, ILogger<OutboxWo
             try
             {
                 using var scope = scopes.CreateScope();
-                var count = await scope.ServiceProvider.GetRequiredService<OutboxDispatcher>().DispatchAsync(stoppingToken);
+                var count = await scope.ServiceProvider.GetRequiredService<OutboxDispatcher>()
+                    .DispatchAsync(stoppingToken);
                 if (count == 100)
                     continue;
             }

@@ -27,7 +27,8 @@ public sealed class TrustedOriginMiddleware
         var method = context.Request.Method;
         var unsafeRequest = !HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method);
         var webSocket = string.Equals(context.Request.Headers.Upgrade, "websocket", StringComparison.OrdinalIgnoreCase);
-        if ((unsafeRequest || webSocket) && !string.Equals(context.Request.Headers.Origin, _origin, StringComparison.OrdinalIgnoreCase))
+        if ((unsafeRequest || webSocket)
+            && !string.Equals(context.Request.Headers.Origin, _origin, StringComparison.OrdinalIgnoreCase))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;

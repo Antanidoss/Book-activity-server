@@ -8,7 +8,8 @@ using System.Threading.Tasks;
 
 namespace BookActivity.Domain.Commands.BookOpinionCommads.AddBookOpinion;
 
-internal sealed class AddBookOpinionCommandHandler(IDbContext db) : IRequestHandler<AddBookOpinionCommand, ValidationResult>
+internal sealed class AddBookOpinionCommandHandler(IDbContext db) : IRequestHandler<AddBookOpinionCommand,
+    ValidationResult>
 {
     public async Task<ValidationResult> Handle(AddBookOpinionCommand request, CancellationToken cancellationToken)
     {
@@ -18,7 +19,8 @@ internal sealed class AddBookOpinionCommandHandler(IDbContext db) : IRequestHand
         await db.AcquireLockAsync($"opinion:{request.BookId}:{request.UserId}", cancellationToken);
         if (!await db.Books.AnyAsync(b => b.Id == request.BookId, cancellationToken))
             return new(new[] { new ValidationFailure(nameof(request.BookId), "Book not found.") });
-        var existing = await db.BookOpinions.FirstOrDefaultAsync(o => o.BookId == request.BookId && o.UserId == request.UserId, cancellationToken);
+        var existing = await db.BookOpinions.FirstOrDefaultAsync(
+            o => o.BookId == request.BookId && o.UserId == request.UserId, cancellationToken);
         if (existing != null)
             return existing.Grade == request.Grade && existing.Description == request.Descriptions
                 ? new() : new(new[] { new ValidationFailure("", "You already reviewed this book.") });

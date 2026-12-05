@@ -36,7 +36,9 @@ namespace BookActivity.Domain.Models
             get; set;
         }
 
-        public Book(string title, string description, byte[] imageData, IEnumerable<BookAuthor> bookAuthors, params BookCategory[] bookCategories)
+        public Book(
+            string title, string description, byte[] imageData, IEnumerable<BookAuthor> bookAuthors,
+            params BookCategory[] bookCategories)
         {
             Title = title;
             Description = description;

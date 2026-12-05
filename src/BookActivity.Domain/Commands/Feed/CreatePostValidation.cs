@@ -5,6 +5,8 @@ namespace BookActivity.Domain.Commands.Feed;
 
 public sealed class CreatePostValidation : AbstractValidator<CreatePost>
 {
+    private const string TextProperty = "text";
+
     public CreatePostValidation()
     {
         RuleFor(request => request.Content)
@@ -22,12 +24,15 @@ public sealed class CreatePostValidation : AbstractValidator<CreatePost>
             var hasText = false;
             foreach (var part in json.RootElement.EnumerateArray())
             {
-                if (part.ValueKind != JsonValueKind.Object || !part.TryGetProperty("text", out var text) || text.ValueKind != JsonValueKind.String)
+                if (part.ValueKind != JsonValueKind.Object ||
+                    !part.TryGetProperty(TextProperty, out var text) || text.ValueKind != JsonValueKind.String)
                     return false;
 
                 hasText |= !string.IsNullOrWhiteSpace(text.GetString());
                 foreach (var property in part.EnumerateObject())
-                    if (property.Name != "text" && ((property.Name != "bold" && property.Name != "italic") || property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
+                    if (property.Name != TextProperty &&
+                        ((property.Name != "bold" && property.Name != "italic") ||
+                         property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
                         return false;
             }
 

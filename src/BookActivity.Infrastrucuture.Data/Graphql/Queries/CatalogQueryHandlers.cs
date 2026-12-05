@@ -9,13 +9,8 @@ using MediatR;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries;
 
-internal sealed record SearchBooks(int MinimumRating, int MaximumRating) : IRequest<IQueryable<Book>>;
-internal sealed record SearchUsers(string Name, string CompletedBook) : IRequest<IQueryable<AppUser>>;
-internal sealed record SearchActiveBooks(Guid UserId, bool WithFullRead, bool? Completed) : IRequest<IQueryable<ActiveBook>>;
-internal sealed record SearchWantedBooks(Guid UserId) : IRequest<IQueryable<Book>>;
-internal sealed record SearchFollowUsers(Guid UserId, bool Followers) : IRequest<IQueryable<AppUser>>;
-
-internal sealed class CatalogQueryHandlers(BookActivityContext context) : IRequestHandler<SearchBooks, IQueryable<Book>>,
+internal sealed class CatalogQueryHandlers(BookActivityContext context) : IRequestHandler<SearchBooks,
+    IQueryable<Book>>,
     IRequestHandler<SearchUsers, IQueryable<AppUser>>, IRequestHandler<SearchActiveBooks, IQueryable<ActiveBook>>,
     IRequestHandler<SearchFollowUsers, IQueryable<AppUser>>, IRequestHandler<SearchWantedBooks, IQueryable<Book>>
 {
@@ -40,7 +35,8 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
         if (!string.IsNullOrWhiteSpace(request.CompletedBook))
         {
             var search = request.CompletedBook.Trim().ToLower();
-            users = users.Where(u => u.ActiveBooks.Any(b => b.ReadingFraction >= 1 && b.Book.Title.ToLower().Contains(search)));
+            users = users.Where(u => u.ActiveBooks.Any(b => b.ReadingFraction >= 1
+                && b.Book.Title.ToLower().Contains(search)));
         }
 
         return Task.FromResult(users);
@@ -61,13 +57,16 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
     }
 
     public Task<IQueryable<Book>> Handle(SearchWantedBooks request, CancellationToken cancellationToken) =>
-        Task.FromResult(context.Users.Where(u => u.Id == request.UserId).SelectMany(u => u.WantedBooks).OrderBy(b => b.Id).AsQueryable());
+        Task.FromResult(context.Users.Where(u => u.Id == request.UserId).SelectMany(u => u.WantedBooks)
+            .OrderBy(b => b.Id).AsQueryable());
 
     public Task<IQueryable<AppUser>> Handle(SearchFollowUsers request, CancellationToken cancellationToken)
     {
         var users = request.Followers
-            ? context.Subscriptions.Where(s => s.SubscribedUserId == request.UserId).Select(s => s.UserWhoSubscribed).OrderBy(u => u.Id)
-            : context.Subscriptions.Where(s => s.UserIdWhoSubscribed == request.UserId).Select(s => s.SubscribedUser).OrderBy(u => u.Id);
+            ? context.Subscriptions.Where(s => s.SubscribedUserId == request.UserId).Select(s => s.UserWhoSubscribed)
+                .OrderBy(u => u.Id)
+            : context.Subscriptions.Where(s => s.UserIdWhoSubscribed == request.UserId).Select(s => s.SubscribedUser)
+                .OrderBy(u => u.Id);
         return Task.FromResult<IQueryable<AppUser>>(users);
     }
 }

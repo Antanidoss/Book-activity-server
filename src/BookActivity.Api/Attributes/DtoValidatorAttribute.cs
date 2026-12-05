@@ -21,7 +21,8 @@ public sealed class DtoValidatorAttribute : Attribute, IActionFilter
         }
 
         var errors = new List<string>();
-        foreach (var parameter in context.ActionDescriptor.Parameters.Where(p => typeof(BaseDto).IsAssignableFrom(p.ParameterType)))
+        foreach (var parameter in context.ActionDescriptor.Parameters
+            .Where(p => typeof(BaseDto).IsAssignableFrom(p.ParameterType)))
         {
             if (!context.ActionArguments.TryGetValue(parameter.Name, out var value) || value is not BaseDto dto)
                 errors.Add($"{parameter.Name} is required.");

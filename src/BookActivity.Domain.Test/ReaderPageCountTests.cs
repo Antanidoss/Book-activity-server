@@ -44,7 +44,7 @@ public class ReaderPageCountTests : BaseTest
             Assert.That(await db.ReadingEvents.CountAsync(), Is.Zero);
 
             Assert.That(await new ReaderPositionController(sender, _currentUser).Put(active.Id,
-                new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:11", .55, 11), default), Is.InstanceOf<OkObjectResult>());
+                new PositionUpdate(file.Version, file.PositionVersion, "page:11", .55, 11), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
             var progress = await db.ReadingEvents.SingleAsync(message => message.ProgressDelta.HasValue);
             Assert.That(progress.ProgressDelta, Is.EqualTo(.05).Within(.00001));
@@ -138,7 +138,7 @@ public class ReaderPageCountTests : BaseTest
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
             var controller = new ReaderPositionController(services.GetRequiredService<MediatR.ISender>(), _currentUser);
-            Assert.That(await controller.Put(active.Id, new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "epubcfi(/6/2)", .6), default), Is.InstanceOf<OkObjectResult>());
+            Assert.That(await controller.Put(active.Id, new PositionUpdate(file.Version, file.PositionVersion, "epubcfi(/6/2)", .6), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
             var result = await db.ActiveBooks.SingleAsync();
             Assert.That(result.TotalNumberPages, Is.Null);
@@ -177,7 +177,7 @@ public class ReaderPageCountTests : BaseTest
             Assert.That(await new ReaderFileController(sender, _currentUser).Upload(active.Id, upload, default), Is.InstanceOf<OkObjectResult>());
             var file = await db.ReaderFiles.AsNoTracking().SingleAsync();
             Assert.That(await new ReaderPositionController(sender, _currentUser).Put(active.Id,
-                new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "epubcfi(/6/2)", .6, page), default), Is.InstanceOf<OkObjectResult>());
+                new PositionUpdate(file.Version, file.PositionVersion, "epubcfi(/6/2)", .6, page), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
             var result = await db.ActiveBooks.SingleAsync();
             Assert.That(result.NumberPagesRead, Is.EqualTo(10));

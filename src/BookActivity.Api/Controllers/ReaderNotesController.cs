@@ -11,7 +11,6 @@ namespace BookActivity.Api.Controllers;
 [Route("api/reader/{activeBookId:guid}/notes")]
 public sealed class ReaderNotesController(ISender mediator, CurrentUser user) : ControllerBase
 {
-    public sealed record NoteInput(string Text, Guid? FileVersion, string Position, Guid? Version = null);
 
     [HttpGet]
     public async Task<IActionResult> List(Guid activeBookId, CancellationToken ct)
@@ -35,13 +34,15 @@ public sealed class ReaderNotesController(ISender mediator, CurrentUser user) : 
     }
 
     [HttpDelete("{noteId:guid}")]
-    public async Task<IActionResult> Delete(Guid activeBookId, Guid noteId, [FromQuery] Guid? version, CancellationToken ct)
+    public async Task<IActionResult> Delete(Guid activeBookId, Guid noteId, [FromQuery] Guid? version,
+        CancellationToken ct)
     {
         var result = await mediator.Send(new DeleteReaderNote(activeBookId, user.Id, noteId, version), ct);
         return result.Status == ReaderNoteStatus.Ok ? NoContent() : Error(result.Status);
     }
 
-    private static ReaderNoteInput ToInput(NoteInput input) => input == null ? null : new(input.Text, input.FileVersion, input.Position, input.Version);
+    private static ReaderNoteInput ToInput(NoteInput input) =>
+        input == null ? null : new(input.Text, input.FileVersion, input.Position, input.Version);
 
     private IActionResult Error(ReaderNoteStatus status) => status switch
     {

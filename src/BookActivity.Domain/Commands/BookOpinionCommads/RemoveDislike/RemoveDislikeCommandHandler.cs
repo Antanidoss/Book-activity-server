@@ -6,7 +6,8 @@ using System.Threading.Tasks;
 
 namespace BookActivity.Domain.Commands.BookOpinionCommads.RemoveDislike;
 
-internal sealed class RemoveDislikeCommandHandler(IDbContext db) : IRequestHandler<RemoveDislikeCommand, ValidationResult>
+internal sealed class RemoveDislikeCommandHandler(IDbContext db) : IRequestHandler<RemoveDislikeCommand,
+    ValidationResult>
 {
     public Task<ValidationResult> Handle(RemoveDislikeCommand request, CancellationToken cancellationToken) =>
         BookOpinionReaction.ChangeAsync(db, request.BookId, request.UserIdOpinion, request.UserIdWhoDislike,

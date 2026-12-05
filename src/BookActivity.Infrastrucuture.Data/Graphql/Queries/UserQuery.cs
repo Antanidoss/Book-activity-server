@@ -18,7 +18,8 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseOffsetPaging(IncludeTotalCount = true)]
         [UseFiltering]
         [UseSorting]
-        public Task<IQueryable<AppUser>> GetUsers([Service] ISender mediator, string name = null, string completedBook = null)
+        public Task<IQueryable<AppUser>> GetUsers([Service] ISender mediator, string name = null,
+            string completedBook = null)
         {
             return mediator.Send(new SearchUsers(name, completedBook));
         }

@@ -18,7 +18,8 @@ namespace BookActivity.Domain.Events.AppUserEvents
             get; set;
         }
 
-        public SubscribeAppUserEvent(Guid subscribedUserId, Guid userIdWhoSubscribed, string userNameWhoSubscribed) : base(subscribedUserId)
+        public SubscribeAppUserEvent(Guid subscribedUserId, Guid userIdWhoSubscribed,
+            string userNameWhoSubscribed) : base(subscribedUserId)
         {
             SubscribedUserId = subscribedUserId;
             UserIdWhoSubscribed = userIdWhoSubscribed;

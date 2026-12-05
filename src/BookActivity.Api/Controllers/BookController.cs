@@ -23,7 +23,8 @@ namespace BookActivity.Api.Controllers
         private readonly IMediatorHandler _mediator;
         private readonly IMapper _mapper;
 
-        public BookController(IMediatorHandler mediator, IMapper mapper, [FromServices] CurrentUser currentUser = null) : base(currentUser)
+        public BookController(IMediatorHandler mediator, IMapper mapper,
+            [FromServices] CurrentUser currentUser = null) : base(currentUser)
         {
             _mediator = mediator;
             _mapper = mapper;

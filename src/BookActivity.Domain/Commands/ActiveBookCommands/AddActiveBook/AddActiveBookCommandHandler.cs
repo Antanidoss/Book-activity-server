@@ -24,7 +24,8 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook
             if (!request.IsValid())
                 return request.ValidationResult;
 
-            ActiveBook activeBook = new(request.TotalNumberPages, request.NumberPagesRead, request.BookId, request.UserId);
+            ActiveBook activeBook = new(request.TotalNumberPages, request.NumberPagesRead, request.BookId,
+                request.UserId);
 
             if (request.Completed)
                 activeBook.ReadingFraction = 1;

@@ -18,12 +18,14 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseOffsetPaging(IncludeTotalCount = true)]
         [UseFiltering]
         [UseSorting]
-        public IQueryable<Notification> GetNotifications([FromServices] BookActivityContext context, [FromServices] IServiceProvider serviceProvider)
+        public IQueryable<Notification> GetNotifications(
+            [FromServices] BookActivityContext context, [FromServices] IServiceProvider serviceProvider)
         {
             var curUser = serviceProvider.GetService<CurrentUser>();
 
             if (curUser == null)
-                throw new GraphQLException(ErrorBuilder.New().SetMessage("Sign in to continue.").SetCode("UNAUTHENTICATED").Build());
+                throw new GraphQLException(ErrorBuilder.New()
+                    .SetMessage("Sign in to continue.").SetCode("UNAUTHENTICATED").Build());
 
             return context.Notifications.Include(n => n.FromUser).Where(n => n.ToUserId == curUser.Id);
         }

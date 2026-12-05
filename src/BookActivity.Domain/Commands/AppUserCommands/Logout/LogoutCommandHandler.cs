@@ -6,7 +6,8 @@ using Microsoft.AspNetCore.Identity;
 
 namespace BookActivity.Domain.Commands.AppUserCommands.Logout;
 
-internal sealed class LogoutCommandHandler(UserManager<AppUser> users, SignInManager<AppUser> signIn) : IRequestHandler<LogoutCommand, LogoutStatus>
+internal sealed class LogoutCommandHandler(UserManager<AppUser> users, SignInManager<AppUser> signIn)
+    : IRequestHandler<LogoutCommand, LogoutStatus>
 {
     public async Task<LogoutStatus> Handle(LogoutCommand request, CancellationToken cancellationToken)
     {

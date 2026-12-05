@@ -164,21 +164,29 @@ namespace BookActivity.Infrastructure.Data.EF
         protected override void OnModelCreating(ModelBuilder builder)
         {
             builder.Entity<Post>().Property(p => p.Content).HasMaxLength(30000).IsRequired();
-            builder.Entity<Post>().HasOne(p => p.User).WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
-            builder.Entity<Post>().HasOne(p => p.Book).WithMany().HasForeignKey(p => p.BookId).OnDelete(DeleteBehavior.SetNull);
+            builder.Entity<Post>().HasOne(p => p.User).WithMany().HasForeignKey(p => p.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<Post>().HasOne(p => p.Book).WithMany().HasForeignKey(p => p.BookId)
+                .OnDelete(DeleteBehavior.SetNull);
             builder.Entity<PostBook>().HasKey(p => new { p.PostId, p.BookId });
-            builder.Entity<PostBook>().HasOne(p => p.Post).WithMany(p => p.Books).HasForeignKey(p => p.PostId).OnDelete(DeleteBehavior.Cascade);
-            builder.Entity<PostBook>().HasOne(p => p.Book).WithMany().HasForeignKey(p => p.BookId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<PostBook>().HasOne(p => p.Post).WithMany(p => p.Books).HasForeignKey(p => p.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<PostBook>().HasOne(p => p.Book).WithMany().HasForeignKey(p => p.BookId)
+                .OnDelete(DeleteBehavior.Cascade);
             builder.Entity<FeedView>().HasKey(v => new { v.UserId, v.ItemType, v.ItemId });
             builder.Entity<FeedView>().Property(v => v.ItemType).HasMaxLength(10);
-            builder.Entity<FeedView>().HasOne<AppUser>().WithMany().HasForeignKey(v => v.UserId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<FeedView>().HasOne<AppUser>().WithMany().HasForeignKey(v => v.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
             builder.Entity<FeedDelivery>().HasKey(v => new { v.UserId, v.SessionId, v.ItemType, v.ItemId });
             builder.Entity<FeedDelivery>().Property(v => v.ItemType).HasMaxLength(10);
             builder.Entity<FeedSession>().HasKey(s => new { s.UserId, s.Id });
-            builder.Entity<FeedSession>().HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<FeedSession>().HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
             builder.Entity<FeedSession>().HasIndex(s => s.LastActivity);
-            builder.Entity<FeedDelivery>().HasOne<FeedSession>().WithMany().HasForeignKey(v => new { v.UserId, v.SessionId }).OnDelete(DeleteBehavior.Cascade);
-            builder.Entity<ReaderNote>().HasOne(n => n.ActiveBook).WithMany().HasForeignKey(n => n.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<FeedDelivery>().HasOne<FeedSession>().WithMany()
+                .HasForeignKey(v => new { v.UserId, v.SessionId }).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<ReaderNote>().HasOne(n => n.ActiveBook).WithMany()
+                .HasForeignKey(n => n.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<ReaderNote>().Property(n => n.Text).HasMaxLength(30000).IsRequired();
             builder.Entity<ReaderNote>().Property(n => n.Position).HasMaxLength(2048);
             builder.Entity<ReaderNote>().Property(n => n.Version).IsConcurrencyToken();
@@ -186,7 +194,8 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<ReaderFile>().Property(f => f.Position).HasMaxLength(2048);
             builder.Entity<BookNote>().Property(n => n.QuoteLocation).HasMaxLength(2048);
             builder.Entity<ReaderFile>().HasKey(f => f.ActiveBookId);
-            builder.Entity<ReaderFile>().HasOne(f => f.ActiveBook).WithOne().HasForeignKey<ReaderFile>(f => f.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<ReaderFile>().HasOne(f => f.ActiveBook).WithOne()
+                .HasForeignKey<ReaderFile>(f => f.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<ReaderFile>().Property(f => f.FileName).HasMaxLength(255).IsRequired();
             builder.Entity<ReaderFile>().Property(f => f.Content).IsRequired();
             builder.Ignore<ValidationResult>();

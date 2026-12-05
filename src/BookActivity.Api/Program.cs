@@ -19,12 +19,14 @@ namespace BookActivity.Api
                     if (!host.Services.GetRequiredService<IHostEnvironment>().IsDevelopment() ||
                         !host.Services.GetRequiredService<IConfiguration>().GetValue<bool>("SeedDemoUsers"))
                     {
-                        Console.Error.WriteLine("Demo activity is available only in Development with SeedDemoUsers enabled.");
+                        Console.Error.WriteLine(
+                            "Demo activity is available only in Development with SeedDemoUsers enabled.");
                         return 1;
                     }
 
                     using var scope = host.Services.CreateScope();
-                    await DemoActivitySeeder.AddDemoActivityAsync(scope.ServiceProvider.GetRequiredService<BookActivityContext>());
+                    await DemoActivitySeeder.AddDemoActivityAsync(
+                        scope.ServiceProvider.GetRequiredService<BookActivityContext>());
                     Console.WriteLine("Demo activity populated.");
                     return 0;
                 }
@@ -39,7 +41,8 @@ namespace BookActivity.Api
             {
                 if (args.Length != 2)
                 {
-                    Console.Error.WriteLine("Usage: --import-catalog <directory containing authors.json, categories.json, books.json and covers/>");
+                    Console.Error.WriteLine(
+                        "Usage: --import-catalog <directory containing authors.json, categories.json, books.json and covers/>");
                     return 1;
                 }
 

@@ -16,7 +16,8 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
     [RequestSizeLimit(ReaderFileValidation.MaxBytes + 65536)]
     public async Task<IActionResult> Create([FromForm] Guid bookId, IFormFile file, CancellationToken cancellationToken)
     {
-        var result = await mediator.Send(new CreateReaderBook(bookId, currentUser.Id, ToUpload(file)), cancellationToken);
+        var result = await mediator.Send(new CreateReaderBook(bookId, currentUser.Id, ToUpload(file)),
+            cancellationToken);
         return result.Status == ReaderFileStatus.Ok ? Ok(new
         {
             result.ActiveBookId
@@ -35,9 +36,11 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
 
     [HttpPost]
     [RequestSizeLimit(ReaderFileValidation.MaxBytes + 65536)]
-    public async Task<IActionResult> Upload(Guid activeBookId, IFormFile file, CancellationToken cancellationToken, [FromQuery] bool createOnly = false)
+    public async Task<IActionResult> Upload(
+        Guid activeBookId, IFormFile file, CancellationToken cancellationToken, [FromQuery] bool createOnly = false)
     {
-        var result = await mediator.Send(new UploadReaderFile(activeBookId, currentUser.Id, ToUpload(file), createOnly), cancellationToken);
+        var result = await mediator.Send(new UploadReaderFile(activeBookId, currentUser.Id, ToUpload(file), createOnly),
+            cancellationToken);
         return result.Status == ReaderFileStatus.Ok
             ? Ok(new
             {
@@ -49,9 +52,11 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
     }
 
     [HttpGet]
-    public async Task<IActionResult> Download(Guid activeBookId, CancellationToken cancellationToken, [FromQuery] Guid? version = null)
+    public async Task<IActionResult> Download(Guid activeBookId, CancellationToken cancellationToken,
+        [FromQuery] Guid? version = null)
     {
-        var result = await mediator.Send(new DownloadReaderFile(activeBookId, currentUser.Id, version), cancellationToken);
+        var result = await mediator.Send(new DownloadReaderFile(activeBookId, currentUser.Id, version),
+            cancellationToken);
         if (result.Status != ReaderFileStatus.Ok)
             return Error(result);
 
@@ -61,13 +66,16 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
     }
 
     [HttpDelete]
-    public async Task<IActionResult> Delete(Guid activeBookId, [FromQuery] Guid? version, CancellationToken cancellationToken)
+    public async Task<IActionResult> Delete(Guid activeBookId, [FromQuery] Guid? version,
+        CancellationToken cancellationToken)
     {
-        var result = await mediator.Send(new DeleteReaderFile(activeBookId, currentUser.Id, version), cancellationToken);
+        var result = await mediator.Send(new DeleteReaderFile(activeBookId, currentUser.Id, version),
+            cancellationToken);
         return result.Status == ReaderFileStatus.Ok ? NoContent() : Error(result);
     }
 
-    private static ReaderUpload ToUpload(IFormFile file) => file == null ? null : new(file.FileName, file.Length, file.OpenReadStream);
+    private static ReaderUpload ToUpload(IFormFile file) => file == null ? null : new(file.FileName, file.Length,
+        file.OpenReadStream);
 
     private IActionResult Error(ReaderFileResult result) => result.Status switch
     {

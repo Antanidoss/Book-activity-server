@@ -52,7 +52,8 @@ public sealed class OutboxDispatcher(BookActivityContext db,
                 {
                     pending.Attempts++;
                     pending.LastError = error.GetType().Name;
-                    pending.NextAttemptAt = DateTime.UtcNow.AddSeconds(Math.Min(300, Math.Pow(2, Math.Min(pending.Attempts, 9))));
+                    pending.NextAttemptAt = DateTime.UtcNow.AddSeconds(Math.Min(300, Math.Pow(2,
+                        Math.Min(pending.Attempts, 9))));
                     await db.SaveChangesAsync(cancellationToken);
                 }
 

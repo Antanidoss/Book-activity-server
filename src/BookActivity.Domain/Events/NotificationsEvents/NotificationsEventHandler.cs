@@ -61,14 +61,16 @@ namespace BookActivity.Domain.Events.NotificationsEvents
 
             string notificationMessage = $"{notification.UserNameWhoSubscribed} has subscribed to you";
 
-            Notification userNotification = new(notificationMessage, notification.SubscribedUserId, notification.UserIdWhoSubscribed)
+            Notification userNotification = new(notificationMessage, notification.SubscribedUserId,
+                notification.UserIdWhoSubscribed)
             {
                 Id = Guid.NewGuid()
             };
             await _dbContext.Notifications.AddAsync(userNotification, cancellationToken);
 
             AppUserByIdSpec userByIdSpec = new(notification.UserIdWhoSubscribed);
-            var avatarImage = await _dbContext.Users.Where(userByIdSpec).Select(u => u.AvatarImage).FirstAsync(cancellationToken);
+            var avatarImage = await _dbContext.Users.Where(userByIdSpec)
+                .Select(u => u.AvatarImage).FirstAsync(cancellationToken);
 
             _dbContext.OutboxMessages.Add(OutboxMessage.Create(new NotificationModel(
                        userNotification.Id,

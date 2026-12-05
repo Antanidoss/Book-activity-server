@@ -19,18 +19,21 @@ namespace BookActivity.Infrastructure
             _mediator = mediator;
         }
 
-        public async Task PublishEventsAsync<T>(IEnumerable<T> events, CancellationToken cancellationToken = default) where T : Event
+        public async Task PublishEventsAsync<T>(IEnumerable<T> events,
+            CancellationToken cancellationToken = default) where T : Event
         {
             foreach (var domainEvent in events)
                 await _mediator.Publish(domainEvent, cancellationToken);
         }
 
-        public async Task<ValidationResult> SendCommandAsync<T>(T command, CancellationToken cancellationToken = default) where T : Command
+        public async Task<ValidationResult> SendCommandAsync<T>(T command,
+            CancellationToken cancellationToken = default) where T : Command
         {
             return await _mediator.Send(command, cancellationToken);
         }
 
-        public async Task<TResult> SendQueryAsync<TResult>(Query<TResult> query, CancellationToken cancellationToken = default)
+        public async Task<TResult> SendQueryAsync<TResult>(Query<TResult> query,
+            CancellationToken cancellationToken = default)
         {
             return await _mediator.Send(query, cancellationToken);
         }

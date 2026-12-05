@@ -19,7 +19,8 @@ namespace BookActivity.Api.Controllers
         private readonly IMediatorHandler _mediator;
         private readonly IMapper _mapper;
 
-        public UserNotificationController(IMediatorHandler mediator, IMapper mapper, CurrentUser currentUser) : base(currentUser)
+        public UserNotificationController(IMediatorHandler mediator, IMapper mapper,
+            CurrentUser currentUser) : base(currentUser)
         {
             _mediator = mediator;
             _mapper = mapper;
@@ -35,7 +36,8 @@ namespace BookActivity.Api.Controllers
         [HttpDelete(ApiConstants.RemoveUserNotificationsMethod)]
         public async Task<IActionResult> RemoveUserNotifications(Guid notificationId)
         {
-            return (await _mediator.SendCommandAsync(new RemoveUserNotificationsCommand(notificationId))).ToActionResult();
+            return (await _mediator.SendCommandAsync(
+                new RemoveUserNotificationsCommand(notificationId))).ToActionResult();
         }
     }
 }

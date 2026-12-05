@@ -19,7 +19,8 @@ public sealed class AddBookNoteCommandValidation : AbstractValidator<AddBookNote
         RuleFor(command => command).Custom((command, context) =>
         {
             if ((command.QuoteFileVersion.HasValue || command.QuoteLocation != null) &&
-                (!command.IsQuote || !command.QuoteFileVersion.HasValue || string.IsNullOrWhiteSpace(command.QuoteLocation) ||
+                (!command.IsQuote || !command.QuoteFileVersion.HasValue
+                    || string.IsNullOrWhiteSpace(command.QuoteLocation) ||
                  command.QuoteLocation.Length > 2048))
                 context.AddFailure(new ValidationFailure("", "Invalid quote location or file version."));
         });

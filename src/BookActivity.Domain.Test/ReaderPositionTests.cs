@@ -28,7 +28,7 @@ public class ReaderPositionTests : BaseTest
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
             var controller = new ReaderPositionController(services.GetRequiredService<ISender>(), _currentUser);
-            Assert.That(await controller.Put(active.Id, new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:50", .3, page), default), Is.InstanceOf<OkObjectResult>());
+            Assert.That(await controller.Put(active.Id, new PositionUpdate(file.Version, file.PositionVersion, "page:50", .3, page), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
             var saved = await db.ActiveBooks.SingleAsync();
             Assert.That(saved.NumberPagesRead, Is.EqualTo(50));
@@ -52,7 +52,7 @@ public class ReaderPositionTests : BaseTest
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
             var controller = new ReaderPositionController(services.GetRequiredService<ISender>(), _currentUser);
-            Assert.That(await controller.Put(active.Id, new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, position, .5, page), default), Is.InstanceOf<BadRequestResult>());
+            Assert.That(await controller.Put(active.Id, new PositionUpdate(file.Version, file.PositionVersion, position, .5, page), default), Is.InstanceOf<BadRequestResult>());
             db.ChangeTracker.Clear();
             Assert.That((await db.ReaderFiles.SingleAsync()).Position, Is.EqualTo("page:10"));
             Assert.That(await db.ReadingEvents.CountAsync(), Is.Zero);
@@ -92,14 +92,14 @@ public class ReaderPositionTests : BaseTest
             var mediator = services.GetRequiredService<ISender>();
             var controller = new ReaderPositionController(mediator, _currentUser);
             var other = new ReaderPositionController(mediator, new CurrentUser { Id = Guid.NewGuid() });
-            var first = new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:50", .3, 50);
+            var first = new PositionUpdate(file.Version, file.PositionVersion, "page:50", .3, 50);
             Assert.That(await other.Put(active.Id, first, default), Is.InstanceOf<NotFoundResult>());
             Assert.That(await controller.Put(active.Id, first, default), Is.InstanceOf<OkObjectResult>());
             Assert.That(active.NumberPagesRead, Is.EqualTo(50));
             Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(2));
             Assert.That(await controller.Put(active.Id, first, default), Is.InstanceOf<ConflictResult>());
             var savedVersion = await db.ReaderFiles.AsNoTracking().Where(f => f.ActiveBookId == active.Id).Select(f => f.PositionVersion).SingleAsync();
-            var backwards = new ReaderPositionController.PositionUpdate(file.Version, savedVersion, "page:20", .2);
+            var backwards = new PositionUpdate(file.Version, savedVersion, "page:20", .2);
             Assert.That(await controller.Put(active.Id, backwards, default), Is.InstanceOf<OkObjectResult>());
             Assert.That(active.NumberPagesRead, Is.EqualTo(50));
             Assert.That(await db.ReaderFiles.AsNoTracking().Where(f => f.ActiveBookId == active.Id).Select(f => f.Position).SingleAsync(), Is.EqualTo("page:20"));
@@ -117,7 +117,7 @@ public class ReaderPositionTests : BaseTest
             var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1, 2, 3 } };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
-            var update = new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:50", .5, 50);
+            var update = new PositionUpdate(file.Version, file.PositionVersion, "page:50", .5, 50);
             db.ChangeTracker.Clear();
             using (var capture = new SqlCapture(db.Database.GetDbConnection().Database))
             {
@@ -147,8 +147,8 @@ public class ReaderPositionTests : BaseTest
             var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 8, 9 } };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
-            var first = new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:40", .4, 40);
-            var second = new ReaderPositionController.PositionUpdate(file.Version, file.PositionVersion, "page:50", .5, 50);
+            var first = new PositionUpdate(file.Version, file.PositionVersion, "page:40", .4, 40);
+            var second = new PositionUpdate(file.Version, file.PositionVersion, "page:50", .5, 50);
             await WithServicesAsync(async (services1, context1) => await WithServicesAsync(async (services2, context2) =>
             {
                 var a = new ReaderPositionController(services1.GetRequiredService<ISender>(), _currentUser);
@@ -165,40 +165,5 @@ public class ReaderPositionTests : BaseTest
             Assert.That(saved.Content, Is.EqualTo(new byte[] { 8, 9 }));
             Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(2));
         });
-    }
-
-    internal sealed class SqlCapture : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object>>, IDisposable
-    {
-        private readonly string _database;
-        private readonly List<IDisposable> _subscriptions = new();
-        private readonly IDisposable _all;
-        public List<string> Commands { get; } = new();
-        public SqlCapture(string database)
-        {
-            _database = database;
-            _all = DiagnosticListener.AllListeners.Subscribe(this);
-        }
-        public void OnNext(DiagnosticListener listener)
-        {
-            if (listener.Name == "Microsoft.EntityFrameworkCore")
-                _subscriptions.Add(listener.Subscribe(this));
-        }
-        public void OnNext(KeyValuePair<string, object> value)
-        {
-            if (value.Value is CommandExecutedEventData data && data.Command.Connection?.Database == _database)
-                Commands.Add(data.Command.CommandText);
-        }
-        public void OnCompleted()
-        {
-        }
-        public void OnError(Exception error)
-        {
-        }
-        public void Dispose()
-        {
-            _all.Dispose();
-            foreach (var subscription in _subscriptions)
-                subscription.Dispose();
-        }
     }
 }

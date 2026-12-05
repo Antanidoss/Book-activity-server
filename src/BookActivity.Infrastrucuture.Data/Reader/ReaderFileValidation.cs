@@ -33,7 +33,8 @@ public static class ReaderFileValidation
             using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
             if (zip.Entries.Count > 10000 || zip.Entries.Sum(e => e.Length) > 200L * 1024 * 1024)
                 return false;
-            if (zip.Entries.Select(e => e.FullName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != zip.Entries.Count)
+            if (zip.Entries.Select(e => e.FullName).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+                != zip.Entries.Count)
                 return false;
             long expanded = 0;
             var buffer = new byte[65536];
@@ -67,12 +68,18 @@ public static class ReaderFileValidation
             {
                 if (entry.Length > 10 * 1024 * 1024)
                     throw new InvalidDataException();
-                using var xml = XmlReader.Create(entry.Open(), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 10 * 1024 * 1024 });
+                using var xml = XmlReader.Create(entry.Open(), new XmlReaderSettings
+                {
+                    DtdProcessing = DtdProcessing.Prohibit,
+                    XmlResolver = null,
+                    MaxCharactersInDocument = 10 * 1024 * 1024
+                });
                 return XDocument.Load(xml);
             }
 
             var container = ReadXml(zip.GetEntry("META-INF/container.xml")!);
-            var packagePath = container.Descendants().FirstOrDefault(e => e.Name.LocalName == "rootfile")?.Attribute("full-path")?.Value;
+            var packagePath = container.Descendants().FirstOrDefault(e => e.Name.LocalName == "rootfile")
+                ?.Attribute("full-path")?.Value;
             if (string.IsNullOrWhiteSpace(packagePath))
                 return false;
             var packageEntry = zip.GetEntry(packagePath) ?? zip.GetEntry(Uri.UnescapeDataString(packagePath));
@@ -84,7 +91,8 @@ public static class ReaderFileValidation
             var spine = package.Descendants().FirstOrDefault(e => e.Name.LocalName == "spine");
             if (metadata == null || manifest == null || spine == null)
                 return false;
-            var entries = manifest.Elements().Where(e => e.Name.LocalName == "item" && e.Attribute("id") != null && e.Attribute("href") != null)
+            var entries = manifest.Elements()
+                .Where(e => e.Name.LocalName == "item" && e.Attribute("id") != null && e.Attribute("href") != null)
                 .GroupBy(e => e.Attribute("id")!.Value).ToArray();
             if (entries.Any(group => group.Count() != 1))
                 return false;
@@ -96,17 +104,21 @@ public static class ReaderFileValidation
             foreach (var reference in references)
             {
                 var id = reference.Attribute("idref")?.Value;
-                if (id == null || !items.TryGetValue(id, out var href) || string.IsNullOrWhiteSpace(href) || href.Contains('\\') || href.StartsWith('/') || Uri.TryCreate(href, UriKind.Absolute, out _))
+                if (id == null || !items.TryGetValue(id, out var href) || string.IsNullOrWhiteSpace(href) ||
+                    href.Contains('\\') || href.StartsWith('/') || Uri.TryCreate(href, UriKind.Absolute, out _))
                     return false;
                 var target = new Uri(packageUri, href);
                 var chapter = zip.GetEntry(Uri.UnescapeDataString(target.AbsolutePath).TrimStart('/'));
-                if (target.Host != "epub.invalid" || chapter == null || chapter.Length == 0 || chapter.FullName.EndsWith('/'))
+                if (target.Host != "epub.invalid"
+                    || chapter == null || chapter.Length == 0
+                    || chapter.FullName.EndsWith('/'))
                     return false;
             }
 
             return true;
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or OverflowException or XmlException or UriFormatException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or OverflowException or XmlException or
+            UriFormatException)
         {
             return false;
         }

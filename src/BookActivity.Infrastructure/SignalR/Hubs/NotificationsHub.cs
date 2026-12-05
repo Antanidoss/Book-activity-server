@@ -19,7 +19,9 @@ namespace BookActivity.Infrastructure.SignalR.Hubs
         private readonly IServiceScopeFactory _scopes;
         private readonly IdentityOptions _identityOptions;
 
-        public NotificationsHub(IHubContext<NotificationsHub> context, IServiceScopeFactory scopes, IOptions<IdentityOptions> identityOptions)
+        public NotificationsHub(
+            IHubContext<NotificationsHub> context, IServiceScopeFactory scopes,
+                IOptions<IdentityOptions> identityOptions)
         {
             _context = context;
             _scopes = scopes;

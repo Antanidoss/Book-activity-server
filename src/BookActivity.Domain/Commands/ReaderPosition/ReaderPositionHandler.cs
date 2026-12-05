@@ -12,12 +12,15 @@ using Microsoft.EntityFrameworkCore;
 namespace BookActivity.Domain.Commands.ReaderPosition;
 
 internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler mediator) :
-    IRequestHandler<GetReaderPosition, ReaderPositionResult>, IRequestHandler<UpdateReaderPosition, ReaderPositionResult>
+    IRequestHandler<GetReaderPosition, ReaderPositionResult>, IRequestHandler<UpdateReaderPosition,
+        ReaderPositionResult>
 {
     public async Task<ReaderPositionResult> Handle(GetReaderPosition request, CancellationToken ct)
     {
-        var state = await db.ReaderFiles.AsNoTracking().Where(f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId)
-            .Select(f => new ReaderPositionData(f.Version, f.FileName, f.Position, f.PositionVersion, f.ActiveBook.ProgressRestorePending))
+        var state = await db.ReaderFiles.AsNoTracking()
+            .Where(f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId)
+            .Select(f => new ReaderPositionData(f.Version, f.FileName, f.Position, f.PositionVersion,
+                f.ActiveBook.ProgressRestorePending))
             .SingleOrDefaultAsync(ct);
         return state == null ? new(ReaderPositionStatus.NotFound) : new(ReaderPositionStatus.Ok, state);
     }
@@ -29,8 +32,19 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
             return new(ReaderPositionStatus.Invalid);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var file = await db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId)
-            .Select(f => new { f.Version, f.PositionVersion, f.FileName, f.ActiveBook.TotalNumberPages, f.ActiveBook.NumberPagesRead, f.ActiveBook.ReadingFraction, f.ActiveBook.ProgressRestorePending, f.ActiveBook.BookId })
+        var file = await db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId
+            && f.ActiveBook.UserId == request.UserId)
+            .Select(f => new
+            {
+                f.Version,
+                f.PositionVersion,
+                f.FileName,
+                f.ActiveBook.TotalNumberPages,
+                f.ActiveBook.NumberPagesRead,
+                f.ActiveBook.ReadingFraction,
+                f.ActiveBook.ProgressRestorePending,
+                f.ActiveBook.BookId
+            })
             .SingleOrDefaultAsync(ct);
         if (file == null)
             return new(ReaderPositionStatus.NotFound);
@@ -42,7 +56,8 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
         if (file.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) && file.TotalNumberPages.HasValue)
         {
             if (!update.Position.StartsWith("page:", StringComparison.Ordinal) ||
-                !int.TryParse(update.Position.AsSpan(5), out pages) || pages <= 0 || pages > file.TotalNumberPages.Value ||
+                !int.TryParse(update.Position.AsSpan(5), out pages)
+                    || pages <= 0 || pages > file.TotalNumberPages.Value ||
                 (update.Page.HasValue && update.Page.Value != pages))
                 return new(ReaderPositionStatus.Invalid);
             fraction = (double)pages / file.TotalNumberPages.Value;
@@ -51,8 +66,10 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
         var positionVersion = Guid.NewGuid();
         try
         {
-            var updated = await db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId &&
-                f.Version == update.FileVersion && f.PositionVersion == update.PositionVersion && f.ActiveBook.TotalNumberPages == file.TotalNumberPages)
+            var updated = await db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId
+                && f.ActiveBook.UserId == request.UserId &&
+                f.Version == update.FileVersion && f.PositionVersion == update.PositionVersion &&
+                f.ActiveBook.TotalNumberPages == file.TotalNumberPages)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(f => f.Position, update.Position)
                     .SetProperty(f => f.PositionVersion, positionVersion), ct);
             if (updated != 1)
@@ -60,13 +77,18 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
 
             if (file.ProgressRestorePending || fraction > file.ReadingFraction)
             {
-                var progressUpdated = await db.ActiveBooks.Where(b => b.Id == request.ActiveBookId && b.UserId == request.UserId && b.ReadingFraction == file.ReadingFraction && b.ProgressRestorePending == file.ProgressRestorePending && b.TotalNumberPages == file.TotalNumberPages)
-                    .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.ReadingFraction, fraction).SetProperty(b => b.ProgressRestorePending, false), ct);
+                var progressUpdated = await db.ActiveBooks.Where(b => b.Id == request.ActiveBookId &&
+                    b.UserId == request.UserId && b.ReadingFraction == file.ReadingFraction &&
+                    b.ProgressRestorePending == file.ProgressRestorePending
+                        && b.TotalNumberPages == file.TotalNumberPages)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.ReadingFraction, fraction)
+                        .SetProperty(b => b.ProgressRestorePending, false), ct);
                 if (progressUpdated != 1)
                     return new(ReaderPositionStatus.Conflict);
                 if (!file.ProgressRestorePending)
                 {
-                    var progressEvent = new UpdateActiveBookEvent(request.ActiveBookId, fraction - file.ReadingFraction, request.UserId, file.BookId);
+                    var progressEvent = new UpdateActiveBookEvent(
+                        request.ActiveBookId, fraction - file.ReadingFraction, request.UserId, file.BookId);
                     db.ReadingEvents.Add(new ReadingEvent(progressEvent));
                     await mediator.PublishEventsAsync(new[] { progressEvent }, ct);
                 }
@@ -74,7 +96,12 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
 
             if (!file.ProgressRestorePending && pages > file.NumberPagesRead)
             {
-                var result = await mediator.SendCommandAsync(new UpdateActiveBookCommand { Id = request.ActiveBookId, NumberPagesRead = pages, UserId = request.UserId }, ct);
+                var result = await mediator.SendCommandAsync(new UpdateActiveBookCommand
+                {
+                    Id = request.ActiveBookId,
+                    NumberPagesRead = pages,
+                    UserId = request.UserId
+                }, ct);
                 if (!result.IsValid)
                     return new(ReaderPositionStatus.Conflict);
             }

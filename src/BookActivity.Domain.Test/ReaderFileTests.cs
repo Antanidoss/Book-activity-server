@@ -66,7 +66,7 @@ public class ReaderFileTests : BaseTest
             db.ActiveBooks.Add(active);
             db.ReaderFiles.Add(new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "old.pdf", Content = new byte[] { 1, 2, 3 } });
             await db.SaveChangesAsync();
-            using (var capture = new ReaderPositionTests.SqlCapture(db.Database.GetDbConnection().Database))
+            using (var capture = new SqlCapture(db.Database.GetDbConnection().Database))
             {
                 var replacement = Pdf("%PDF-2.0");
                 await WithServicesAsync(async (anotherServices, another) =>
