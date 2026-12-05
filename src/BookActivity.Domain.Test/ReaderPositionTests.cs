@@ -16,6 +16,25 @@ namespace BookActivity.Domain.Test;
 public class ReaderPositionTests : BaseTest
 {
     [Test]
+    public async Task ReadingProgressIsAvailableInStatisticsWithoutDelivery()
+    {
+        await WithServicesAsync(async (services, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(null, 0, book.Id, _currentUser.Id);
+            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.epub", Content = new byte[] { 1 } };
+            db.ReaderFiles.Add(file);
+            await db.SaveChangesAsync();
+            var controller = new ReaderPositionController(services.GetRequiredService<ISender>(), _currentUser);
+            Assert.That(await controller.Put(active.Id, new(file.Version, file.PositionVersion, "position", .4), default), Is.InstanceOf<OkObjectResult>());
+            var stats = await services.GetRequiredService<IMediatorHandler>().SendQueryAsync(
+                new BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatistic.GetActiveBookStatisticQuery(_currentUser.Id));
+            Assert.That(stats.Books.Single().Progress, Is.EqualTo(40).Within(.001));
+        });
+    }
+
+    [Test]
     public async Task SavesPositionAndProgressAtomicallyAndRejectsStaleOrForeignUpdates()
     {
         await WithServicesAsync(async (services, context) =>
@@ -33,14 +52,14 @@ public class ReaderPositionTests : BaseTest
             Assert.That(await other.Put(active.Id, first, default), Is.InstanceOf<NotFoundResult>());
             Assert.That(await controller.Put(active.Id, first, default), Is.InstanceOf<OkObjectResult>());
             Assert.That(active.NumberPagesRead, Is.EqualTo(50));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(2));
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(2));
             Assert.That(await controller.Put(active.Id, first, default), Is.InstanceOf<ConflictResult>());
             var savedVersion = await db.ReaderFiles.AsNoTracking().Where(f => f.ActiveBookId == active.Id).Select(f => f.PositionVersion).SingleAsync();
             var backwards = new ReaderPositionController.PositionUpdate(file.Version, savedVersion, "page:20", .2);
             Assert.That(await controller.Put(active.Id, backwards, default), Is.InstanceOf<OkObjectResult>());
             Assert.That(active.NumberPagesRead, Is.EqualTo(50));
             Assert.That(await db.ReaderFiles.AsNoTracking().Where(f => f.ActiveBookId == active.Id).Select(f => f.Position).SingleAsync(), Is.EqualTo("page:20"));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(2));
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(2));
         });
     }
     [Test]
@@ -100,7 +119,7 @@ public class ReaderPositionTests : BaseTest
             Assert.That(saved.Position, Is.EqualTo($"page:{progress}"));
             Assert.That(progress, Is.AnyOf(40, 50));
             Assert.That(saved.Content, Is.EqualTo(new byte[] { 8, 9 }));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(2));
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(2));
         });
     }
 

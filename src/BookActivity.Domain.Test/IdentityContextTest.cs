@@ -17,7 +17,6 @@ public class IdentityContextTest
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
         {
-            ["ConnectionStrings:EventStoreConnection"] = "mongodb://localhost:27017",
             ["ConnectionStrings:PostgresSQL"] = "Host=localhost;Database=test;Username=test;Password=test",
             ["DbProvider"] = "PostgresSQL",
             ["UseSqlLogs"] = "false"

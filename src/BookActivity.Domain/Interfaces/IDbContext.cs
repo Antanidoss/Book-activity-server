@@ -9,6 +9,11 @@ namespace BookActivity.Domain.Interfaces
 {
     public interface IDbContext
     {
+        DbSet<ReadingEvent> ReadingEvents
+        {
+            get; set;
+        }
+
         DbSet<OutboxMessage> OutboxMessages
         {
             get; set;

@@ -21,7 +21,6 @@
 - FluentValidator
 - Swagger
 - SignalR
-- MongoDB
 
 # Architecture:
 - Full architecture with responsibility separation concerns, SOLID and Clean Code
@@ -69,9 +68,9 @@ The initial catalog is stored as JSON and cover files in `src/BookActivity.Initi
 
 ## Test execution
 
-Run `dotnet test BookActivity.sln` with PostgreSQL and MongoDB running. The defaults are in `src/BookActivity.Common.Test/appsettings.json`; override them with `ConnectionStrings__PostgresSQL` and `ConnectionStrings__EventStoreConnection` environment variables when needed. The PostgreSQL user needs permission to create and drop databases.
+Run `dotnet test BookActivity.sln` with PostgreSQL running. The defaults are in `src/BookActivity.Common.Test/appsettings.json`; override them with the `ConnectionStrings__PostgresSQL` environment variable when needed. The PostgreSQL user needs permission to create and drop databases.
 
-Each integration test creates uniquely named `BookActivityTest_<id>` databases in PostgreSQL and MongoDB and deletes them afterward. A forcibly interrupted run may leave those databases behind; check their names and contents before deleting them. Tests do not clean up data left by older test runs.
+Each integration test creates a uniquely named `BookActivityTest_<id>` PostgreSQL database and deletes it afterward. A forcibly interrupted run may leave databases behind; check their names and contents before deleting them.
 
 # How to start a project with docker
 
@@ -91,7 +90,9 @@ Each integration test creates uniquely named `BookActivityTest_<id>` databases i
 
 Проверки отзывов, повторные реакции/подписки, миграция 002 и актуальный Docker/CI описаны в [audit-fixes.md](docs/audit-fixes.md). Для существующего Docker-развёртывания сначала выполните описанное резервное копирование: исправление путей томов не переносит старые данные.
 
-GitHub Actions runs the solution tests with PostgreSQL and MongoDB on every push and on pull requests targeting `master`.
+GitHub Actions runs the solution tests with PostgreSQL on every push and on pull requests targeting `master`.
+
+Reading history is stored in PostgreSQL. Existing MongoDB history is not migrated; recreate the local PostgreSQL database when switching to this version.
 
 ### Quotes
 

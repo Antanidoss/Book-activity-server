@@ -63,7 +63,7 @@ public class ReaderPageCountTests : BaseTest
             var result = await db.ActiveBooks.SingleAsync();
             Assert.That(result.TotalNumberPages, Is.Null);
             Assert.That(result.ReadingFraction, Is.EqualTo(.6).Within(.0001));
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(1));
+            Assert.That((await db.ReadingEvents.SingleAsync()).ProgressDelta, Is.EqualTo(.6).Within(.0001));
         });
     }
     [Test]

@@ -49,7 +49,8 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.UpdateActiveBook
             activeBook.NumberPagesRead = request.NumberPagesRead;
 
             UpdateActiveBookEvent updateActiveBookEvent = new(activeBook.Id, activeBook.NumberPagesRead, prevNumberPagesRead, request.UserId, activeBook.BookId);
-            _efContext.OutboxMessages.Add(OutboxMessage.Create(updateActiveBookEvent));
+            _efContext.ReadingEvents.Add(new ReadingEvent(updateActiveBookEvent));
+            activeBook.AddDomainEvent(updateActiveBookEvent);
 
             return await Commit(_efContext, cancellationToken);
         }

@@ -5,7 +5,7 @@ using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatistic;
 using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay;
 using Microsoft.Extensions.DependencyInjection;
-using MongoDB.Driver;
+using BookActivity.Domain.Models;
 
 namespace BookActivity.Domain.Test;
 
@@ -17,12 +17,14 @@ public class ReadingProgressStatisticTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var events = services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook);
-            await events.InsertManyAsync(new[] {
-                new UpdateActiveBookEvent(Guid.NewGuid(), .1, _currentUser.Id, book.Id),
-                new UpdateActiveBookEvent(Guid.NewGuid(), .2, _currentUser.Id, book.Id),
-                new UpdateActiveBookEvent(Guid.NewGuid(), 90, 20, _currentUser.Id, book.Id)
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            db.ReadingEvents.AddRange(new[] {
+                new ReadingEvent(new UpdateActiveBookEvent(active.Id, .1, _currentUser.Id, book.Id)),
+                new ReadingEvent(new UpdateActiveBookEvent(active.Id, .2, _currentUser.Id, book.Id)),
+                new ReadingEvent(new UpdateActiveBookEvent(active.Id, 90, 20, _currentUser.Id, book.Id))
             });
+            await db.SaveChangesAsync();
             var mediator = services.GetRequiredService<IMediatorHandler>();
             var stats = await mediator.SendQueryAsync(new GetActiveBookStatisticQuery(_currentUser.Id));
             Assert.That(stats.AverageProgressPerDay, Is.EqualTo(30).Within(.001));
@@ -39,10 +41,11 @@ public class ReadingProgressStatisticTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            db.ActiveBooks.Add(new BookActivity.Domain.Models.ActiveBook(100, 100, book.Id, _currentUser.Id));
+            var active = new ActiveBook(100, 100, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
-            var events = services.GetRequiredService<IMongoDatabase>().GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook);
-            await events.InsertOneAsync(new UpdateActiveBookEvent(Guid.NewGuid(), .25, _currentUser.Id, book.Id));
+            db.ReadingEvents.Add(new ReadingEvent(new UpdateActiveBookEvent(active.Id, .25, _currentUser.Id, book.Id)));
+            await db.SaveChangesAsync();
             var stats = await services.GetRequiredService<IMediatorHandler>().SendQueryAsync(new GetActiveBookStatisticQuery(_currentUser.Id));
             Assert.That(stats.Books.Single(x => x.BookId == book.Id).Progress, Is.EqualTo(25).Within(.001));
             Assert.That(stats.Books.Single(x => x.BookId == book.Id).ReadingPercentage, Is.EqualTo(100));

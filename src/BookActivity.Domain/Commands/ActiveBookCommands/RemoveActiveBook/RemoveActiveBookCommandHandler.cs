@@ -35,7 +35,7 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook
             _efContext.ActiveBooks.Remove(activeBook);
 
             RemoveActiveBookEvent removeActiveBookEvent = new(activeBook.Id, request.UserId);
-            _efContext.OutboxMessages.Add(OutboxMessage.Create(removeActiveBookEvent));
+            activeBook.AddDomainEvent(removeActiveBookEvent);
 
             return await Commit(_efContext, cancellationToken);
         }

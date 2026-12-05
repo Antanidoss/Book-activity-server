@@ -2,7 +2,8 @@ using BookActivity.Domain.Cache;
 using BookActivity.Domain.Constants;
 using BookActivity.Domain.Events.ActiveBookEvent;
 using MediatR;
-using MongoDB.Driver;
+using BookActivity.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
 using System.Threading;
@@ -16,12 +17,12 @@ namespace BookActivity.Domain.Events.ActiveBookStatisticEvents
         INotificationHandler<RemoveActiveBookEvent>
     {
         private readonly ActiveBookStatisticCache _cache;
-        private readonly IMongoDatabase _mongoDb;
+        private readonly IDbContext _db;
 
-        public ActiveBookStatisticEventHandler(ActiveBookStatisticCache cache, IMongoDatabase mongoDb)
+        public ActiveBookStatisticEventHandler(ActiveBookStatisticCache cache, IDbContext db)
         {
             _cache = cache;
-            _mongoDb = mongoDb;
+            _db = db;
         }
 
         public Task Handle(AddActiveBookEvent notification, CancellationToken cancellationToken)
@@ -46,20 +47,15 @@ namespace BookActivity.Domain.Events.ActiveBookStatisticEvents
 
         public async Task Handle(RemoveActiveBookEvent notification, CancellationToken cancellationToken)
         {
-            var updateActiveBookCollection = _mongoDb.GetCollection<UpdateActiveBookEvent>(EventMessageTypeConstants.UpdateActiveBook);
-            var updateActiveBookEvents = updateActiveBookCollection
-                .AsQueryable()
-                .Where(r => r.AggregateId == notification.AggregateId)
-                .ToArray();
+            var updateActiveBookEvents = await _db.ReadingEvents
+                .Where(r => r.ActiveBookId == notification.AggregateId)
+                .ToArrayAsync(cancellationToken);
 
             _cache.RemoveActiveBookStatistic(notification.UserId.Value);
 
             foreach (var updateEvent in updateActiveBookEvents)
                 _cache.RemoveActiveBookStatisticByDay(notification.UserId.Value, updateEvent.Timestamp.Date);
 
-            await updateActiveBookCollection.DeleteManyAsync(r => r.AggregateId == notification.AggregateId);
-            await _mongoDb.GetCollection<AddActiveBookEvent>(EventMessageTypeConstants.AddActiveBook)
-                .DeleteManyAsync(r => r.AggregateId == notification.AggregateId, cancellationToken);
         }
     }
 }

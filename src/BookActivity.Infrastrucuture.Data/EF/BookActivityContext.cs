@@ -19,6 +19,12 @@ namespace BookActivity.Infrastructure.Data.EF
     {
         private const string _postgresSQLProviderName = "PostgresSQL";
         private const string _mSSQLProviderName = "MSSQL";
+
+        public DbSet<ReadingEvent> ReadingEvents
+        {
+            get; set;
+        }
+
         public DbSet<OutboxMessage> OutboxMessages
         {
             get; set;
@@ -153,6 +159,10 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<ReaderFile>().Property(f => f.Content).IsRequired();
             builder.Ignore<ValidationResult>();
             builder.Ignore<Event>();
+            builder.Entity<ReadingEvent>().HasIndex(e => new { e.UserId, e.Timestamp });
+            builder.Entity<ReadingEvent>().HasIndex(e => e.ActiveBookId);
+            builder.Entity<ReadingEvent>().HasOne<ActiveBook>().WithMany()
+                .HasForeignKey(e => e.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<ActiveBook>().Property(b => b.NumberPagesRead).IsConcurrencyToken();
             builder.Entity<ActiveBook>().Property(b => b.TotalNumberPages).IsConcurrencyToken();
             builder.Entity<OutboxMessage>().Property(m => m.MessageType).HasMaxLength(100).IsRequired();

@@ -41,7 +41,6 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook
                 activeBook.UserId);
 
             activeBook.AddDomainEvent(addActiveBookEvent);
-            _efContext.OutboxMessages.Add(OutboxMessage.Create(addActiveBookEvent));
 
             return await Commit(_efContext, cancellationToken);
         }

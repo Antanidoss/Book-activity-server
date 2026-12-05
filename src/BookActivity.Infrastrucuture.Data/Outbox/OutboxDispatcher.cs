@@ -11,15 +11,12 @@ using BookActivity.Domain.Models;
 using BookActivity.Domain.Models.SendNotificationModels;
 using BookActivity.Infrastructure.Data.EF;
 using Microsoft.EntityFrameworkCore;
-using MongoDB.Bson;
-using MongoDB.Bson.Serialization;
-using MongoDB.Driver;
 using Newtonsoft.Json;
 
 namespace BookActivity.Infrastructure.Data.Outbox;
 
-public sealed class OutboxDispatcher(BookActivityContext db, IMongoDatabase mongo,
-    IMediatorHandler mediator, INotificationsHub hub, ILogger<OutboxDispatcher> logger)
+public sealed class OutboxDispatcher(BookActivityContext db,
+    INotificationsHub hub, ILogger<OutboxDispatcher> logger)
 {
     public async Task<int> DispatchAsync(CancellationToken cancellationToken = default)
     {
@@ -73,16 +70,6 @@ public sealed class OutboxDispatcher(BookActivityContext db, IMongoDatabase mong
     {
         switch (message.MessageType)
         {
-            case nameof(AddActiveBookEvent):
-                await StoreAsync(message, EventMessageTypeConstants.AddActiveBook, cancellationToken);
-                break;
-            case nameof(UpdateActiveBookEvent):
-                await StoreAsync(message, EventMessageTypeConstants.UpdateActiveBook, cancellationToken);
-                await mediator.PublishEventsAsync(new[] { BsonSerializer.Deserialize<UpdateActiveBookEvent>(message.Payload) }, cancellationToken);
-                break;
-            case nameof(RemoveActiveBookEvent):
-                await mediator.PublishEventsAsync(new[] { BsonSerializer.Deserialize<RemoveActiveBookEvent>(message.Payload) }, cancellationToken);
-                break;
             case nameof(NotificationModel):
                 var notification = JsonConvert.DeserializeObject<NotificationModel>(message.Payload);
                 if (await db.Notifications.AnyAsync(n => n.Id == notification.NotificationId, cancellationToken))
@@ -93,12 +80,4 @@ public sealed class OutboxDispatcher(BookActivityContext db, IMongoDatabase mong
         }
     }
 
-    private Task StoreAsync(OutboxMessage message, string collection, CancellationToken cancellationToken)
-    {
-        var document = BsonDocument.Parse(message.Payload);
-        // The SQL identity is stable across retries and cannot collide with legacy ObjectId keys.
-        document["_id"] = message.Id;
-        return mongo.GetCollection<BsonDocument>(collection).ReplaceOneAsync(
-            new BsonDocument("_id", message.Id), document, new ReplaceOptions { IsUpsert = true }, cancellationToken);
-    }
 }

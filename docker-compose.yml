@@ -14,17 +14,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-  mongo_db:
-    image: mongo:8.0
-    ports:
-      - "127.0.0.1:27017:27017"
-    volumes:
-      - mongodbdata:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 })"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
   backend:
     profiles: ["api"]
     build: .
@@ -36,7 +25,6 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${HTTPS_CERT_PASSWORD:-}
       DbProvider: PostgresSQL
       ConnectionStrings__PostgresSQL: "Host=postgres_db;Port=5432;Database=BookActivity;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}"
-      ConnectionStrings__EventStoreConnection: mongodb://mongo_db:27017
       ClientAddress: ${CLIENT_ADDRESS:-http://localhost:3000}
     ports:
       - "127.0.0.1:5001:8443"
@@ -46,9 +34,6 @@ services:
     depends_on:
       postgres_db:
         condition: service_healthy
-      mongo_db:
-        condition: service_healthy
 volumes:
   postgres-data:
-  mongodbdata:
   dataprotection:

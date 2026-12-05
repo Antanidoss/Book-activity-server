@@ -2,7 +2,6 @@ using System;
 using Newtonsoft.Json;
 using BookActivity.Domain.Core;
 using BookActivity.Domain.Models.SendNotificationModels;
-using MongoDB.Bson;
 
 namespace BookActivity.Domain.Models;
 
@@ -40,7 +39,7 @@ public sealed class OutboxMessage
     public static OutboxMessage Create<T>(T message) => new()
     {
         MessageType = typeof(T).Name,
-        Payload = message is Event ? message.ToJson() : JsonConvert.SerializeObject(message),
+        Payload = JsonConvert.SerializeObject(message),
         StreamKey = message switch
         {
             Event e => $"active-book:{e.AggregateId}",

@@ -10,12 +10,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using MongoDB.Bson.Serialization.Serializers;
-using MongoDB.Bson.Serialization;
-using MongoDB.Bson;
-using MongoDB.Driver;
-using MongoDB.Bson.Serialization.Conventions;
-using MongoDB.Driver.Linq;
 using BookActivity.Infrastructure.Data.Graphql.Extensions;
 using BookActivity.Infrastructure.Data.Graphql.Queries;
 using BookActivity.Infrastructure.Data.Graphql;
@@ -101,7 +95,6 @@ namespace BookActivity.Infrastructure.Data
                 };
             });
 
-            ConfigureMongoDb(services, configuration);
             ConfigureGraphQL(services);
 
             return services;
@@ -153,33 +146,5 @@ namespace BookActivity.Infrastructure.Data
                 .AddTypeExtension<UserExtensions>();
         }
 
-        private void ConfigureMongoDb(IServiceCollection services, IConfiguration configuration)
-        {
-            var connectionString = configuration.GetConnectionString("EventStoreConnection");
-            MongoClientSettings settings = MongoClientSettings.FromConnectionString(connectionString);
-
-            services.AddSingleton(new MongoClient(settings).GetDatabase("BookActivityEvent"));
-
-            ObjectSerializer objectSerializer = new(type => ObjectSerializer.DefaultAllowedTypes(type) || type.FullName.Contains(nameof(BookActivity)));
-            TryRegisterBsonSerializer(objectSerializer);
-
-            GuidSerializer guidSerializer = new(BsonType.String);
-            TryRegisterBsonSerializer(guidSerializer);
-
-            DateTimeSerializer dateTimeSerializer = new(BsonType.DateTime);
-            TryRegisterBsonSerializer(dateTimeSerializer);
-
-            ConventionPack conventionPack = new() { new IgnoreExtraElementsConvention(true) };
-            ConventionRegistry.Register("IgnoreExtraElements", conventionPack, type => true);
-        }
-
-        private void TryRegisterBsonSerializer<T>(IBsonSerializer<T> serializer)
-        {
-            try
-            {
-                BsonSerializer.TryRegisterSerializer(serializer);
-            }
-            catch { }
-        }
     }
 }
