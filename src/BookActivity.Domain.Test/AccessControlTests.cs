@@ -7,6 +7,7 @@ using BookActivity.Api.Controllers;
 using BookActivity.Domain.Interfaces;
 using AutoMapper;
 using FluentValidation.Results;
+using HotChocolate;
 using HotChocolate.Execution;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -84,6 +85,51 @@ public class AccessControlTests : BaseTest
             var user = System.Text.RegularExpressions.Regex.Match(schema, @"type AppUser\s*\{[^}]*\}").Value;
             Assert.That(user, Does.Not.Contain("notifications"));
             Assert.That(user, Does.Not.Contain("email"));
+        });
+    }
+
+    [TestCase("guest")]
+    [TestCase("other")]
+    [TestCase("owner")]
+    public async Task GraphqlDoesNotExposeNestedNotesOrNoteFilters(string viewer)
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            db.BookNotes.Add(new BookNote("private note", active.Id));
+            db.BookNotes.Add(new BookNote("public quote", active.Id) { IsQuote = true });
+            await db.SaveChangesAsync();
+            var ownerId = _currentUser.Id;
+            if (viewer == "guest") _currentUser = null;
+            if (viewer == "other") _currentUser.Id = Guid.NewGuid();
+
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            var schema = executor.Schema.ToString();
+            foreach (var type in new[] { "ActiveBook", "ActiveBookFilterInput", "ActiveBookSortInput" })
+            {
+                var definition = System.Text.RegularExpressions.Regex.Match(schema, $@"(?:type|input) {type}\s*\{{[^}}]*\}}").Value;
+                Assert.That(definition, Is.Not.Empty, type);
+                Assert.That(definition, Does.Not.Contain("bookNotes"), type);
+            }
+            var queries = new[]
+            {
+                $"{{ bookById(bookId: \"{book.Id}\") {{ activeBooks {{ bookNotes {{ note }} }} }} }}",
+                $"{{ activeBooks(userId: \"{ownerId}\", take: 10) {{ items {{ bookNotes {{ note }} }} }} }}",
+                $"{{ activeBooks(userId: \"{ownerId}\", where: {{ bookNotes: {{ some: {{ note: {{ eq: \"private note\" }} }} }} }}) {{ totalCount }} }}",
+                $"{{ bookNotes(userId: \"{ownerId}\", where: {{ activeBook: {{ bookNotes: {{ some: {{ note: {{ eq: \"private note\" }} }} }} }} }}) {{ totalCount }} }}"
+            };
+            foreach (var query in queries)
+            {
+                var response = (await executor.ExecuteAsync(query)).ToJson();
+                Assert.That(response, Does.Contain("errors"), query);
+                Assert.That(response, Does.Not.Contain("private note\"}"), query);
+            }
+
+            var notes = (await executor.ExecuteAsync($"{{ bookNotes(userId: \"{ownerId}\") {{ items {{ note }} }} }}")).ToJson();
+            Assert.That(notes, Does.Contain("public quote"));
+            Assert.That(notes.Contains("private note"), Is.EqualTo(viewer == "owner"));
         });
     }
 }

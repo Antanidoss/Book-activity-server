@@ -2,5 +2,6 @@
 {
     public class AddAuthorCommand : AuthorCommand
     {
+        public const int InvalidNameErrorCode = 4004;
     }
 }

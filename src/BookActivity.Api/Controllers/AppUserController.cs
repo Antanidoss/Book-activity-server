@@ -53,7 +53,6 @@ namespace BookActivity.Api.Controllers
             var result = (await _mediator.SendQueryAsync(_mapper.Map<AuthenticationUserQuery>(authenticationModel))).ToApiResult();
             if (!result.Success)
                 result.ErrorCode = (int)ApiErrorCode.InvalidCredentials;
-
             return result;
         }
 

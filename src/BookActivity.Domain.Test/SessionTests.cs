@@ -25,6 +25,60 @@ namespace BookActivity.Domain.Test;
 
 public class SessionTests : BaseTest
 {
+    [Test]
+    public async Task CategoryWithNullCharacterReturnsStableClientError()
+    {
+        await WithApi(async (client, services) =>
+        {
+            var guest = await client.PostAsJsonAsync("/category/add", new { title = "bad\0title" });
+            Assert.That(guest.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            using var scope = services.CreateScope();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
+            var user = await users.FindByIdAsync(_currentUser.Id.ToString());
+            await roles.CreateAsync(new AppRole { Name = RoleNamesConstants.Admin });
+            await users.AddToRoleAsync(user, RoleNamesConstants.Admin);
+            await Login(client);
+            var response = await client.PostAsJsonAsync("/category/add", new { title = "bad\0title" });
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.That(body.GetProperty("errorCode").GetInt32(), Is.EqualTo(4006));
+        });
+    }
+
+    [Test]
+    public async Task AdminAddingAuthorWithLongNameGetsStableClientError()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
+            var user = await users.FindByIdAsync(_currentUser.Id.ToString());
+            await roles.CreateAsync(new AppRole { Name = RoleNamesConstants.Admin });
+            await users.AddToRoleAsync(user, RoleNamesConstants.Admin);
+            await Login(client);
+            var response = await client.PostAsJsonAsync("/author/add", new { firstName = new string('a', 51), surname = "Valid" });
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.That(body.GetProperty("errorCode").GetInt32(), Is.EqualTo(4004));
+        });
+    }
+    [TestCase("?day=9999-12-31", HttpStatusCode.BadRequest)]
+    [TestCase("?day=not-a-date", HttpStatusCode.BadRequest)]
+    [TestCase("", HttpStatusCode.BadRequest)]
+    [TestCase("?day=0001-01-01", HttpStatusCode.OK)]
+    [TestCase("?day=9999-12-30", HttpStatusCode.OK)]
+    public async Task StatisticByDayValidatesDate(string query, HttpStatusCode expected)
+    {
+        await WithApi(async (client, _) =>
+        {
+            var separator = query.Length == 0 ? "?" : "&";
+            var response = await client.GetAsync($"/activeBookStatistic/getActiveBooksStatisticByDay{query}{separator}userId={_currentUser.Id}");
+            Assert.That(response.StatusCode, Is.EqualTo(expected), await response.Content.ReadAsStringAsync());
+        });
+    }
+
     private async Task WithApi(Func<HttpClient, IServiceProvider, Task> action)
     {
         await WithServicesAsync(async (services, db) =>
@@ -115,6 +169,54 @@ public class SessionTests : BaseTest
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
             db.ClearChangeTracker();
             Assert.That((await db.Books.SingleAsync(b => b.Id == id)).Title, Is.EqualTo("Changed"));
+        });
+    }
+
+    [Test]
+    public async Task AdminUpdatingMissingBookReturnsClientError()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
+            var user = await users.FindByIdAsync(_currentUser.Id.ToString());
+            await roles.CreateAsync(new AppRole { Name = RoleNamesConstants.Admin });
+            await users.AddToRoleAsync(user, RoleNamesConstants.Admin);
+            await Login(client);
+
+            var response = await client.PutAsJsonAsync("/book/update", new { bookId = Guid.NewGuid(), title = "Changed" });
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("Book not found"));
+        });
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase("oversized")]
+    public async Task InvalidBookNoteReturnsStableErrorCode(string value)
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            await db.SaveChangesAsync();
+            await Login(client);
+            var response = await client.PostAsJsonAsync("/bookNote/add", new
+            {
+                activeBookId = active.Id,
+                note = value == "oversized" ? new string('x', 3001) : value,
+                isQuote = true
+            });
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.That(body.GetProperty("errorCode").GetInt32(), Is.EqualTo(4002));
+            Assert.That(await db.BookNotes.CountAsync(), Is.Zero);
         });
     }
 

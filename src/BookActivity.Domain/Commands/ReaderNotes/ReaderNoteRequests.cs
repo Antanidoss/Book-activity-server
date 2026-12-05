@@ -6,7 +6,7 @@ namespace BookActivity.Domain.Commands.ReaderNotes;
 
 public enum ReaderNoteStatus
 {
-    Ok, NotFound, Invalid, Conflict
+    Ok, NotFound, Invalid, Conflict, InvalidContent
 }
 
 public sealed record ReaderNoteData(Guid Id, string Text, Guid? FileVersion, string Position, DateTime UpdatedAt, Guid Version);

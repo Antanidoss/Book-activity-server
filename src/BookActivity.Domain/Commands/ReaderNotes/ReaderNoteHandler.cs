@@ -17,6 +17,9 @@ internal sealed class ReaderNoteHandler(IDbContext db) :
         input.Text.Length <= 30000 && (input.Position == null || input.Position.Length <= 2048) &&
         (input.Position == null) == (input.FileVersion == null);
 
+    private static bool HasNullCharacter(ReaderNoteInput input) =>
+        input?.Text?.Contains('\0') == true || input?.Position?.Contains('\0') == true;
+
     private Task<bool> IsOwner(Guid id, Guid userId, CancellationToken ct) =>
         db.ActiveBooks.AnyAsync(b => b.Id == id && b.UserId == userId, ct);
 
@@ -35,6 +38,8 @@ internal sealed class ReaderNoteHandler(IDbContext db) :
     {
         if (!await IsOwner(request.ActiveBookId, request.UserId, ct))
             return new(ReaderNoteStatus.NotFound);
+        if (HasNullCharacter(request.Input))
+            return new(ReaderNoteStatus.InvalidContent);
         if (!Valid(request.Input))
             return new(ReaderNoteStatus.Invalid);
         if (request.Input.FileVersion.HasValue && !await db.ReaderFiles.AnyAsync(f => f.ActiveBookId == request.ActiveBookId && f.Version == request.Input.FileVersion, ct))
@@ -51,6 +56,8 @@ internal sealed class ReaderNoteHandler(IDbContext db) :
         var note = await db.ReaderNotes.SingleOrDefaultAsync(n => n.Id == request.NoteId && n.ActiveBookId == request.ActiveBookId && n.ActiveBook.UserId == request.UserId, ct);
         if (note == null)
             return new(ReaderNoteStatus.NotFound);
+        if (HasNullCharacter(request.Input))
+            return new(ReaderNoteStatus.InvalidContent);
         if (!Valid(request.Input) || !request.Input.Version.HasValue || request.Input.Version == Guid.Empty)
             return new(ReaderNoteStatus.Invalid);
         if (request.Input.Version != note.Version)

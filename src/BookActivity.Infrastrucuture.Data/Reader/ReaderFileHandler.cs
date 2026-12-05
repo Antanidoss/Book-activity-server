@@ -154,10 +154,13 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
 
         if (totalPages.HasValue)
         {
-            var changed = await db.ActiveBooks.Where(b => b.Id == activeBookId && b.UserId == userId && b.NumberPagesRead <= totalPages.Value)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.TotalNumberPages, totalPages.Value), ct);
+            var changed = await db.ActiveBooks.Where(b => b.Id == activeBookId && b.UserId == userId &&
+                b.NumberPagesRead == activeBook.NumberPagesRead && b.NumberPagesRead <= totalPages.Value)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.TotalNumberPages, totalPages.Value)
+                    .SetProperty(b => b.ReadingFraction, b => b.ReadingFraction < (double)b.NumberPagesRead / totalPages.Value
+                        ? (double)b.NumberPagesRead / totalPages.Value : b.ReadingFraction), ct);
             if (changed != 1)
-                return new(ReaderFileStatus.Conflict, "The file has fewer pages than the saved reading progress.");
+                return new(ReaderFileStatus.Conflict, "Reading progress changed or the file has fewer pages than the saved progress.");
         }
 
         if (transaction != null)

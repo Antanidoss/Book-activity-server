@@ -63,7 +63,7 @@ namespace BookActivity.Api
 
             app.UseHttpsRedirection();
             app.UseRouting();
-            app.UseCors(x => x.WithOrigins(Configuration.GetValue<string>("ClientAddress"))
+            app.UseCors(x => x.WithOrigins(TrustedOriginMiddleware.GetOrigin(Configuration))
                               .AllowAnyMethod()
                               .AllowAnyHeader()
                               .AllowCredentials());

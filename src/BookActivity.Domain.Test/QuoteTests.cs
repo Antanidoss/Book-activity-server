@@ -16,6 +16,31 @@ namespace BookActivity.Domain.Test;
 
 public class QuoteTests : BaseTest
 {
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task RejectsInvalidNoteTextWithoutWriting(bool isQuote)
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            await db.SaveChangesAsync();
+            foreach (var text in new[] { null, "", "   ", new string('x', 3001) })
+            {
+                using var scope = services.CreateScope();
+                var result = await scope.ServiceProvider.GetRequiredService<IMediatorHandler>().SendCommandAsync(new AddBookNoteCommand(active.Id, text) { IsQuote = isQuote });
+                Assert.That(result.IsValid, Is.False);
+                Assert.That(result.Errors.Single().ErrorCode, Is.EqualTo("4002"));
+            }
+            Assert.That(await db.BookNotes.CountAsync(), Is.Zero);
+            using var validScope = services.CreateScope();
+            var valid = await validScope.ServiceProvider.GetRequiredService<IMediatorHandler>().SendCommandAsync(new AddBookNoteCommand(active.Id, new string('x', 3000)) { IsQuote = isQuote });
+            Assert.That(valid.IsValid, Is.True);
+            Assert.That(await db.BookNotes.CountAsync(), Is.EqualTo(1));
+        });
+    }
+
     [Test]
     public async Task QuoteLocationIsSavedOnlyForTheOwnersCurrentFileAndHiddenFromOthers()
     {

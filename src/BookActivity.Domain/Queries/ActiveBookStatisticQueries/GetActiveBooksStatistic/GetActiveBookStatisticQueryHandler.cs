@@ -60,6 +60,7 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                 return new() { Books = bookStatistics };
 
             var progress = usersReadInfos.Where(e => e.ProgressDelta.HasValue && e.ProgressDelta > 0).ToArray();
+            var today = DateTime.UtcNow.Date;
 
             activeBookStatistics = new()
             {
@@ -67,14 +68,14 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                 AveragePagesReadPerDay = CalculateAveragePagesReadPerDay(usersReadInfos),
                 AveragePagesReadPerWeek = CalculateAveragePagesReadPerWeek(usersReadInfos),
                 AveragePagesReadPerMouth = CalculateAveragePagesReadPerMouth(usersReadInfos),
-                NumberPagesReadPerYear = CalculateAveragePagesReadPerMouth(usersReadInfos),
+                NumberPagesReadPerYear = usersReadInfos.Where(e => e.Timestamp.Date >= today.AddDays(-363) && e.Timestamp.Date <= today).Sum(e => e.CountPagesRead),
                 ReadingCalendar = GetСalendarStatistics(usersReadInfos),
                 ReadingProgressCalendar = progress.GroupBy(e => e.Timestamp.Date).OrderBy(g => g.Key)
                     .Select(g => new ReadingProgressPerDay { Date = g.Key.ToString("dd-MM-yyyy"), Progress = g.Sum(e => e.ProgressDelta.Value) * 100 }).ToArray(),
                 AverageProgressPerDay = progress.Length == 0 ? 0 : progress.GroupBy(e => e.Timestamp.Date).Average(g => g.Sum(e => e.ProgressDelta.Value) * 100),
                 AverageProgressPerWeek = progress.Length == 0 ? 0 : progress.GroupBy(e => new { Year = ISOWeek.GetYear(e.Timestamp), Week = ISOWeek.GetWeekOfYear(e.Timestamp) }).Average(g => g.Sum(e => e.ProgressDelta.Value) * 100),
                 AverageProgressPerMonth = progress.Length == 0 ? 0 : progress.GroupBy(e => new { e.Timestamp.Year, e.Timestamp.Month }).Average(g => g.Sum(e => e.ProgressDelta.Value) * 100),
-                ProgressPerYear = progress.Where(e => e.Timestamp.Date >= DateTime.UtcNow.Date.AddDays(-363) && e.Timestamp.Date <= DateTime.UtcNow.Date).Sum(e => e.ProgressDelta.Value) * 100
+                ProgressPerYear = progress.Where(e => e.Timestamp.Date >= today.AddDays(-363) && e.Timestamp.Date <= today).Sum(e => e.ProgressDelta.Value) * 100
             };
 
             _cache.AddActiveBookStatistic(request.AppUserId, activeBookStatistics);
@@ -101,7 +102,7 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
         private int CalculateAveragePagesReadPerWeek(IEnumerable<ReadingEvent> userReadInfos)
         {
             return (int)(userReadInfos
-                .GroupBy(i => CultureInfo.CurrentCulture.Calendar.GetWeekOfYear(i.Timestamp, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday))
+                .GroupBy(i => new { Year = ISOWeek.GetYear(i.Timestamp), Week = ISOWeek.GetWeekOfYear(i.Timestamp) })
                 .Select(g => g.Sum(i => i.CountPagesRead))
                 .Average());
         }
