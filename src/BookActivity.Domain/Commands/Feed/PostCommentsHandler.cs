@@ -10,7 +10,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Domain.Commands.Feed;
 
-
 internal sealed class PostCommentsHandler(IDbContext db) :
     IRequestHandler<GetPostComments, IReadOnlyList<PostCommentItem>>,
     IRequestHandler<AddPostComment, bool>, IRequestHandler<ChangePostLike, bool>,
@@ -56,6 +55,7 @@ internal sealed class PostCommentsHandler(IDbContext db) :
         {
             db.PostLikes.Remove(like);
         }
+
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return true;
@@ -71,14 +71,24 @@ internal sealed class PostCommentsHandler(IDbContext db) :
                         select like;
             return new PostLikeResult(await likes.CountAsync(ct), await likes.AnyAsync(l => l.UserIdWhoLike == request.UserId, ct));
         }
+
         if (request.Type == "review")
         {
             var likes = from opinion in db.BookOpinions.AsNoTracking()
-                        join like in db.BookOpinionLikes.AsNoTracking() on new { opinion.BookId, opinion.UserId } equals new { like.BookId, UserId = like.UserIdOpinion }
+                        join like in db.BookOpinionLikes.AsNoTracking() on new
+                        {
+                            opinion.BookId,
+                            opinion.UserId
+                        } equals new
+                        {
+                            like.BookId,
+                            UserId = like.UserIdOpinion
+                        }
                         where opinion.Id == request.Id
                         select like;
             return new PostLikeResult(await likes.CountAsync(ct), await likes.AnyAsync(l => l.UserIdWhoLike == request.UserId, ct));
         }
+
         return new PostLikeResult(0, false);
     }
 
