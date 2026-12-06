@@ -67,6 +67,31 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     public async Task<IActionResult> Delete(Guid id, [FromServices] CurrentUser user, CancellationToken ct) =>
         await mediator.Send(new DeletePost(user.Id, id), ct) ? NoContent() : NotFound();
 
+    [HttpGet("posts/{id:guid}/comments")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Comments(Guid id, CancellationToken ct) =>
+        Ok(await mediator.Send(new GetPostComments(id), ct));
+
+    [HttpPost("posts/{id:guid}/comments")]
+    public async Task<IActionResult> Comment(Guid id, CommentInput input, [FromServices] CurrentUser user, CancellationToken ct) =>
+        await mediator.Send(new AddPostComment(id, user.Id, input.ParentId, input.Text), ct) ? NoContent() : BadRequest();
+
+    [HttpGet("{type}/{id:guid}/like")]
+    public async Task<IActionResult> OtherLikeState(string type, Guid id, [FromServices] CurrentUser user, CancellationToken ct) =>
+        type == "quote" || type == "review" ? Ok(await mediator.Send(new GetOtherLike(type, id, user.Id), ct)) : NotFound();
+
+    [HttpGet("posts/{id:guid}/like")]
+    public async Task<IActionResult> LikeState(Guid id, [FromServices] CurrentUser user, CancellationToken ct) =>
+        Ok(await mediator.Send(new GetPostLike(id, user.Id), ct));
+
+    [HttpPost("posts/{id:guid}/like")]
+    public async Task<IActionResult> AddLike(Guid id, [FromServices] CurrentUser user, CancellationToken ct) =>
+        await mediator.Send(new ChangePostLike(id, user.Id, true), ct) ? NoContent() : NotFound();
+
+    [HttpDelete("posts/{id:guid}/like")]
+    public async Task<IActionResult> RemoveLike(Guid id, [FromServices] CurrentUser user, CancellationToken ct) =>
+        await mediator.Send(new ChangePostLike(id, user.Id, false), ct) ? NoContent() : NotFound();
+
     [HttpPost("views")]
     public async Task<IActionResult> Views(ViewInput[] items, [FromServices] CurrentUser user, CancellationToken ct) =>
         await mediator.Send(new MarkFeedViews(user.Id, items), ct) ? NoContent() : BadRequest();

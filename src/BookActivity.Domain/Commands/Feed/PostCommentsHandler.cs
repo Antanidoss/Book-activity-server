@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace BookActivity.Domain.Commands.Feed;
+
+
+internal sealed class PostCommentsHandler(IDbContext db) :
+    IRequestHandler<GetPostComments, IReadOnlyList<PostCommentItem>>,
+    IRequestHandler<AddPostComment, bool>, IRequestHandler<ChangePostLike, bool>,
+    IRequestHandler<GetPostLike, PostLikeResult>, IRequestHandler<GetOtherLike, PostLikeResult>
+{
+    public async Task<IReadOnlyList<PostCommentItem>> Handle(GetPostComments request, CancellationToken ct) =>
+        await db.PostComments.AsNoTracking().Where(c => c.PostId == request.PostId)
+            .OrderBy(c => c.TimeOfCreation).ThenBy(c => c.Id)
+            .Select(c => new PostCommentItem(c.Id, c.UserId, c.User.UserName, c.ParentId, c.Text, c.TimeOfCreation))
+            .ToArrayAsync(ct);
+
+    public async Task<bool> Handle(AddPostComment request, CancellationToken ct)
+    {
+        var text = request.Text?.Trim();
+        if (string.IsNullOrEmpty(text) || text.Length > 2000 ||
+            !await db.Posts.AnyAsync(p => p.Id == request.PostId, ct) ||
+            (request.ParentId.HasValue && !await db.PostComments.AnyAsync(
+                c => c.Id == request.ParentId && c.PostId == request.PostId, ct)))
+        {
+            return false;
+        }
+
+        db.PostComments.Add(new PostComment { PostId = request.PostId, UserId = request.UserId, ParentId = request.ParentId, Text = text });
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<bool> Handle(ChangePostLike request, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.AcquireLockAsync($"post-like:{request.PostId}:{request.UserId}", ct);
+        if (!await db.Posts.AnyAsync(p => p.Id == request.PostId, ct))
+        {
+            return false;
+        }
+
+        var like = await db.PostLikes.SingleOrDefaultAsync(l => l.PostId == request.PostId && l.UserId == request.UserId, ct);
+        if (request.Add && like == null)
+        {
+            db.PostLikes.Add(new PostLike { PostId = request.PostId, UserId = request.UserId });
+        }
+        else if (!request.Add && like != null)
+        {
+            db.PostLikes.Remove(like);
+        }
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+
+    public async Task<PostLikeResult> Handle(GetOtherLike request, CancellationToken ct)
+    {
+        if (request.Type == "quote")
+        {
+            var likes = from quote in db.BookNotes.AsNoTracking()
+                        join like in db.BookNoteLikes.AsNoTracking() on quote.Id equals like.BookNoteId
+                        where quote.Id == request.Id && quote.IsQuote
+                        select like;
+            return new PostLikeResult(await likes.CountAsync(ct), await likes.AnyAsync(l => l.UserIdWhoLike == request.UserId, ct));
+        }
+        if (request.Type == "review")
+        {
+            var likes = from opinion in db.BookOpinions.AsNoTracking()
+                        join like in db.BookOpinionLikes.AsNoTracking() on new { opinion.BookId, opinion.UserId } equals new { like.BookId, UserId = like.UserIdOpinion }
+                        where opinion.Id == request.Id
+                        select like;
+            return new PostLikeResult(await likes.CountAsync(ct), await likes.AnyAsync(l => l.UserIdWhoLike == request.UserId, ct));
+        }
+        return new PostLikeResult(0, false);
+    }
+
+    public async Task<PostLikeResult> Handle(GetPostLike request, CancellationToken ct)
+    {
+        var likes = db.PostLikes.AsNoTracking().Where(l => l.PostId == request.PostId);
+        return new PostLikeResult(await likes.CountAsync(ct), await likes.AnyAsync(l => l.UserId == request.UserId, ct));
+    }
+}

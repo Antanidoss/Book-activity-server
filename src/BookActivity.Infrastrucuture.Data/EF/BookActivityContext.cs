@@ -17,6 +17,17 @@ namespace BookActivity.Infrastructure.Data.EF
 {
     public sealed class BookActivityContext : IdentityDbContext<AppUser, AppRole, Guid>, IDbContext
     {
+        public DbSet<PostComment> PostComments
+
+        {
+
+            get; set;
+
+        }
+        public DbSet<PostLike> PostLikes
+        {
+            get; set;
+        }
         public DbSet<PostBook> PostBooks
         {
             get; set;
@@ -166,6 +177,13 @@ namespace BookActivity.Infrastructure.Data.EF
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            builder.Entity<PostLike>().HasKey(l => new { l.PostId, l.UserId });
+            builder.Entity<PostLike>().HasOne<Post>().WithMany().HasForeignKey(l => l.PostId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<PostLike>().HasOne<AppUser>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<PostComment>().Property(c => c.Text).HasMaxLength(2000).IsRequired();
+            builder.Entity<PostComment>().HasOne(c => c.Post).WithMany().HasForeignKey(c => c.PostId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<PostComment>().HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<PostComment>().HasOne(c => c.Parent).WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.NoAction);
             builder.Entity<Post>().Property(p => p.Content).HasMaxLength(30000).IsRequired();
             builder.Entity<Post>().HasOne(p => p.User).WithMany().HasForeignKey(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade);

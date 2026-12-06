@@ -72,6 +72,11 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<GetGuestFeed, IReadOnlyList<FeedItem>>, GuestFeedHandler>();
             services.AddScoped<IRequestHandler<GetPosts, IReadOnlyList<FeedItem>>, GetPostsHandler>();
             services.AddScoped<IRequestHandler<GetPost, FeedItem>, GetPostHandler>();
+            services.AddScoped<IRequestHandler<GetPostComments, IReadOnlyList<PostCommentItem>>, PostCommentsHandler>();
+            services.AddScoped<IRequestHandler<AddPostComment, bool>, PostCommentsHandler>();
+            services.AddScoped<IRequestHandler<ChangePostLike, bool>, PostCommentsHandler>();
+            services.AddScoped<IRequestHandler<GetPostLike, PostLikeResult>, PostCommentsHandler>();
+            services.AddScoped<IRequestHandler<GetOtherLike, PostLikeResult>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<CreatePost, bool>, CreatePostHandler>();
             services.AddScoped<IRequestHandler<DeletePost, bool>, DeletePostHandler>();
             services.AddScoped<IRequestHandler<MarkFeedViews, bool>, MarkFeedViewsHandler>();
