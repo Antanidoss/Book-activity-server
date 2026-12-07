@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Events.BookEvents;
+using BookActivity.Domain.Events.BookEvents;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Specifications.BookSpecs;
@@ -84,6 +84,8 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
                 }
             }
 
+            if (request.Isbn != null)
+                book.Isbn = string.IsNullOrWhiteSpace(request.Isbn) ? null : request.Isbn.Trim();
             if (!string.IsNullOrEmpty(request.Title))
                 book.Title = request.Title;
             if (!string.IsNullOrEmpty(request.Description))

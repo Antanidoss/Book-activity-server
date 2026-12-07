@@ -1,0 +1,5002 @@
+[
+  {
+    "bookId": "3a617463-3660-4129-ad1f-627a31d45730",
+    "work": "http://www.wikidata.org/entity/Q1755867",
+    "author": "http://www.wikidata.org/entity/Q1035"
+  },
+  {
+    "bookId": "5c2eea5b-4266-4900-ae06-24850c556d1d",
+    "work": "http://www.wikidata.org/entity/Q4749836",
+    "author": "http://www.wikidata.org/entity/Q1047"
+  },
+  {
+    "bookId": "0c996be6-1060-4a3d-9670-5fa537f81885",
+    "work": "http://www.wikidata.org/entity/Q28491",
+    "author": "http://www.wikidata.org/entity/Q1064"
+  },
+  {
+    "bookId": "bdae8a8e-46e4-419a-9b88-b17ea476659b",
+    "work": "http://www.wikidata.org/entity/Q18084",
+    "author": "http://www.wikidata.org/entity/Q1067"
+  },
+  {
+    "bookId": "a99a2d6b-d3e5-49a3-bd4e-75a55d9dad09",
+    "work": "http://www.wikidata.org/entity/Q121027977",
+    "author": "http://www.wikidata.org/entity/Q1155439"
+  },
+  {
+    "bookId": "992064e1-abc9-4337-80b1-0cf352e28733",
+    "work": "http://www.wikidata.org/entity/Q4430250",
+    "author": "http://www.wikidata.org/entity/Q116789"
+  },
+  {
+    "bookId": "dccbe4dc-5b71-46b2-bf1f-c589d3a4f251",
+    "work": "http://www.wikidata.org/entity/Q105020013",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "bad2eb24-1695-4aed-a681-b1fdb4d6a119",
+    "work": "http://www.wikidata.org/entity/Q113157546",
+    "author": "http://www.wikidata.org/entity/Q1263957"
+  },
+  {
+    "bookId": "4611f20f-1705-471b-8d0a-9c3e30f24c79",
+    "work": "http://www.wikidata.org/entity/Q3514984",
+    "author": "http://www.wikidata.org/entity/Q131240"
+  },
+  {
+    "bookId": "3079d6b0-831c-4953-9f3d-a048f8cb12c1",
+    "work": "http://www.wikidata.org/entity/Q38343",
+    "author": "http://www.wikidata.org/entity/Q1316"
+  },
+  {
+    "bookId": "a6d55bb1-5365-4399-806b-bb46b3d654ea",
+    "work": "http://www.wikidata.org/entity/Q131719",
+    "author": "http://www.wikidata.org/entity/Q1399"
+  },
+  {
+    "bookId": "8fad3ab4-6404-4afa-807a-af899f3f4a8b",
+    "work": "http://www.wikidata.org/entity/Q16438",
+    "author": "http://www.wikidata.org/entity/Q1402"
+  },
+  {
+    "bookId": "bfe39024-4d61-44e8-bbbe-93aa208064a1",
+    "work": "http://www.wikidata.org/entity/Q1152283",
+    "author": "http://www.wikidata.org/entity/Q1430"
+  },
+  {
+    "bookId": "ee758b39-b76a-43d5-8608-d6e042171490",
+    "work": "http://www.wikidata.org/entity/Q114424927",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "a57fa543-db17-49e7-9ed8-9b8b3389e15e",
+    "work": "http://www.wikidata.org/entity/Q134181274",
+    "author": "http://www.wikidata.org/entity/Q154269"
+  },
+  {
+    "bookId": "e76ba16d-a021-459b-bc1b-875787958c50",
+    "work": "http://www.wikidata.org/entity/Q118119721",
+    "author": "http://www.wikidata.org/entity/Q1601636"
+  },
+  {
+    "bookId": "62ae9d3f-28ca-4d50-95d2-78da8fd63429",
+    "work": "http://www.wikidata.org/entity/Q7765946",
+    "author": "http://www.wikidata.org/entity/Q1618"
+  },
+  {
+    "bookId": "d6a55e02-d24a-4090-86c6-54125828167b",
+    "work": "http://www.wikidata.org/entity/Q677236",
+    "author": "http://www.wikidata.org/entity/Q1646"
+  },
+  {
+    "bookId": "a0844210-7576-4232-894f-b362a495148a",
+    "work": "http://www.wikidata.org/entity/Q16537032",
+    "author": "http://www.wikidata.org/entity/Q18066"
+  },
+  {
+    "bookId": "e1b6ac4b-9d2b-4113-93bf-1ba5d15570f0",
+    "work": "http://www.wikidata.org/entity/Q117810404",
+    "author": "http://www.wikidata.org/entity/Q181573"
+  },
+  {
+    "bookId": "59cd94dc-c21e-4097-9e83-c288ac6427f8",
+    "work": "http://www.wikidata.org/entity/Q4184960",
+    "author": "http://www.wikidata.org/entity/Q189172"
+  },
+  {
+    "bookId": "590ea497-47ef-441a-80f1-92cdc5d99054",
+    "work": "http://www.wikidata.org/entity/Q140779113",
+    "author": "http://www.wikidata.org/entity/Q196159"
+  },
+  {
+    "bookId": "a9fd5bf6-d82f-454d-827c-d36b7501d310",
+    "work": "http://www.wikidata.org/entity/Q720535",
+    "author": "http://www.wikidata.org/entity/Q2054"
+  },
+  {
+    "bookId": "48187e03-2464-4a9b-b680-c60309d5297d",
+    "work": "http://www.wikidata.org/entity/Q142318063",
+    "author": "http://www.wikidata.org/entity/Q208116"
+  },
+  {
+    "bookId": "2ee459d4-6854-4327-963c-d2b3999dfdfe",
+    "work": "http://www.wikidata.org/entity/Q105987648",
+    "author": "http://www.wikidata.org/entity/Q21130661"
+  },
+  {
+    "bookId": "3d328366-adcc-4d0a-9a0d-410d520205ab",
+    "work": "http://www.wikidata.org/entity/Q30897406",
+    "author": "http://www.wikidata.org/entity/Q2121094"
+  },
+  {
+    "bookId": "0087dd61-6185-4dce-ac47-c9bd9ef37b47",
+    "work": "http://www.wikidata.org/entity/Q124988895",
+    "author": "http://www.wikidata.org/entity/Q2210595"
+  },
+  {
+    "bookId": "1fea6cb6-f1c5-4ac1-9701-ef541c3b6127",
+    "work": "http://www.wikidata.org/entity/Q4127778",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "75c852b7-d140-449f-9f2b-71cb7714cd06",
+    "work": "http://www.wikidata.org/entity/Q42141238",
+    "author": "http://www.wikidata.org/entity/Q239652"
+  },
+  {
+    "bookId": "913da835-d084-4727-a687-b006c080f21a",
+    "work": "http://www.wikidata.org/entity/Q105516864",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "9cc3fb12-fe11-4aac-a8a5-3273c6ce5073",
+    "work": "http://www.wikidata.org/entity/Q4201332",
+    "author": "http://www.wikidata.org/entity/Q2627391"
+  },
+  {
+    "bookId": "d717ab24-c455-42be-bb81-78b016eee980",
+    "work": "http://www.wikidata.org/entity/Q108778018",
+    "author": "http://www.wikidata.org/entity/Q26412"
+  },
+  {
+    "bookId": "3e3e31f6-2c7a-4290-88fe-0cde3a0e1411",
+    "work": "http://www.wikidata.org/entity/Q4208462",
+    "author": "http://www.wikidata.org/entity/Q266661"
+  },
+  {
+    "bookId": "37f6fd66-05e5-4b68-a448-bc3c7d2709a4",
+    "work": "http://www.wikidata.org/entity/Q4920362",
+    "author": "http://www.wikidata.org/entity/Q2673"
+  },
+  {
+    "bookId": "12ba80ee-627c-42bc-9488-b0146c681b48",
+    "work": "http://www.wikidata.org/entity/Q18401539",
+    "author": "http://www.wikidata.org/entity/Q2719262"
+  },
+  {
+    "bookId": "503a928b-c0d6-4bd9-968a-1102945d75a7",
+    "work": "http://www.wikidata.org/entity/Q208622",
+    "author": "http://www.wikidata.org/entity/Q2754"
+  },
+  {
+    "bookId": "1fabce27-c106-4fa4-a819-5f20da741426",
+    "work": "http://www.wikidata.org/entity/Q109403387",
+    "author": "http://www.wikidata.org/entity/Q283408"
+  },
+  {
+    "bookId": "2e9de807-73f3-4814-ae87-8c609821a38f",
+    "work": "http://www.wikidata.org/entity/Q1430624",
+    "author": "http://www.wikidata.org/entity/Q2908"
+  },
+  {
+    "bookId": "990e31b2-e1d7-4b9b-8f1f-c833e7975f22",
+    "work": "http://www.wikidata.org/entity/Q125768333",
+    "author": "http://www.wikidata.org/entity/Q295537"
+  },
+  {
+    "bookId": "4cef829e-d2cc-4c2c-8ff1-e2b6edd30de6",
+    "work": "http://www.wikidata.org/entity/Q4074299",
+    "author": "http://www.wikidata.org/entity/Q297736"
+  },
+  {
+    "bookId": "7721a341-7eb8-4933-b800-6c4b316283f2",
+    "work": "http://www.wikidata.org/entity/Q16653466",
+    "author": "http://www.wikidata.org/entity/Q315185"
+  },
+  {
+    "bookId": "8d4836c2-eece-4db1-92f7-baa59d19a6b4",
+    "work": "http://www.wikidata.org/entity/Q107012688",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "362c51a7-57d2-4137-a4ee-cbe22adef5f7",
+    "work": "http://www.wikidata.org/entity/Q1197966",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "4a2c382f-decf-47c0-a7ca-fdfeae9edd46",
+    "work": "http://www.wikidata.org/entity/Q18399298",
+    "author": "http://www.wikidata.org/entity/Q34474"
+  },
+  {
+    "bookId": "17c1885d-b4d7-40f4-a971-5e77aa5b3f93",
+    "work": "http://www.wikidata.org/entity/Q113495109",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "45d15f84-50db-43e0-ac17-b2baa8e99cf3",
+    "work": "http://www.wikidata.org/entity/Q18121635",
+    "author": "http://www.wikidata.org/entity/Q36878"
+  },
+  {
+    "bookId": "e4ae4821-f15c-4229-a046-b625c106985e",
+    "work": "http://www.wikidata.org/entity/Q13028185",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "b64bc6d8-eedd-4384-935b-98422f55bddd",
+    "work": "http://www.wikidata.org/entity/Q107388546",
+    "author": "http://www.wikidata.org/entity/Q3772"
+  },
+  {
+    "bookId": "02135278-de2a-4569-88ad-94f7a56f4f55",
+    "work": "http://www.wikidata.org/entity/Q2534897",
+    "author": "http://www.wikidata.org/entity/Q3816"
+  },
+  {
+    "bookId": "40566d88-8ca0-4401-96bc-cc4914033b78",
+    "work": "http://www.wikidata.org/entity/Q4429474",
+    "author": "http://www.wikidata.org/entity/Q381944"
+  },
+  {
+    "bookId": "d2ed7a88-ff0f-40bb-96a2-a48c3b2bb942",
+    "work": "http://www.wikidata.org/entity/Q2609953",
+    "author": "http://www.wikidata.org/entity/Q392"
+  },
+  {
+    "bookId": "43395a37-165a-4f7b-bb66-e14276c6a70c",
+    "work": "http://www.wikidata.org/entity/Q102045888",
+    "author": "http://www.wikidata.org/entity/Q410"
+  },
+  {
+    "bookId": "d5765480-8990-490b-9718-f0dd30db2ecb",
+    "work": "http://www.wikidata.org/entity/Q1042294",
+    "author": "http://www.wikidata.org/entity/Q42"
+  },
+  {
+    "bookId": "00314d5b-9abd-4ef0-ae7a-eda19fa5945c",
+    "work": "http://www.wikidata.org/entity/Q1101434",
+    "author": "http://www.wikidata.org/entity/Q4302"
+  },
+  {
+    "bookId": "31e0c54a-dc46-420d-80b1-2b6830886edb",
+    "work": "http://www.wikidata.org/entity/Q63165853",
+    "author": "http://www.wikidata.org/entity/Q433942"
+  },
+  {
+    "bookId": "f877d7b5-31bc-4371-a548-fc0866741cfd",
+    "work": "http://www.wikidata.org/entity/Q1195717",
+    "author": "http://www.wikidata.org/entity/Q434926"
+  },
+  {
+    "bookId": "054d780c-f2a2-4e07-82cf-9bb29d806834",
+    "work": "http://www.wikidata.org/entity/Q17060543",
+    "author": "http://www.wikidata.org/entity/Q438839"
+  },
+  {
+    "bookId": "063b525d-535d-4930-97eb-fc51e54ff66e",
+    "work": "http://www.wikidata.org/entity/Q1209658",
+    "author": "http://www.wikidata.org/entity/Q448"
+  },
+  {
+    "bookId": "9305416e-88ff-4700-b9df-c405d9291179",
+    "work": "http://www.wikidata.org/entity/Q3202699",
+    "author": "http://www.wikidata.org/entity/Q449538"
+  },
+  {
+    "bookId": "81e13aaa-55ad-450c-b1a4-781c33e13816",
+    "work": "http://www.wikidata.org/entity/Q18408309",
+    "author": "http://www.wikidata.org/entity/Q454630"
+  },
+  {
+    "bookId": "6ba3557b-2ff3-4007-be8a-faf9d302e391",
+    "work": "http://www.wikidata.org/entity/Q135975668",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "eb472314-8f6b-4ebc-9156-96e67f34a9af",
+    "work": "http://www.wikidata.org/entity/Q17747770",
+    "author": "http://www.wikidata.org/entity/Q472356"
+  },
+  {
+    "bookId": "4f69c576-9ad1-4cf7-99c5-1a06e6d7874b",
+    "work": "http://www.wikidata.org/entity/Q301342",
+    "author": "http://www.wikidata.org/entity/Q493"
+  },
+  {
+    "bookId": "9f850115-c0d2-48d0-80d5-d4e31dd8ccf2",
+    "work": "http://www.wikidata.org/entity/Q1431433",
+    "author": "http://www.wikidata.org/entity/Q4985"
+  },
+  {
+    "bookId": "96cd7b5a-1778-41cf-96af-d59389d216ec",
+    "work": "http://www.wikidata.org/entity/Q216578",
+    "author": "http://www.wikidata.org/entity/Q501"
+  },
+  {
+    "bookId": "25bd2c4d-6078-4643-8123-e92b57b156e1",
+    "work": "http://www.wikidata.org/entity/Q4384791",
+    "author": "http://www.wikidata.org/entity/Q502041"
+  },
+  {
+    "bookId": "367d937f-be9b-441c-b80c-129285dc9985",
+    "work": "http://www.wikidata.org/entity/Q113353629",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "39579e4f-83ae-4c35-9fb9-1caf06243249",
+    "work": "http://www.wikidata.org/entity/Q60713200",
+    "author": "http://www.wikidata.org/entity/Q512"
+  },
+  {
+    "bookId": "62c34787-05d6-41c1-b3e0-ab375e7d9de0",
+    "work": "http://www.wikidata.org/entity/Q136500210",
+    "author": "http://www.wikidata.org/entity/Q519878"
+  },
+  {
+    "bookId": "8ebba0ba-df01-422f-895b-f62b748a2c38",
+    "work": "http://www.wikidata.org/entity/Q1042011",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "51211cf0-ffd3-4010-b108-bc34ef986403",
+    "work": "http://www.wikidata.org/entity/Q10263705",
+    "author": "http://www.wikidata.org/entity/Q529309"
+  },
+  {
+    "bookId": "8bd83672-134c-4103-99b9-af637d5ce09b",
+    "work": "http://www.wikidata.org/entity/Q1125255",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "8db91ec6-f42e-4e76-8236-2e1247b4ef84",
+    "work": "http://www.wikidata.org/entity/Q4034756",
+    "author": "http://www.wikidata.org/entity/Q557"
+  },
+  {
+    "bookId": "929306a7-c482-4ce1-83b0-e7776c6edf13",
+    "work": "http://www.wikidata.org/entity/Q100905463",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "4c8cf773-05d4-4efb-9865-8c892fc5eafb",
+    "work": "http://www.wikidata.org/entity/Q1072741",
+    "author": "http://www.wikidata.org/entity/Q5679"
+  },
+  {
+    "bookId": "210c6e4f-ab99-4c60-9976-5975e34d9bf1",
+    "work": "http://www.wikidata.org/entity/Q2348040",
+    "author": "http://www.wikidata.org/entity/Q5682"
+  },
+  {
+    "bookId": "5653514f-ea9f-43f5-9f25-f291c36c4483",
+    "work": "http://www.wikidata.org/entity/Q2527101",
+    "author": "http://www.wikidata.org/entity/Q5683"
+  },
+  {
+    "bookId": "6d243653-fee0-45c1-bec6-0703d3efc149",
+    "work": "http://www.wikidata.org/entity/Q1112008",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "7ba5ab13-80f0-4a75-be59-74b44ca5f3a0",
+    "work": "http://www.wikidata.org/entity/Q1168105",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "39b628fb-0be5-4b30-a309-006d75e042c0",
+    "work": "http://www.wikidata.org/entity/Q1498315",
+    "author": "http://www.wikidata.org/entity/Q5752"
+  },
+  {
+    "bookId": "bb1d1da6-c733-48dd-a31a-1a8abc8d3783",
+    "work": "http://www.wikidata.org/entity/Q36393",
+    "author": "http://www.wikidata.org/entity/Q5816"
+  },
+  {
+    "bookId": "fe0c52ec-2761-4d6b-ae51-8ca7ed596469",
+    "work": "http://www.wikidata.org/entity/Q1193847",
+    "author": "http://www.wikidata.org/entity/Q5878"
+  },
+  {
+    "bookId": "9643a359-4d00-4e6d-bf65-6dff5d5814c6",
+    "work": "http://www.wikidata.org/entity/Q1035603",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "2f1479b1-3535-43a4-8899-1183bd90e1d4",
+    "work": "http://www.wikidata.org/entity/Q1195862",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "5055308d-d288-4843-92fd-28348d17fdc4",
+    "work": "http://www.wikidata.org/entity/Q136450577",
+    "author": "http://www.wikidata.org/entity/Q607825"
+  },
+  {
+    "bookId": "7254c331-83f9-41df-b9c4-0dffb1ac8f38",
+    "work": "http://www.wikidata.org/entity/Q100221747",
+    "author": "http://www.wikidata.org/entity/Q6279"
+  },
+  {
+    "bookId": "179bb729-9f84-4847-8ec0-dacfbf498e7b",
+    "work": "http://www.wikidata.org/entity/Q129289",
+    "author": "http://www.wikidata.org/entity/Q6527"
+  },
+  {
+    "bookId": "5bc6ce9e-9e50-4a25-ba8e-3106026dae52",
+    "work": "http://www.wikidata.org/entity/Q1048615",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "0f47e7f4-5bfc-4c52-b5fd-905a8375ef6f",
+    "work": "http://www.wikidata.org/entity/Q1254354",
+    "author": "http://www.wikidata.org/entity/Q6538"
+  },
+  {
+    "bookId": "fa36fbb6-7ebc-481e-918e-78e23ab6e045",
+    "work": "http://www.wikidata.org/entity/Q110648",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "5b35bcba-7d63-4d7f-ae7d-4753bf687120",
+    "work": "http://www.wikidata.org/entity/Q54502914",
+    "author": "http://www.wikidata.org/entity/Q671985"
+  },
+  {
+    "bookId": "c65cb242-f105-44e4-b792-827ccd95f144",
+    "work": "http://www.wikidata.org/entity/Q465360",
+    "author": "http://www.wikidata.org/entity/Q6882"
+  },
+  {
+    "bookId": "9cc743f7-1896-43c2-a07f-76004095e412",
+    "work": "http://www.wikidata.org/entity/Q104871",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "33b41862-3766-4aa1-9cb6-65349d6373ad",
+    "work": "http://www.wikidata.org/entity/Q110246130",
+    "author": "http://www.wikidata.org/entity/Q700555"
+  },
+  {
+    "bookId": "b643cb8f-f9b2-4b3d-b2c3-b6b4a25949bf",
+    "work": "http://www.wikidata.org/entity/Q99526966",
+    "author": "http://www.wikidata.org/entity/Q712412"
+  },
+  {
+    "bookId": "d85a4862-a385-4fd6-b800-a25068c15c51",
+    "work": "http://www.wikidata.org/entity/Q1214721",
+    "author": "http://www.wikidata.org/entity/Q7197"
+  },
+  {
+    "bookId": "74ffb277-32f4-4197-b537-2b41e8877af8",
+    "work": "http://www.wikidata.org/entity/Q2343985",
+    "author": "http://www.wikidata.org/entity/Q7199"
+  },
+  {
+    "bookId": "d18b7634-57a4-4dc4-9e78-4500d7b1847e",
+    "work": "http://www.wikidata.org/entity/Q4107131",
+    "author": "http://www.wikidata.org/entity/Q71998"
+  },
+  {
+    "bookId": "3094347a-10ab-4bef-b576-dd33963be95a",
+    "work": "http://www.wikidata.org/entity/Q10840555",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "ae65c768-672b-4d8d-83c5-7b7570c44050",
+    "work": "http://www.wikidata.org/entity/Q10823589",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "295e497e-42b2-4079-808b-298056010e2c",
+    "work": "http://www.wikidata.org/entity/Q6532691",
+    "author": "http://www.wikidata.org/entity/Q729983"
+  },
+  {
+    "bookId": "5d552f4e-d6ff-498c-bee4-5268a5ea7281",
+    "work": "http://www.wikidata.org/entity/Q107361952",
+    "author": "http://www.wikidata.org/entity/Q737626"
+  },
+  {
+    "bookId": "75bea547-998f-4e4f-8032-f174d9728727",
+    "work": "http://www.wikidata.org/entity/Q512807",
+    "author": "http://www.wikidata.org/entity/Q742"
+  },
+  {
+    "bookId": "99733222-1fde-472c-bde3-bcd398d9d844",
+    "work": "http://www.wikidata.org/entity/Q19224087",
+    "author": "http://www.wikidata.org/entity/Q747"
+  },
+  {
+    "bookId": "c4e5dbbf-7d9f-4d9a-bda8-9008ac54e1b8",
+    "work": "http://www.wikidata.org/entity/Q3092935",
+    "author": "http://www.wikidata.org/entity/Q755"
+  },
+  {
+    "bookId": "bd539ebb-b17b-417f-b836-15b65ba0b665",
+    "work": "http://www.wikidata.org/entity/Q1105846",
+    "author": "http://www.wikidata.org/entity/Q762"
+  },
+  {
+    "bookId": "a5972bc3-66a4-4e12-ac55-5732a1f12ec6",
+    "work": "http://www.wikidata.org/entity/Q4379473",
+    "author": "http://www.wikidata.org/entity/Q782176"
+  },
+  {
+    "bookId": "9f4c1abe-5a40-4ac6-bbd9-98df00888740",
+    "work": "http://www.wikidata.org/entity/Q109591512",
+    "author": "http://www.wikidata.org/entity/Q834967"
+  },
+  {
+    "bookId": "a33b7ea3-ec9b-47e5-999f-4f2a0b23cfed",
+    "work": "http://www.wikidata.org/entity/Q104213718",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "fb6eac52-931b-4f39-ad65-4409f13c72a0",
+    "work": "http://www.wikidata.org/entity/Q18246659",
+    "author": "http://www.wikidata.org/entity/Q862"
+  },
+  {
+    "bookId": "20d7369c-96d0-42bd-a2c8-ef9802c922b0",
+    "work": "http://www.wikidata.org/entity/Q398440",
+    "author": "http://www.wikidata.org/entity/Q87015"
+  },
+  {
+    "bookId": "9d30fd4c-9af7-477d-a3e3-26a8e5d95018",
+    "work": "http://www.wikidata.org/entity/Q3065301",
+    "author": "http://www.wikidata.org/entity/Q882"
+  },
+  {
+    "bookId": "763430d4-f161-4fa4-a402-d25c01dd455f",
+    "work": "http://www.wikidata.org/entity/Q1101425",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "9c5c3471-9336-465f-9728-954a223cc7f7",
+    "work": "http://www.wikidata.org/entity/Q1141993",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "2b5e7472-47c0-4944-bb01-f64beec5467c",
+    "work": "http://www.wikidata.org/entity/Q1097462",
+    "author": "http://www.wikidata.org/entity/Q909"
+  },
+  {
+    "bookId": "df26e794-abc1-4c9f-b17e-0afbaa03b65d",
+    "work": "http://www.wikidata.org/entity/Q7732729",
+    "author": "http://www.wikidata.org/entity/Q937"
+  },
+  {
+    "bookId": "70ec3619-1fcd-4c81-a40a-235c75f89e55",
+    "work": "http://www.wikidata.org/entity/Q1199690",
+    "author": "http://www.wikidata.org/entity/Q968184"
+  },
+  {
+    "bookId": "1df321bf-8957-47fa-b8d9-23713f0c73a2",
+    "work": "http://www.wikidata.org/entity/Q28032856",
+    "author": "http://www.wikidata.org/entity/Q983516"
+  },
+  {
+    "bookId": "722fd8b1-90cd-4d47-b62f-8e61a2bad83f",
+    "work": "http://www.wikidata.org/entity/Q1113102",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "b8df4607-a150-4d05-8c35-8c81420ddbd4",
+    "work": "http://www.wikidata.org/entity/Q20124",
+    "author": "http://www.wikidata.org/entity/Q1035"
+  },
+  {
+    "bookId": "9098b94d-f413-4f19-820c-ac25523d4407",
+    "work": "http://www.wikidata.org/entity/Q40185",
+    "author": "http://www.wikidata.org/entity/Q1067"
+  },
+  {
+    "bookId": "d93c92ad-aaa3-4bfd-a112-35348b5111ac",
+    "work": "http://www.wikidata.org/entity/Q127692242",
+    "author": "http://www.wikidata.org/entity/Q1155439"
+  },
+  {
+    "bookId": "666a0a09-c607-44cb-a3f4-f102c11ecef8",
+    "work": "http://www.wikidata.org/entity/Q105020014",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "0189e152-dd8f-4f61-9f10-a22723db102b",
+    "work": "http://www.wikidata.org/entity/Q4224050",
+    "author": "http://www.wikidata.org/entity/Q1263957"
+  },
+  {
+    "bookId": "b37a6223-d955-47b2-9eb8-65da11bbe6bf",
+    "work": "http://www.wikidata.org/entity/Q4479192",
+    "author": "http://www.wikidata.org/entity/Q1316"
+  },
+  {
+    "bookId": "cee34cb5-c6ba-40ce-a69a-6df39107a4bb",
+    "work": "http://www.wikidata.org/entity/Q2106121",
+    "author": "http://www.wikidata.org/entity/Q1399"
+  },
+  {
+    "bookId": "0ef759ee-fabc-4bf1-bcf8-8df211ad791a",
+    "work": "http://www.wikidata.org/entity/Q1196792",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "dacc2ec0-3c09-4893-b227-8bf1153f1735",
+    "work": "http://www.wikidata.org/entity/Q892658",
+    "author": "http://www.wikidata.org/entity/Q1646"
+  },
+  {
+    "bookId": "23e97d33-137d-4da5-81d4-25d7caa1b0b3",
+    "work": "http://www.wikidata.org/entity/Q16647440",
+    "author": "http://www.wikidata.org/entity/Q18066"
+  },
+  {
+    "bookId": "6cae8667-08bc-4056-b855-70c97cc38dc1",
+    "work": "http://www.wikidata.org/entity/Q18018694",
+    "author": "http://www.wikidata.org/entity/Q181573"
+  },
+  {
+    "bookId": "663a9f4a-76db-45b1-8136-eebb3dc27fdb",
+    "work": "http://www.wikidata.org/entity/Q142318083",
+    "author": "http://www.wikidata.org/entity/Q208116"
+  },
+  {
+    "bookId": "502fff7c-ab2b-4f04-b0ff-cdf4ede7131f",
+    "work": "http://www.wikidata.org/entity/Q142281396",
+    "author": "http://www.wikidata.org/entity/Q21130661"
+  },
+  {
+    "bookId": "c5cc91f5-12df-43f7-a1f5-0aaedfe8d5f5",
+    "work": "http://www.wikidata.org/entity/Q4335455",
+    "author": "http://www.wikidata.org/entity/Q2210595"
+  },
+  {
+    "bookId": "63ffedff-8f46-4aa0-b508-6c3e62eac87c",
+    "work": "http://www.wikidata.org/entity/Q4180250",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "8454f28e-b05c-4900-a384-571fab8ef8d3",
+    "work": "http://www.wikidata.org/entity/Q42649600",
+    "author": "http://www.wikidata.org/entity/Q239652"
+  },
+  {
+    "bookId": "63efe26f-6831-4fc0-b883-f5cd56485b7a",
+    "work": "http://www.wikidata.org/entity/Q105525035",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "cd3a7ca0-66d5-4fc5-805e-826802ce91ef",
+    "work": "http://www.wikidata.org/entity/Q4321761",
+    "author": "http://www.wikidata.org/entity/Q2627391"
+  },
+  {
+    "bookId": "24caeb6f-470e-42cd-9cfa-6ace28622602",
+    "work": "http://www.wikidata.org/entity/Q27033695",
+    "author": "http://www.wikidata.org/entity/Q2719262"
+  },
+  {
+    "bookId": "e4ed8145-7510-4eac-bf54-b1fd70454299",
+    "work": "http://www.wikidata.org/entity/Q114302370",
+    "author": "http://www.wikidata.org/entity/Q283408"
+  },
+  {
+    "bookId": "26c84d28-f4af-4753-bf2f-8bf0f4ddb312",
+    "work": "http://www.wikidata.org/entity/Q25338",
+    "author": "http://www.wikidata.org/entity/Q2908"
+  },
+  {
+    "bookId": "89c93b4b-0ac0-4e59-8527-cf5977973e21",
+    "work": "http://www.wikidata.org/entity/Q3186819",
+    "author": "http://www.wikidata.org/entity/Q295537"
+  },
+  {
+    "bookId": "82e9697e-f1ca-401e-a09f-bdf5eb03b24f",
+    "work": "http://www.wikidata.org/entity/Q4315464",
+    "author": "http://www.wikidata.org/entity/Q297736"
+  },
+  {
+    "bookId": "fa2c1e7a-1830-42bb-ac77-13db42172338",
+    "work": "http://www.wikidata.org/entity/Q4338818",
+    "author": "http://www.wikidata.org/entity/Q315185"
+  },
+  {
+    "bookId": "5af421eb-5feb-46d6-a09c-a4e1e63c05cc",
+    "work": "http://www.wikidata.org/entity/Q113038835",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "3236107d-3fea-482e-b560-9e4355b331ea",
+    "work": "http://www.wikidata.org/entity/Q1217656",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "9110bd0d-8d76-4825-88b2-c7de4f696648",
+    "work": "http://www.wikidata.org/entity/Q27321",
+    "author": "http://www.wikidata.org/entity/Q34474"
+  },
+  {
+    "bookId": "e81920cb-0475-434d-9154-6988bad76c51",
+    "work": "http://www.wikidata.org/entity/Q113495236",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "9261cd06-9604-4d6a-b330-bc792d01fc3a",
+    "work": "http://www.wikidata.org/entity/Q13030545",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "c386b4a0-a70a-4f8c-8814-17c34f56d663",
+    "work": "http://www.wikidata.org/entity/Q114948604",
+    "author": "http://www.wikidata.org/entity/Q3772"
+  },
+  {
+    "bookId": "29932b89-fb27-47db-8bcf-af69c986fa44",
+    "work": "http://www.wikidata.org/entity/Q7910927",
+    "author": "http://www.wikidata.org/entity/Q3816"
+  },
+  {
+    "bookId": "ff3b4edf-d02b-4258-89a6-621a2cdb3f4f",
+    "work": "http://www.wikidata.org/entity/Q114676884",
+    "author": "http://www.wikidata.org/entity/Q410"
+  },
+  {
+    "bookId": "9b37df58-512d-403c-bc29-faa5618ca3b0",
+    "work": "http://www.wikidata.org/entity/Q187655",
+    "author": "http://www.wikidata.org/entity/Q42"
+  },
+  {
+    "bookId": "910b379d-3711-4e5f-9286-c0636cd662f3",
+    "work": "http://www.wikidata.org/entity/Q1213854",
+    "author": "http://www.wikidata.org/entity/Q434926"
+  },
+  {
+    "bookId": "9b60060d-fa37-4800-bb1a-86fcfd068bc5",
+    "work": "http://www.wikidata.org/entity/Q5474568",
+    "author": "http://www.wikidata.org/entity/Q438839"
+  },
+  {
+    "bookId": "6abcbb86-2329-4a05-beb1-1587b84b83b0",
+    "work": "http://www.wikidata.org/entity/Q4139929",
+    "author": "http://www.wikidata.org/entity/Q449538"
+  },
+  {
+    "bookId": "5b24186b-0210-4f01-bcd3-030ee247dfa2",
+    "work": "http://www.wikidata.org/entity/Q1984388",
+    "author": "http://www.wikidata.org/entity/Q454630"
+  },
+  {
+    "bookId": "ff2f1c89-0d29-4b9a-b6f5-2389733aa2e1",
+    "work": "http://www.wikidata.org/entity/Q135975721",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "e1e07491-ca0e-421b-a341-d95dbed5c827",
+    "work": "http://www.wikidata.org/entity/Q174596",
+    "author": "http://www.wikidata.org/entity/Q4985"
+  },
+  {
+    "bookId": "031a13bc-9f2c-4d9b-97a4-713a4fbb4101",
+    "work": "http://www.wikidata.org/entity/Q2249082",
+    "author": "http://www.wikidata.org/entity/Q501"
+  },
+  {
+    "bookId": "8afe0969-0bd2-4799-abb3-f4861e050616",
+    "work": "http://www.wikidata.org/entity/Q1138346",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "d25003fb-1075-4586-ae4f-be98b81b4f8d",
+    "work": "http://www.wikidata.org/entity/Q136736058",
+    "author": "http://www.wikidata.org/entity/Q519878"
+  },
+  {
+    "bookId": "976fde76-bd5f-491d-b94f-1d19c224b26c",
+    "work": "http://www.wikidata.org/entity/Q1968842",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "d69389d5-5511-436b-a65a-15386262151a",
+    "work": "http://www.wikidata.org/entity/Q107300861",
+    "author": "http://www.wikidata.org/entity/Q529309"
+  },
+  {
+    "bookId": "1f9be519-481f-4b52-880e-1d2528d826fa",
+    "work": "http://www.wikidata.org/entity/Q1199417",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "f7bb83a6-9dbb-4638-bd76-4d9383bc6d4f",
+    "work": "http://www.wikidata.org/entity/Q100981977",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "8658705e-18bd-4cac-92e4-06450d0f1952",
+    "work": "http://www.wikidata.org/entity/Q1245187",
+    "author": "http://www.wikidata.org/entity/Q5679"
+  },
+  {
+    "bookId": "cd60a3ae-ea23-4308-8265-c9647cd6b7bd",
+    "work": "http://www.wikidata.org/entity/Q2634153",
+    "author": "http://www.wikidata.org/entity/Q5682"
+  },
+  {
+    "bookId": "0841c262-aad9-4019-a988-1e78aecdb02c",
+    "work": "http://www.wikidata.org/entity/Q115589527",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "fb1e58ad-3c7f-4d79-9085-49a60f89f199",
+    "work": "http://www.wikidata.org/entity/Q1340493",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "53e81053-4438-463c-a233-5b2fe5b88baf",
+    "work": "http://www.wikidata.org/entity/Q2955918",
+    "author": "http://www.wikidata.org/entity/Q5752"
+  },
+  {
+    "bookId": "6aaed188-13cf-4743-82e5-83e8a474084a",
+    "work": "http://www.wikidata.org/entity/Q123133089",
+    "author": "http://www.wikidata.org/entity/Q5878"
+  },
+  {
+    "bookId": "8b87e93b-e08c-44ce-bcc1-884bcd004567",
+    "work": "http://www.wikidata.org/entity/Q1194031",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "5bd44d2b-8586-4d94-be08-eb5b31495a95",
+    "work": "http://www.wikidata.org/entity/Q142210778",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "1d401a5d-2084-458f-ad4c-302eab013a3e",
+    "work": "http://www.wikidata.org/entity/Q136509330",
+    "author": "http://www.wikidata.org/entity/Q607825"
+  },
+  {
+    "bookId": "4feaae9a-19c7-4595-93f0-3ed3f2665957",
+    "work": "http://www.wikidata.org/entity/Q913599",
+    "author": "http://www.wikidata.org/entity/Q6527"
+  },
+  {
+    "bookId": "b6b1eac0-33fa-4b58-94d9-3dd951f9900c",
+    "work": "http://www.wikidata.org/entity/Q1170203",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "baa51ef8-0f98-4308-8f94-c6d3dcf36884",
+    "work": "http://www.wikidata.org/entity/Q1460598",
+    "author": "http://www.wikidata.org/entity/Q6538"
+  },
+  {
+    "bookId": "4eb562d8-3a5e-4b5d-bafe-e9929051d905",
+    "work": "http://www.wikidata.org/entity/Q112015",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "5e9ce528-d135-42a2-bbfc-94ff15a79141",
+    "work": "http://www.wikidata.org/entity/Q6507",
+    "author": "http://www.wikidata.org/entity/Q6882"
+  },
+  {
+    "bookId": "f99285ea-8ed5-4aa4-9b17-e04b9ab8d5fb",
+    "work": "http://www.wikidata.org/entity/Q1066765",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "db4e19ec-ab99-443f-abe2-89b57197cc75",
+    "work": "http://www.wikidata.org/entity/Q18400189",
+    "author": "http://www.wikidata.org/entity/Q700555"
+  },
+  {
+    "bookId": "b9485cb6-141b-4183-8174-ef054a61a743",
+    "work": "http://www.wikidata.org/entity/Q464928",
+    "author": "http://www.wikidata.org/entity/Q7199"
+  },
+  {
+    "bookId": "a959c2b5-92a7-4019-8ae7-08e09d3f4bf7",
+    "work": "http://www.wikidata.org/entity/Q4363805",
+    "author": "http://www.wikidata.org/entity/Q71998"
+  },
+  {
+    "bookId": "a3cd3b1b-38b5-4b33-8d96-606c4077887f",
+    "work": "http://www.wikidata.org/entity/Q1198506",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "046144d6-50ad-4333-97cb-76ba085fbe67",
+    "work": "http://www.wikidata.org/entity/Q130736600",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "8216c78f-c44f-43b3-9134-5c9488835137",
+    "work": "http://www.wikidata.org/entity/Q788676",
+    "author": "http://www.wikidata.org/entity/Q742"
+  },
+  {
+    "bookId": "a0d42fb0-20a4-41b3-8acd-de1477c0e281",
+    "work": "http://www.wikidata.org/entity/Q3332723",
+    "author": "http://www.wikidata.org/entity/Q747"
+  },
+  {
+    "bookId": "a1b94896-2afa-410f-af97-3de26f9394ff",
+    "work": "http://www.wikidata.org/entity/Q1258536",
+    "author": "http://www.wikidata.org/entity/Q762"
+  },
+  {
+    "bookId": "aaad7c41-bafa-476c-97ff-aedf9db71564",
+    "work": "http://www.wikidata.org/entity/Q136911007",
+    "author": "http://www.wikidata.org/entity/Q834967"
+  },
+  {
+    "bookId": "74e36e4b-c657-47fa-a676-b56607fc783c",
+    "work": "http://www.wikidata.org/entity/Q1219874",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "054e77ac-96b6-4da6-be47-561cc67df0fd",
+    "work": "http://www.wikidata.org/entity/Q4143729",
+    "author": "http://www.wikidata.org/entity/Q862"
+  },
+  {
+    "bookId": "07c65002-40da-44ba-a720-a6dc968a8c38",
+    "work": "http://www.wikidata.org/entity/Q5247562",
+    "author": "http://www.wikidata.org/entity/Q87015"
+  },
+  {
+    "bookId": "ae6fa027-2f3c-4783-b341-49087915579b",
+    "work": "http://www.wikidata.org/entity/Q142353433",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "33783d9d-0748-4f77-94c6-c4118fa2a190",
+    "work": "http://www.wikidata.org/entity/Q1194666",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "9c87bf35-6e2b-4c90-8c3f-50fa316bf6e2",
+    "work": "http://www.wikidata.org/entity/Q1673835",
+    "author": "http://www.wikidata.org/entity/Q909"
+  },
+  {
+    "bookId": "1c69b485-1fec-497d-a9f4-f5bb198a8dfc",
+    "work": "http://www.wikidata.org/entity/Q125997440",
+    "author": "http://www.wikidata.org/entity/Q968184"
+  },
+  {
+    "bookId": "bc1c7434-2b8a-4463-829b-be6373326e68",
+    "work": "http://www.wikidata.org/entity/Q1128950",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "a19df74b-a34f-42ff-a56a-fec9ba0ccb8b",
+    "work": "http://www.wikidata.org/entity/Q24073728",
+    "author": "http://www.wikidata.org/entity/Q1035"
+  },
+  {
+    "bookId": "112fb6e7-5f94-48df-96cf-f9593a66f44d",
+    "work": "http://www.wikidata.org/entity/Q105020015",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "2de0bc70-d03d-4d0b-83e1-211f4de562eb",
+    "work": "http://www.wikidata.org/entity/Q4481617",
+    "author": "http://www.wikidata.org/entity/Q1263957"
+  },
+  {
+    "bookId": "3f083e77-af0c-4f8d-a092-2ef99244e83b",
+    "work": "http://www.wikidata.org/entity/Q6816242",
+    "author": "http://www.wikidata.org/entity/Q1316"
+  },
+  {
+    "bookId": "9f22d05d-946e-4a37-b956-b7d1a6944550",
+    "work": "http://www.wikidata.org/entity/Q1213386",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "4a582894-0723-44d7-be12-e618d48026f3",
+    "work": "http://www.wikidata.org/entity/Q18244402",
+    "author": "http://www.wikidata.org/entity/Q18066"
+  },
+  {
+    "bookId": "b58cba58-a19b-4546-afdc-fbc60ec9c395",
+    "work": "http://www.wikidata.org/entity/Q4463097",
+    "author": "http://www.wikidata.org/entity/Q181573"
+  },
+  {
+    "bookId": "22c7f439-6db7-4b98-a153-8e3b3d98a358",
+    "work": "http://www.wikidata.org/entity/Q142318173",
+    "author": "http://www.wikidata.org/entity/Q208116"
+  },
+  {
+    "bookId": "495d4bf1-e9d7-46d2-9cd5-957d39b8b440",
+    "work": "http://www.wikidata.org/entity/Q55653072",
+    "author": "http://www.wikidata.org/entity/Q2210595"
+  },
+  {
+    "bookId": "a99bf414-68df-41e7-a61f-0fab4f087156",
+    "work": "http://www.wikidata.org/entity/Q4182230",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "f4433415-8bac-4c2c-8aa6-e2f5b95dde38",
+    "work": "http://www.wikidata.org/entity/Q42713549",
+    "author": "http://www.wikidata.org/entity/Q239652"
+  },
+  {
+    "bookId": "f99ad12a-4801-4156-8a88-d6da69709c48",
+    "work": "http://www.wikidata.org/entity/Q105623200",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "da2ae578-8885-4cc1-9aad-e11f4903f4cb",
+    "work": "http://www.wikidata.org/entity/Q13231474",
+    "author": "http://www.wikidata.org/entity/Q283408"
+  },
+  {
+    "bookId": "d3745a9a-b4e0-46ad-b0de-b7c3a431be96",
+    "work": "http://www.wikidata.org/entity/Q520146",
+    "author": "http://www.wikidata.org/entity/Q2908"
+  },
+  {
+    "bookId": "ebbe776c-e748-4a05-ab84-59cc1f102cac",
+    "work": "http://www.wikidata.org/entity/Q3228513",
+    "author": "http://www.wikidata.org/entity/Q295537"
+  },
+  {
+    "bookId": "08970af9-0234-4870-ad8a-567f3463e6c5",
+    "work": "http://www.wikidata.org/entity/Q4392158",
+    "author": "http://www.wikidata.org/entity/Q315185"
+  },
+  {
+    "bookId": "36ce99f5-6940-4da3-907b-63b09540c0ba",
+    "work": "http://www.wikidata.org/entity/Q1355487",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "c2c06d73-4ab2-4f91-b5fc-68ab564d06df",
+    "work": "http://www.wikidata.org/entity/Q30887891",
+    "author": "http://www.wikidata.org/entity/Q34474"
+  },
+  {
+    "bookId": "76ba0f03-64d0-41b0-81b8-1808c31a6f98",
+    "work": "http://www.wikidata.org/entity/Q113495249",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "1ddd123f-6bd4-41aa-8bde-1d467c92d804",
+    "work": "http://www.wikidata.org/entity/Q13031174",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "9fc54cde-d9b2-46ba-bebb-ea9f75f2589a",
+    "work": "http://www.wikidata.org/entity/Q114677056",
+    "author": "http://www.wikidata.org/entity/Q410"
+  },
+  {
+    "bookId": "22eeb8ed-51a4-4729-954d-bef21bf2d8ea",
+    "work": "http://www.wikidata.org/entity/Q3107329",
+    "author": "http://www.wikidata.org/entity/Q42"
+  },
+  {
+    "bookId": "afab902c-160d-413d-b5b9-18aabea726e2",
+    "work": "http://www.wikidata.org/entity/Q124927246",
+    "author": "http://www.wikidata.org/entity/Q434926"
+  },
+  {
+    "bookId": "1a8ef267-8228-48b2-9441-a4d8344ffd7b",
+    "work": "http://www.wikidata.org/entity/Q60372638",
+    "author": "http://www.wikidata.org/entity/Q449538"
+  },
+  {
+    "bookId": "5d665533-e392-4a20-b39e-894377ddb2e7",
+    "work": "http://www.wikidata.org/entity/Q135975803",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "358b50d4-cf0a-44c6-811e-970abf032eb1",
+    "work": "http://www.wikidata.org/entity/Q3387840",
+    "author": "http://www.wikidata.org/entity/Q4985"
+  },
+  {
+    "bookId": "1fb5e7fc-8ac4-4f73-90aa-49e9e0201e19",
+    "work": "http://www.wikidata.org/entity/Q2250614",
+    "author": "http://www.wikidata.org/entity/Q501"
+  },
+  {
+    "bookId": "373ebd8c-a17a-4366-b2f6-32ba0fb14a14",
+    "work": "http://www.wikidata.org/entity/Q1165442",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "d0ef1ef7-2ac1-485b-aac9-47e62b6c5927",
+    "work": "http://www.wikidata.org/entity/Q4203828",
+    "author": "http://www.wikidata.org/entity/Q519878"
+  },
+  {
+    "bookId": "40549d7c-b2db-4dbb-9f1d-ab48a8f4b228",
+    "work": "http://www.wikidata.org/entity/Q1968901",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "84ee1b1d-fd9b-4707-9ddb-3d8cb375ddf8",
+    "work": "http://www.wikidata.org/entity/Q124927205",
+    "author": "http://www.wikidata.org/entity/Q529309"
+  },
+  {
+    "bookId": "4755af31-e3bb-4d11-b27d-74e41d6dae79",
+    "work": "http://www.wikidata.org/entity/Q1219303",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "f30f495f-3f78-4373-86db-25f17c3c2b64",
+    "work": "http://www.wikidata.org/entity/Q111481586",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "bd9b0850-ddbb-48f9-9b71-c20e1a38daf5",
+    "work": "http://www.wikidata.org/entity/Q1751431",
+    "author": "http://www.wikidata.org/entity/Q5679"
+  },
+  {
+    "bookId": "c879a979-3ece-4eba-a03c-6d524a718de3",
+    "work": "http://www.wikidata.org/entity/Q480",
+    "author": "http://www.wikidata.org/entity/Q5682"
+  },
+  {
+    "bookId": "f6f53a47-6700-49e8-8e13-f010f11e64a8",
+    "work": "http://www.wikidata.org/entity/Q1192719",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "47bdeefe-0c7c-4f9b-a747-886f5ac7e5b0",
+    "work": "http://www.wikidata.org/entity/Q164974",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "dbdd5962-2afe-4e64-a448-85da67230b06",
+    "work": "http://www.wikidata.org/entity/Q3141640",
+    "author": "http://www.wikidata.org/entity/Q5752"
+  },
+  {
+    "bookId": "4630e4b4-e8d6-45c2-8f7e-313968872b9f",
+    "work": "http://www.wikidata.org/entity/Q178869",
+    "author": "http://www.wikidata.org/entity/Q5878"
+  },
+  {
+    "bookId": "968bd0b4-c9c6-449d-9252-42b97518d8fd",
+    "work": "http://www.wikidata.org/entity/Q1329234",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "7895ec87-4bbf-4bce-99ee-31cbb2465f32",
+    "work": "http://www.wikidata.org/entity/Q2107668",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "bf96e7a2-cce9-4b40-b671-51c316dbd3d3",
+    "work": "http://www.wikidata.org/entity/Q4370165",
+    "author": "http://www.wikidata.org/entity/Q607825"
+  },
+  {
+    "bookId": "b2ed77e7-f975-45d7-9797-617598d04693",
+    "work": "http://www.wikidata.org/entity/Q11792642",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "30b9799f-e4fd-44b1-9686-c0e4a32460d0",
+    "work": "http://www.wikidata.org/entity/Q320933",
+    "author": "http://www.wikidata.org/entity/Q6538"
+  },
+  {
+    "bookId": "ce1a73b5-e3a5-4aab-a325-506321a42f3a",
+    "work": "http://www.wikidata.org/entity/Q1172975",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "e804a561-845e-4a65-90f8-771cf1e2bec7",
+    "work": "http://www.wikidata.org/entity/Q6511",
+    "author": "http://www.wikidata.org/entity/Q6882"
+  },
+  {
+    "bookId": "bbf9f4b7-b1f6-447b-b8bc-ceaadeca3145",
+    "work": "http://www.wikidata.org/entity/Q130283",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "c60001f5-4b56-4770-85ed-6410aa35e593",
+    "work": "http://www.wikidata.org/entity/Q4146331",
+    "author": "http://www.wikidata.org/entity/Q700555"
+  },
+  {
+    "bookId": "296a1430-720e-4b5c-8aff-dc5548af15b3",
+    "work": "http://www.wikidata.org/entity/Q1247776",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "d9450a91-a5e2-429c-bbc2-6826c30cdaf3",
+    "work": "http://www.wikidata.org/entity/Q16684032",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "e9f3cf8a-b892-4f8c-aaff-a5555c2d6e2f",
+    "work": "http://www.wikidata.org/entity/Q969098",
+    "author": "http://www.wikidata.org/entity/Q742"
+  },
+  {
+    "bookId": "3b8bf02d-36e8-44fc-8a00-c54fc45c7aae",
+    "work": "http://www.wikidata.org/entity/Q3594073",
+    "author": "http://www.wikidata.org/entity/Q747"
+  },
+  {
+    "bookId": "a3256449-cbb9-46bb-ad9d-8b0d845faa4e",
+    "work": "http://www.wikidata.org/entity/Q500973",
+    "author": "http://www.wikidata.org/entity/Q762"
+  },
+  {
+    "bookId": "6fd1f640-bb77-40da-a515-7b18e780e0cb",
+    "work": "http://www.wikidata.org/entity/Q136911184",
+    "author": "http://www.wikidata.org/entity/Q834967"
+  },
+  {
+    "bookId": "26a0d776-03b3-4c85-a519-f1ac38a3de7c",
+    "work": "http://www.wikidata.org/entity/Q1345004",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "f9586b85-3265-463d-8cc9-46185b37028c",
+    "work": "http://www.wikidata.org/entity/Q4338512",
+    "author": "http://www.wikidata.org/entity/Q862"
+  },
+  {
+    "bookId": "eefcd5a6-a434-495a-84a2-ab8ec9e4deda",
+    "work": "http://www.wikidata.org/entity/Q6695708",
+    "author": "http://www.wikidata.org/entity/Q87015"
+  },
+  {
+    "bookId": "766ace26-ce63-4788-8540-1124c1f3fbac",
+    "work": "http://www.wikidata.org/entity/Q15228",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "aa573951-905a-4f1b-aee3-556f7a5d9098",
+    "work": "http://www.wikidata.org/entity/Q1195146",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "ed374b30-bc3f-4101-adca-830bb6ae17b8",
+    "work": "http://www.wikidata.org/entity/Q2483432",
+    "author": "http://www.wikidata.org/entity/Q909"
+  },
+  {
+    "bookId": "66db8f04-00bc-4359-8c81-80061e45afce",
+    "work": "http://www.wikidata.org/entity/Q4380308",
+    "author": "http://www.wikidata.org/entity/Q968184"
+  },
+  {
+    "bookId": "d53de7fb-6547-4458-8bcf-89b60e7019cd",
+    "work": "http://www.wikidata.org/entity/Q1129859",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "bbc96059-f216-485e-b0fa-477272ba86ac",
+    "work": "http://www.wikidata.org/entity/Q105024894",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "7bc004d5-3f62-4e7d-9392-9ce3fcf74e1d",
+    "work": "http://www.wikidata.org/entity/Q18122027",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "8eb1f59b-39c3-46a4-aafc-e340452c6a5a",
+    "work": "http://www.wikidata.org/entity/Q18644558",
+    "author": "http://www.wikidata.org/entity/Q18066"
+  },
+  {
+    "bookId": "44df8994-0a08-473b-a6de-4621110732ff",
+    "work": "http://www.wikidata.org/entity/Q55655851",
+    "author": "http://www.wikidata.org/entity/Q181573"
+  },
+  {
+    "bookId": "f3811d3e-a6e9-411e-a074-22882d808281",
+    "work": "http://www.wikidata.org/entity/Q16687844",
+    "author": "http://www.wikidata.org/entity/Q208116"
+  },
+  {
+    "bookId": "c7dc1f91-b3ec-439a-b04a-ffb3e0dd93a5",
+    "work": "http://www.wikidata.org/entity/Q4184887",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "81a2c49c-4ca8-4df6-af47-53fc68911031",
+    "work": "http://www.wikidata.org/entity/Q42744442",
+    "author": "http://www.wikidata.org/entity/Q239652"
+  },
+  {
+    "bookId": "99a21e44-2540-448c-9e9c-3ee9101ac65b",
+    "work": "http://www.wikidata.org/entity/Q105693325",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "421ddc4e-b90b-4ba2-bffd-56cea0f44705",
+    "work": "http://www.wikidata.org/entity/Q1365904",
+    "author": "http://www.wikidata.org/entity/Q283408"
+  },
+  {
+    "bookId": "b6879fd9-05bb-4b7a-a0cb-d9cdbd980d36",
+    "work": "http://www.wikidata.org/entity/Q113534322",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "29e10638-e4c3-4921-92b1-22cc6d4e0fc3",
+    "work": "http://www.wikidata.org/entity/Q1396889",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "89789641-31d5-48da-adae-782ebdcd23f7",
+    "work": "http://www.wikidata.org/entity/Q3210358",
+    "author": "http://www.wikidata.org/entity/Q34474"
+  },
+  {
+    "bookId": "a76b4d52-e8b9-4864-b79a-38a590020106",
+    "work": "http://www.wikidata.org/entity/Q113495273",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "15095675-50f3-4c46-bf2b-68f3b699f028",
+    "work": "http://www.wikidata.org/entity/Q13032689",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "a1e75de9-b7b1-4edc-acaa-97a5e18898d4",
+    "work": "http://www.wikidata.org/entity/Q1194705",
+    "author": "http://www.wikidata.org/entity/Q410"
+  },
+  {
+    "bookId": "612dda51-12f5-43e8-a5dd-89d012013230",
+    "work": "http://www.wikidata.org/entity/Q468135",
+    "author": "http://www.wikidata.org/entity/Q42"
+  },
+  {
+    "bookId": "0a57ac64-eaa7-41dd-9273-c030f5633bc1",
+    "work": "http://www.wikidata.org/entity/Q142394185",
+    "author": "http://www.wikidata.org/entity/Q434926"
+  },
+  {
+    "bookId": "68738573-ad19-4dda-8ae9-45d17c14c39d",
+    "work": "http://www.wikidata.org/entity/Q8050482",
+    "author": "http://www.wikidata.org/entity/Q449538"
+  },
+  {
+    "bookId": "4e7f37cf-1833-43c5-ab70-bdad64beca7b",
+    "work": "http://www.wikidata.org/entity/Q135975898",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "020d43f1-ec6e-445b-989d-c591ead3c3c7",
+    "work": "http://www.wikidata.org/entity/Q863037",
+    "author": "http://www.wikidata.org/entity/Q4985"
+  },
+  {
+    "bookId": "cc32ef6a-ea8a-41cd-853e-e2e56401305e",
+    "work": "http://www.wikidata.org/entity/Q3204325",
+    "author": "http://www.wikidata.org/entity/Q501"
+  },
+  {
+    "bookId": "4abe3361-168d-4dca-8af3-48d7f1a124e0",
+    "work": "http://www.wikidata.org/entity/Q1170032",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "ad639a4a-c560-4549-be40-dbd3e51ced38",
+    "work": "http://www.wikidata.org/entity/Q19915752",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "3afd8fe3-1d93-473a-8393-d3662c49f573",
+    "work": "http://www.wikidata.org/entity/Q25390633",
+    "author": "http://www.wikidata.org/entity/Q529309"
+  },
+  {
+    "bookId": "85392c9e-03d4-4f61-ab00-779f33d74797",
+    "work": "http://www.wikidata.org/entity/Q1473603",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "767cc62a-0e79-4efa-bf5f-605969ea7983",
+    "work": "http://www.wikidata.org/entity/Q11859",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "861df694-cd33-4d85-913a-0858aa284cc6",
+    "work": "http://www.wikidata.org/entity/Q1889169",
+    "author": "http://www.wikidata.org/entity/Q5679"
+  },
+  {
+    "bookId": "514990ce-e0a3-4277-9207-ef956e6e54dd",
+    "work": "http://www.wikidata.org/entity/Q1194195",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "ffcca6a3-359a-4bea-bfe8-c6f68962aca7",
+    "work": "http://www.wikidata.org/entity/Q189811",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "fddedcdb-54ad-4d3a-98d3-a3e6e5313103",
+    "work": "http://www.wikidata.org/entity/Q1977971",
+    "author": "http://www.wikidata.org/entity/Q5878"
+  },
+  {
+    "bookId": "38b75136-ff21-4546-b772-20eac1509113",
+    "work": "http://www.wikidata.org/entity/Q1369241",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "775fe32b-3839-4a03-8417-daa31f827664",
+    "work": "http://www.wikidata.org/entity/Q211927",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "471eca4d-d534-4e0b-b059-709d65420bac",
+    "work": "http://www.wikidata.org/entity/Q11826052",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "a8968691-a9b6-41a0-bbd2-7f53706356f3",
+    "work": "http://www.wikidata.org/entity/Q6663949",
+    "author": "http://www.wikidata.org/entity/Q6538"
+  },
+  {
+    "bookId": "be8e45c9-1be5-42a7-add2-54e3ef8ff6f2",
+    "work": "http://www.wikidata.org/entity/Q1180308",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "da122195-abcd-4fe7-9b1f-d8fa909bd754",
+    "work": "http://www.wikidata.org/entity/Q130851",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "f28e72ea-9383-43fa-8656-8a4e8a2fa51c",
+    "work": "http://www.wikidata.org/entity/Q143688",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "996c3e9c-ccc6-434d-bfa1-b2b054c5e617",
+    "work": "http://www.wikidata.org/entity/Q21641609",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "47aedc4f-727c-4c6a-938c-9f2b9e6c2728",
+    "work": "http://www.wikidata.org/entity/Q4053881",
+    "author": "http://www.wikidata.org/entity/Q834967"
+  },
+  {
+    "bookId": "a8430139-5f97-41da-a0cf-fdf38be93d0c",
+    "work": "http://www.wikidata.org/entity/Q137567677",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "b5b74196-d13b-4753-b212-a9c29a793081",
+    "work": "http://www.wikidata.org/entity/Q20647835",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "dff3e2a5-4118-44b3-8f3d-30ea931bf499",
+    "work": "http://www.wikidata.org/entity/Q1195967",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "93e0ec40-4414-4617-8bcb-25224905ee20",
+    "work": "http://www.wikidata.org/entity/Q2489763",
+    "author": "http://www.wikidata.org/entity/Q909"
+  },
+  {
+    "bookId": "9637df8b-0bd5-446f-8849-89e0734beb46",
+    "work": "http://www.wikidata.org/entity/Q60971511",
+    "author": "http://www.wikidata.org/entity/Q968184"
+  },
+  {
+    "bookId": "fba5718c-9ddc-4d7d-840c-b9d4776fa974",
+    "work": "http://www.wikidata.org/entity/Q1130546",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "b5824068-7836-4609-ba56-d1a392459034",
+    "work": "http://www.wikidata.org/entity/Q105024895",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "56549524-c519-44c6-8331-4fa5709411b8",
+    "work": "http://www.wikidata.org/entity/Q18122031",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "a9d97c3b-d1e3-442a-86a6-91f6d504e5f7",
+    "work": "http://www.wikidata.org/entity/Q27197176",
+    "author": "http://www.wikidata.org/entity/Q208116"
+  },
+  {
+    "bookId": "cf401ab3-8595-4f14-b26c-fc3ecf616e16",
+    "work": "http://www.wikidata.org/entity/Q4199366",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "b594a34f-e5d5-4af8-bfed-e92765f1ea13",
+    "work": "http://www.wikidata.org/entity/Q105702661",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "a8bddfe1-b446-4185-90dc-8f6507f788ae",
+    "work": "http://www.wikidata.org/entity/Q141568735",
+    "author": "http://www.wikidata.org/entity/Q283408"
+  },
+  {
+    "bookId": "f890b483-1349-4fb1-be38-460655e4e58a",
+    "work": "http://www.wikidata.org/entity/Q113664454",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "23198819-12ab-4603-87a1-ab0179ed6919",
+    "work": "http://www.wikidata.org/entity/Q1762079",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "c2c0843e-2e77-4592-b92c-cf3945f58b35",
+    "work": "http://www.wikidata.org/entity/Q450330",
+    "author": "http://www.wikidata.org/entity/Q34474"
+  },
+  {
+    "bookId": "faab0c74-3a8a-46af-ae38-5e651bf63f5e",
+    "work": "http://www.wikidata.org/entity/Q113495280",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "bf045316-57aa-4fb3-bc38-86a95a11800a",
+    "work": "http://www.wikidata.org/entity/Q140695866",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "2c7dfedf-34ce-4224-a662-f41caaafc97a",
+    "work": "http://www.wikidata.org/entity/Q2482106",
+    "author": "http://www.wikidata.org/entity/Q410"
+  },
+  {
+    "bookId": "34f25f1b-15ef-45f1-9f53-6788a453f736",
+    "work": "http://www.wikidata.org/entity/Q578895",
+    "author": "http://www.wikidata.org/entity/Q42"
+  },
+  {
+    "bookId": "91d53c51-c181-4891-9f82-3785428d2d0b",
+    "work": "http://www.wikidata.org/entity/Q18202855",
+    "author": "http://www.wikidata.org/entity/Q434926"
+  },
+  {
+    "bookId": "7fa28db8-2419-4989-9a08-a7654d60bc29",
+    "work": "http://www.wikidata.org/entity/Q135975934",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "97458108-d1be-4df1-99e0-8ca8079010c5",
+    "work": "http://www.wikidata.org/entity/Q3225375",
+    "author": "http://www.wikidata.org/entity/Q501"
+  },
+  {
+    "bookId": "5b40b889-3d15-4744-9353-2d49d62978b3",
+    "work": "http://www.wikidata.org/entity/Q1197590",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "1f8e5705-814c-4935-81c3-1ae1bacdc03d",
+    "work": "http://www.wikidata.org/entity/Q2369270",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "0dc18862-bf77-447c-8e27-d752eb499b3a",
+    "work": "http://www.wikidata.org/entity/Q26234196",
+    "author": "http://www.wikidata.org/entity/Q529309"
+  },
+  {
+    "bookId": "2cb0e1ae-c8b4-479c-afd8-8fde59f45b56",
+    "work": "http://www.wikidata.org/entity/Q180736",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "896fbf6f-4231-4cc9-98e5-fe144f93093d",
+    "work": "http://www.wikidata.org/entity/Q11861",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "6da5cdb0-af14-4357-9c56-9cb1f65aa44c",
+    "work": "http://www.wikidata.org/entity/Q2037310",
+    "author": "http://www.wikidata.org/entity/Q5679"
+  },
+  {
+    "bookId": "6aa0a7e9-f6bc-4e3f-af52-6973dc4f2abd",
+    "work": "http://www.wikidata.org/entity/Q1194388",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "e1908029-6ab6-419b-9d8e-05e82f9a2297",
+    "work": "http://www.wikidata.org/entity/Q1903609",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "69111d16-d441-4760-a9c7-3eff4fd3d3d5",
+    "work": "http://www.wikidata.org/entity/Q4340672",
+    "author": "http://www.wikidata.org/entity/Q5878"
+  },
+  {
+    "bookId": "974b7deb-04c3-4284-9ecb-7922ab638f8c",
+    "work": "http://www.wikidata.org/entity/Q1432001",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "698ad07f-9bf4-4849-86ea-ba0156c51aef",
+    "work": "http://www.wikidata.org/entity/Q212194",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "fb3a45c4-96b6-43b7-9f49-3602fc2966dd",
+    "work": "http://www.wikidata.org/entity/Q11828786",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "59a15564-3c8a-4f8c-9aaf-ca509d917830",
+    "work": "http://www.wikidata.org/entity/Q899334",
+    "author": "http://www.wikidata.org/entity/Q6538"
+  },
+  {
+    "bookId": "b157aa3a-0e59-4fff-a0f4-2e59cdcb7bb3",
+    "work": "http://www.wikidata.org/entity/Q11827",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "999be722-8f8f-48b8-a112-18b89e4d20f3",
+    "work": "http://www.wikidata.org/entity/Q1398793",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "c70d86c6-a5fd-4e61-9301-0f31184c9d58",
+    "work": "http://www.wikidata.org/entity/Q144569",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "2bab897f-2a4d-467f-be65-a8c920026b8b",
+    "work": "http://www.wikidata.org/entity/Q21643867",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "13debb6d-4f98-4092-8c99-82c239b8abdc",
+    "work": "http://www.wikidata.org/entity/Q4101809",
+    "author": "http://www.wikidata.org/entity/Q834967"
+  },
+  {
+    "bookId": "d14fde91-718a-4fc2-b459-70ec3e773bb6",
+    "work": "http://www.wikidata.org/entity/Q1605082",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "e0e2f5fc-8dc5-4739-bf6b-e1f70c093579",
+    "work": "http://www.wikidata.org/entity/Q208002",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "78f5fe7b-2063-443b-971b-5cab1c2d6ad9",
+    "work": "http://www.wikidata.org/entity/Q1197165",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "b8c6be58-0b24-4f10-86f8-b2ae5ec463a8",
+    "work": "http://www.wikidata.org/entity/Q3613346",
+    "author": "http://www.wikidata.org/entity/Q909"
+  },
+  {
+    "bookId": "3534b6fc-2311-4423-bfe8-cef601e0f7bd",
+    "work": "http://www.wikidata.org/entity/Q62030402",
+    "author": "http://www.wikidata.org/entity/Q968184"
+  },
+  {
+    "bookId": "6483048d-60c9-490f-af6b-537d5384c434",
+    "work": "http://www.wikidata.org/entity/Q1161171",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "8e4b1b05-4faf-4e90-9617-3a043e04ec49",
+    "work": "http://www.wikidata.org/entity/Q105025025",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "a4d93a71-e87e-45c5-9d30-88abe16c53dc",
+    "work": "http://www.wikidata.org/entity/Q18122038",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "e8d3e146-402d-4cea-98ac-24e020f55bbf",
+    "work": "http://www.wikidata.org/entity/Q4200452",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "ecb642d6-ca79-44c0-aab5-766b707db71f",
+    "work": "http://www.wikidata.org/entity/Q105702946",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "bf503ca6-4d6d-415a-b34c-beed752ff20f",
+    "work": "http://www.wikidata.org/entity/Q141818943",
+    "author": "http://www.wikidata.org/entity/Q283408"
+  },
+  {
+    "bookId": "936ebbca-76c1-412e-b349-6cc53db167e3",
+    "work": "http://www.wikidata.org/entity/Q113675169",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "087ba21e-5314-4833-8486-e08961a4bf9f",
+    "work": "http://www.wikidata.org/entity/Q2273966",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "7085ea76-0d59-4748-87d0-2f7dc6676b4d",
+    "work": "http://www.wikidata.org/entity/Q113495282",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "9c613663-11fd-4429-991c-ac738dd7abd2",
+    "work": "http://www.wikidata.org/entity/Q17280593",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "35b35504-39eb-4fef-b0f1-ed925e174086",
+    "work": "http://www.wikidata.org/entity/Q741013",
+    "author": "http://www.wikidata.org/entity/Q410"
+  },
+  {
+    "bookId": "562b395b-bf8c-49af-bf37-7bb615895770",
+    "work": "http://www.wikidata.org/entity/Q721",
+    "author": "http://www.wikidata.org/entity/Q42"
+  },
+  {
+    "bookId": "0cccc257-fbc1-41cc-99c8-040f87652844",
+    "work": "http://www.wikidata.org/entity/Q928316",
+    "author": "http://www.wikidata.org/entity/Q434926"
+  },
+  {
+    "bookId": "77b6ea2e-93d1-456d-ae14-e74a271ed0b0",
+    "work": "http://www.wikidata.org/entity/Q135975975",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "48db8b0d-2231-4a2c-8fc9-b1e1489e59cb",
+    "work": "http://www.wikidata.org/entity/Q1212773",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "87a067e1-d1f2-4c9e-a9d5-280c255daeb1",
+    "work": "http://www.wikidata.org/entity/Q24937560",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "57dbcfe8-7d40-490c-a229-a98ce2d14f39",
+    "work": "http://www.wikidata.org/entity/Q4382389",
+    "author": "http://www.wikidata.org/entity/Q529309"
+  },
+  {
+    "bookId": "240911e3-f24c-44fd-96b4-0e65cb8befca",
+    "work": "http://www.wikidata.org/entity/Q191380",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "82ff210f-3f5a-4368-b125-f724992a349c",
+    "work": "http://www.wikidata.org/entity/Q11866",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "37e04dec-8ad0-4bb0-8dad-2c5c0e31b305",
+    "work": "http://www.wikidata.org/entity/Q2943499",
+    "author": "http://www.wikidata.org/entity/Q5679"
+  },
+  {
+    "bookId": "fbcc615b-78c3-4eac-9c8c-1c636c34a728",
+    "work": "http://www.wikidata.org/entity/Q129936",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "51a5c9e6-ef69-433a-b38f-9df97dea2a53",
+    "work": "http://www.wikidata.org/entity/Q219552",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "817d4922-cf04-4683-b25a-7947567c7f2e",
+    "work": "http://www.wikidata.org/entity/Q499396",
+    "author": "http://www.wikidata.org/entity/Q5878"
+  },
+  {
+    "bookId": "c12b3fb7-f5d2-446d-bfd2-8f3d7be15bcc",
+    "work": "http://www.wikidata.org/entity/Q151883",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "fad18ece-cea2-4f04-a3ee-3cfc551b2386",
+    "work": "http://www.wikidata.org/entity/Q284839",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "77677dc8-3b8a-4a03-9fa2-1918f9f48c5d",
+    "work": "http://www.wikidata.org/entity/Q1196725",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "157d97f7-bd0b-4d4a-830d-76c4ae2b62b8",
+    "work": "http://www.wikidata.org/entity/Q11829",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "49a42983-a48f-4814-a189-5e8e28c69fb7",
+    "work": "http://www.wikidata.org/entity/Q19156150",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "ba4ff877-30fd-44f8-a871-0fb1cab02cb7",
+    "work": "http://www.wikidata.org/entity/Q21644104",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "65aa677a-ee09-445f-974b-b338d2d4d36f",
+    "work": "http://www.wikidata.org/entity/Q4315445",
+    "author": "http://www.wikidata.org/entity/Q834967"
+  },
+  {
+    "bookId": "3252bd7b-9ef4-4929-bf6c-500df9f92cf1",
+    "work": "http://www.wikidata.org/entity/Q17275683",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "50d0bcdd-9a89-4fde-abfd-f006326430ac",
+    "work": "http://www.wikidata.org/entity/Q212202",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "26a925b5-0c3d-46c5-babd-dec4051b073f",
+    "work": "http://www.wikidata.org/entity/Q1304684",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "c7d9b9d0-5df6-4e39-9afb-45f181eed1c4",
+    "work": "http://www.wikidata.org/entity/Q473",
+    "author": "http://www.wikidata.org/entity/Q909"
+  },
+  {
+    "bookId": "47dbb3ef-29a6-4ac2-8e57-3ffe2b4406f1",
+    "work": "http://www.wikidata.org/entity/Q62030409",
+    "author": "http://www.wikidata.org/entity/Q968184"
+  },
+  {
+    "bookId": "53420c46-371a-470e-aacd-46f5eb3b86a8",
+    "work": "http://www.wikidata.org/entity/Q117293",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "55dfd05f-bef6-45b5-bd04-247fbef32768",
+    "work": "http://www.wikidata.org/entity/Q105025026",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "fad8c803-e0c3-477a-9350-34600b8b6aef",
+    "work": "http://www.wikidata.org/entity/Q18122080",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "48aaa024-c45a-4df4-920c-c08c69f6721d",
+    "work": "http://www.wikidata.org/entity/Q4226025",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "c3dd2211-3ee6-4737-a1ba-690afd27ac5c",
+    "work": "http://www.wikidata.org/entity/Q105732793",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "dd1c2dbf-11d2-4b9f-b85b-bd95d797ab2a",
+    "work": "http://www.wikidata.org/entity/Q16271779",
+    "author": "http://www.wikidata.org/entity/Q283408"
+  },
+  {
+    "bookId": "f9bf7703-39fc-4b98-8cdb-429b8f0cfa0c",
+    "work": "http://www.wikidata.org/entity/Q113702359",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "f90ca9ca-065a-4c2f-aa55-bf8162e91dbb",
+    "work": "http://www.wikidata.org/entity/Q2619167",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "afde9610-1cfb-4e84-bbd4-13e8307ee936",
+    "work": "http://www.wikidata.org/entity/Q113495289",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "6681b39b-a8ea-42b5-b967-52d1c816d773",
+    "work": "http://www.wikidata.org/entity/Q17281136",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "7e66e253-3bd0-4bf0-b708-f5c54dc665fb",
+    "work": "http://www.wikidata.org/entity/Q7772070",
+    "author": "http://www.wikidata.org/entity/Q410"
+  },
+  {
+    "bookId": "5f03f1d2-f94c-415b-9c98-560d08ebbd1c",
+    "work": "http://www.wikidata.org/entity/Q7739857",
+    "author": "http://www.wikidata.org/entity/Q42"
+  },
+  {
+    "bookId": "53a4f3cf-4950-4d42-af95-c903f4fb4bb3",
+    "work": "http://www.wikidata.org/entity/Q135976047",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "7b8476b1-0d70-4b03-96c3-a2fcff380972",
+    "work": "http://www.wikidata.org/entity/Q137869",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "bfb8adbe-b2a8-4020-b4aa-d5e5630c0a86",
+    "work": "http://www.wikidata.org/entity/Q25395244",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "abb10072-f303-4bc3-b73b-1614f9461384",
+    "work": "http://www.wikidata.org/entity/Q4477239",
+    "author": "http://www.wikidata.org/entity/Q529309"
+  },
+  {
+    "bookId": "3571b779-2c37-4743-96a4-718612f42e76",
+    "work": "http://www.wikidata.org/entity/Q199940",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "dc756dd9-acf5-4bef-b9d9-1e1960b234f7",
+    "work": "http://www.wikidata.org/entity/Q11868",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "250d42ac-377b-494f-8488-80325159160b",
+    "work": "http://www.wikidata.org/entity/Q3223100",
+    "author": "http://www.wikidata.org/entity/Q5679"
+  },
+  {
+    "bookId": "539aa5d6-87ec-46ac-8b14-e1fa88f98663",
+    "work": "http://www.wikidata.org/entity/Q14325564",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "1cfc7211-8db9-4f7e-9062-8c9e897834f7",
+    "work": "http://www.wikidata.org/entity/Q2362527",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "f8a6ee16-e0bb-43da-b930-fbd5f228d4b2",
+    "work": "http://www.wikidata.org/entity/Q961566",
+    "author": "http://www.wikidata.org/entity/Q5878"
+  },
+  {
+    "bookId": "56690d8b-09f6-460d-a36f-7c412b9d38c9",
+    "work": "http://www.wikidata.org/entity/Q2574172",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "3e37a542-f7e4-45c1-b045-2955c113bdba",
+    "work": "http://www.wikidata.org/entity/Q4085799",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "20182418-dc45-4da6-9a2b-859823a86dc6",
+    "work": "http://www.wikidata.org/entity/Q1197675",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "ddc4978e-195e-4311-bc59-313c74004446",
+    "work": "http://www.wikidata.org/entity/Q11848",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "5fe651a1-c305-4fa6-9501-c2d5a8381bd2",
+    "work": "http://www.wikidata.org/entity/Q206400",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "3b501fcb-e4a1-48cc-a215-0bdee49b8e71",
+    "work": "http://www.wikidata.org/entity/Q21530632",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "876f1ef2-f618-4ec1-a979-255e9845cd2f",
+    "work": "http://www.wikidata.org/entity/Q4063594",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "4c8450b2-9aa7-4f6b-adf0-35ba1df4bbb8",
+    "work": "http://www.wikidata.org/entity/Q18235150",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "4816d233-29c9-4a90-b0cf-58d1f0629469",
+    "work": "http://www.wikidata.org/entity/Q330722",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "dabd263a-4c28-4193-8c52-e7e13d112c17",
+    "work": "http://www.wikidata.org/entity/Q1304771",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "2feb1d3e-9301-490d-a5ae-874e84ca94f3",
+    "work": "http://www.wikidata.org/entity/Q7763057",
+    "author": "http://www.wikidata.org/entity/Q909"
+  },
+  {
+    "bookId": "ea09e1f7-4993-46c8-b497-56b8ce1ef008",
+    "work": "http://www.wikidata.org/entity/Q62030421",
+    "author": "http://www.wikidata.org/entity/Q968184"
+  },
+  {
+    "bookId": "fefa5b86-615d-40c0-82e3-18ad1976b1cd",
+    "work": "http://www.wikidata.org/entity/Q1192975",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "576d5a8a-d143-4f24-8123-14c6996aa353",
+    "work": "http://www.wikidata.org/entity/Q105025244",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "7f0f3f0c-4dda-4ad9-9817-1eb280d4e30f",
+    "work": "http://www.wikidata.org/entity/Q185118",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "5a75ac86-4f0c-4d50-b835-f6ae336c263b",
+    "work": "http://www.wikidata.org/entity/Q4305881",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "2966f8ea-147c-4e8b-bae7-394b1a9e65be",
+    "work": "http://www.wikidata.org/entity/Q105748906",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "f9bb37b8-810a-4eb8-9980-f28e4e8f787d",
+    "work": "http://www.wikidata.org/entity/Q4390421",
+    "author": "http://www.wikidata.org/entity/Q283408"
+  },
+  {
+    "bookId": "b2a65120-f4f4-4e94-b562-5bafec5dd068",
+    "work": "http://www.wikidata.org/entity/Q113702398",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "0c46d7ba-0862-491a-a19a-c0ae4ea1890e",
+    "work": "http://www.wikidata.org/entity/Q2819834",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "8e764fc8-5792-44bb-ac7e-3e9b05ab6b58",
+    "work": "http://www.wikidata.org/entity/Q113495291",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "23bd7fb0-0775-48d2-8637-7eb5afe9946f",
+    "work": "http://www.wikidata.org/entity/Q30604",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "6c803e3e-d4d3-439a-b67d-3a7a36665f6a",
+    "work": "http://www.wikidata.org/entity/Q902712",
+    "author": "http://www.wikidata.org/entity/Q42"
+  },
+  {
+    "bookId": "2a7ee85f-e475-4b0b-afa2-7c97642055c7",
+    "work": "http://www.wikidata.org/entity/Q136093893",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "703484d6-c26d-4d53-b142-1d1929dd2df6",
+    "work": "http://www.wikidata.org/entity/Q1446938",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "7afb7bfd-046a-4691-9e35-80167af4e48f",
+    "work": "http://www.wikidata.org/entity/Q25396432",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "447f2a96-5ef1-4abf-a71d-63c463456824",
+    "work": "http://www.wikidata.org/entity/Q22683431",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "fed5ddb5-0e80-4efb-ac88-9658962cc8fe",
+    "work": "http://www.wikidata.org/entity/Q11870",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "0a91583c-fcb5-485c-a4ad-50f30d94f374",
+    "work": "http://www.wikidata.org/entity/Q3365377",
+    "author": "http://www.wikidata.org/entity/Q5679"
+  },
+  {
+    "bookId": "458aa5e9-6547-404b-a33f-cdcee638d830",
+    "work": "http://www.wikidata.org/entity/Q15629105",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "b423dda4-d77d-4bb0-bdd0-2b792cfce7b5",
+    "work": "http://www.wikidata.org/entity/Q2700616",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "7ca6f20c-4e2f-4f72-8b17-e18c1575a936",
+    "work": "http://www.wikidata.org/entity/Q29478",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "62b3f97e-98ad-40c2-9f9e-0388f5776126",
+    "work": "http://www.wikidata.org/entity/Q4154349",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "f607802d-fbc1-4b78-b11a-4b6c1557041d",
+    "work": "http://www.wikidata.org/entity/Q1198633",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "88e1dcd6-0e5e-4c19-a643-5e87da39126e",
+    "work": "http://www.wikidata.org/entity/Q11850",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "5b0bc4ff-5616-4cd5-8581-cec004bfad6b",
+    "work": "http://www.wikidata.org/entity/Q26833",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "8e8e6ad6-a7ca-4df8-b089-9894e9ba5368",
+    "work": "http://www.wikidata.org/entity/Q2353039",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "4daef6d5-29d9-4155-81bf-b4c2647cf27c",
+    "work": "http://www.wikidata.org/entity/Q4093044",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "97edeb26-7abb-416b-a5fb-79ec19e1a189",
+    "work": "http://www.wikidata.org/entity/Q18235533",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "97d64f75-b81a-4e1f-a3c7-e11965b350fa",
+    "work": "http://www.wikidata.org/entity/Q331651",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "44d10a8e-3f8f-46ce-856d-04dad6a74993",
+    "work": "http://www.wikidata.org/entity/Q1438006",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "82926c9d-9337-4487-b721-cf821c10ba09",
+    "work": "http://www.wikidata.org/entity/Q7781238",
+    "author": "http://www.wikidata.org/entity/Q909"
+  },
+  {
+    "bookId": "a0a5f1e3-198d-4915-b028-83e9cddbe4e5",
+    "work": "http://www.wikidata.org/entity/Q62060010",
+    "author": "http://www.wikidata.org/entity/Q968184"
+  },
+  {
+    "bookId": "ed5eb4c7-67c7-4ff5-9c60-3a56faa3ccdb",
+    "work": "http://www.wikidata.org/entity/Q1215953",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "98c93c95-615a-4990-8ec2-cc1deda29ae6",
+    "work": "http://www.wikidata.org/entity/Q105025245",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "c1e9f45b-d4de-4313-a256-b5ec0799a05a",
+    "work": "http://www.wikidata.org/entity/Q217352",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "5d3a2ced-c8cf-4a74-90c2-6a78d24dd494",
+    "work": "http://www.wikidata.org/entity/Q4315413",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "e85d25f3-6b6c-4605-ad3a-76f403206420",
+    "work": "http://www.wikidata.org/entity/Q105753859",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "153bccfb-cef8-4e90-ad33-26bc9056ca2f",
+    "work": "http://www.wikidata.org/entity/Q48963066",
+    "author": "http://www.wikidata.org/entity/Q283408"
+  },
+  {
+    "bookId": "c5aa0629-f80d-4f73-b3f8-b975fe3fb935",
+    "work": "http://www.wikidata.org/entity/Q113702469",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "06b351bf-b4e6-4e86-87a2-abeb2bf5c6f3",
+    "work": "http://www.wikidata.org/entity/Q514694",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "1b2446b2-d245-4361-9e6e-43c6556beff7",
+    "work": "http://www.wikidata.org/entity/Q125796577",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "6c8205ab-b82f-46c3-b633-744d9eec9afe",
+    "work": "http://www.wikidata.org/entity/Q4341588",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "38d0a128-379f-4608-9914-129cca706768",
+    "work": "http://www.wikidata.org/entity/Q136160131",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "965a9579-3f43-497a-9545-39e90c49e0be",
+    "work": "http://www.wikidata.org/entity/Q1754235",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "008d3cd9-25d3-4213-84bd-b75b0eb28a88",
+    "work": "http://www.wikidata.org/entity/Q25396681",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "371ac639-7222-4e9f-aace-380160246ec2",
+    "work": "http://www.wikidata.org/entity/Q2849443",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "6f7c67f2-e07f-4bb6-8c71-b88ff17ef768",
+    "work": "http://www.wikidata.org/entity/Q11876",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "106208a8-cf17-4362-ba68-d62c6cd2758e",
+    "work": "http://www.wikidata.org/entity/Q3795283",
+    "author": "http://www.wikidata.org/entity/Q5679"
+  },
+  {
+    "bookId": "6c5f5c50-711f-4be7-b90b-2a6a577f1c1b",
+    "work": "http://www.wikidata.org/entity/Q15629116",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "57a5356a-b488-47d6-9fc0-909bc0e07261",
+    "work": "http://www.wikidata.org/entity/Q308918",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "7c224f31-59c7-409a-abdc-31fedfaaced5",
+    "work": "http://www.wikidata.org/entity/Q33057232",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "19f322ea-5c69-478b-bb28-06746980dcf7",
+    "work": "http://www.wikidata.org/entity/Q4198454",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "de1b7baa-ffde-4615-a8ed-ffc8ace9e689",
+    "work": "http://www.wikidata.org/entity/Q1214745",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "1e2df78a-d015-4565-937b-6198a83a799f",
+    "work": "http://www.wikidata.org/entity/Q11853",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "3d5a3ed7-ff13-455d-a235-dbefde87d5c5",
+    "work": "http://www.wikidata.org/entity/Q284641",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "ae149af3-29f6-45a0-b6cb-4219995432be",
+    "work": "http://www.wikidata.org/entity/Q2363028",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "03fb3892-ff40-4814-b5e0-3fb28a0d986c",
+    "work": "http://www.wikidata.org/entity/Q4096522",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "948f9e7a-1284-421d-989c-e42eb8eb3bb3",
+    "work": "http://www.wikidata.org/entity/Q18279502",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "d356f837-7aae-4281-b184-0b6257a7061c",
+    "work": "http://www.wikidata.org/entity/Q332139",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "c0eafeb8-095a-4f7a-bf0a-35a900a621e0",
+    "work": "http://www.wikidata.org/entity/Q1548783",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "614058ab-61be-4fe3-92c7-6a0667a08b93",
+    "work": "http://www.wikidata.org/entity/Q951413",
+    "author": "http://www.wikidata.org/entity/Q909"
+  },
+  {
+    "bookId": "11ff2699-bebd-411d-a6cf-9265342ff4ce",
+    "work": "http://www.wikidata.org/entity/Q99574483",
+    "author": "http://www.wikidata.org/entity/Q968184"
+  },
+  {
+    "bookId": "754f9f97-bb3d-4a58-9de9-f8f6e25e0ca8",
+    "work": "http://www.wikidata.org/entity/Q1458754",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "0969e87d-2fac-460c-8a48-e34046f29bd5",
+    "work": "http://www.wikidata.org/entity/Q105025247",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "85421577-fb04-4257-b64b-af9c6b697b60",
+    "work": "http://www.wikidata.org/entity/Q2277829",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "87810804-e6ec-4825-a440-1645b2976fda",
+    "work": "http://www.wikidata.org/entity/Q4316295",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "0054a2d2-8975-428a-b512-371f27d80924",
+    "work": "http://www.wikidata.org/entity/Q105756813",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "916b2ea3-f973-41e6-abe0-0c84fd870687",
+    "work": "http://www.wikidata.org/entity/Q643846",
+    "author": "http://www.wikidata.org/entity/Q283408"
+  },
+  {
+    "bookId": "98bcce31-4e5e-46f9-be7a-addc922ebda3",
+    "work": "http://www.wikidata.org/entity/Q122003241",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "dd2d8599-c0b2-4259-9545-d2bdf46238c0",
+    "work": "http://www.wikidata.org/entity/Q7632762",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "907c7d5c-da5f-4262-b0e9-f59221a59f40",
+    "work": "http://www.wikidata.org/entity/Q13421996",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "f9d9f4b8-7b51-4e40-9afe-44b29a20c4d8",
+    "work": "http://www.wikidata.org/entity/Q4341799",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "234b647d-554e-4345-bf3a-94e2515e42c4",
+    "work": "http://www.wikidata.org/entity/Q136276312",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "a8dfc6f2-7e1f-4132-8dca-84dbad55c6d6",
+    "work": "http://www.wikidata.org/entity/Q1755607",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "1bed52e5-5174-42e0-9aad-6a20cdd6af63",
+    "work": "http://www.wikidata.org/entity/Q2714888",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "1d95047c-c51a-4205-a465-1883f456fa52",
+    "work": "http://www.wikidata.org/entity/Q3231725",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "8d334266-2563-480a-bd99-cccd7a36597b",
+    "work": "http://www.wikidata.org/entity/Q11880",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "1cbfa7f4-6cbe-4256-9475-2899ff982348",
+    "work": "http://www.wikidata.org/entity/Q7720031",
+    "author": "http://www.wikidata.org/entity/Q5679"
+  },
+  {
+    "bookId": "6c2d7142-2bc3-430c-97ae-1a7fbf8129fc",
+    "work": "http://www.wikidata.org/entity/Q15715054",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "285ef8b4-f661-4ef7-8a77-5a8caa3957b1",
+    "work": "http://www.wikidata.org/entity/Q3828573",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "0889aa96-45dd-44f2-a7c7-12cd0cb633e9",
+    "work": "http://www.wikidata.org/entity/Q475063",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "ebbafb4e-a6dd-4a6f-bf47-c41ad752a5f2",
+    "work": "http://www.wikidata.org/entity/Q4279275",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "366bfdba-b46a-46fb-95fc-211721ed37a2",
+    "work": "http://www.wikidata.org/entity/Q1215649",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "b6d820d8-ff46-4f96-9865-f40b38958564",
+    "work": "http://www.wikidata.org/entity/Q11856",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "41aa5406-2161-4648-8136-604591f730dd",
+    "work": "http://www.wikidata.org/entity/Q29346837",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "3ff5309c-ccf1-4945-8f75-02c8963b57eb",
+    "work": "http://www.wikidata.org/entity/Q2379240",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "334b5c91-1f9d-467e-b6e8-345a9eb7a761",
+    "work": "http://www.wikidata.org/entity/Q4204152",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "2797303c-98da-41d9-bc13-73fc521ccf9e",
+    "work": "http://www.wikidata.org/entity/Q188538",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "5f928279-e6fe-4f97-85c9-49ec96bf681c",
+    "work": "http://www.wikidata.org/entity/Q332388",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "0bdb5660-4839-40de-a0f2-2362fd8e8ee1",
+    "work": "http://www.wikidata.org/entity/Q99574587",
+    "author": "http://www.wikidata.org/entity/Q968184"
+  },
+  {
+    "bookId": "6ce23833-0439-41e2-a941-185af432c98e",
+    "work": "http://www.wikidata.org/entity/Q165318",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "df8fd9ce-7bfa-40ed-827f-5923ce98753f",
+    "work": "http://www.wikidata.org/entity/Q105031697",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "46ba8883-4763-444f-8ad5-8d6550886c97",
+    "work": "http://www.wikidata.org/entity/Q2349094",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "778ec16c-414d-4911-8412-84d02eef7e7f",
+    "work": "http://www.wikidata.org/entity/Q4373928",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "796eadef-5bbb-46b1-ae24-f3a47a07450c",
+    "work": "http://www.wikidata.org/entity/Q105825042",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "771112f6-703e-4249-a0d5-73252b42ba83",
+    "work": "http://www.wikidata.org/entity/Q916423",
+    "author": "http://www.wikidata.org/entity/Q283408"
+  },
+  {
+    "bookId": "af23e65a-2ace-4bba-9f7d-3cf32484e77d",
+    "work": "http://www.wikidata.org/entity/Q122123763",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "522214db-9d4e-426b-bd19-82afbd258c3d",
+    "work": "http://www.wikidata.org/entity/Q7997805",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "227c699f-d938-4705-acaf-23f5147e77ec",
+    "work": "http://www.wikidata.org/entity/Q142347143",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "cec4f131-1a1a-4bf4-b598-c912f5234bd9",
+    "work": "http://www.wikidata.org/entity/Q6461387",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "117b5b89-526c-4f0a-9982-566e0299f7ff",
+    "work": "http://www.wikidata.org/entity/Q136439466",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "d655be7a-23e4-4446-a039-34d361c2cd33",
+    "work": "http://www.wikidata.org/entity/Q2409203",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "eb627c47-59d6-4121-b783-e1239749054a",
+    "work": "http://www.wikidata.org/entity/Q28665729",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "74c628ad-8abc-4476-8e3b-e29a2d770865",
+    "work": "http://www.wikidata.org/entity/Q3265982",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "db082ba6-9ee4-49f2-9c9a-2b3b40190cb5",
+    "work": "http://www.wikidata.org/entity/Q11883",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "33d45439-7fe0-41c1-97d6-d41c5337e310",
+    "work": "http://www.wikidata.org/entity/Q7764122",
+    "author": "http://www.wikidata.org/entity/Q5679"
+  },
+  {
+    "bookId": "b0d1ce1f-e72b-4bdb-aedc-b4f902113ea0",
+    "work": "http://www.wikidata.org/entity/Q15715088",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "2493dddf-ac37-435d-a7da-4edbdb9372cd",
+    "work": "http://www.wikidata.org/entity/Q3973966",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "93ec6108-0047-4fbe-8f4b-f52898fcd085",
+    "work": "http://www.wikidata.org/entity/Q478344",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "d6ec092a-dcfa-44d7-9eb3-67221205ce3f",
+    "work": "http://www.wikidata.org/entity/Q4368239",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "fff7e04d-658d-4763-a9b3-4fd89ff4ce3b",
+    "work": "http://www.wikidata.org/entity/Q1217093",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "4edb152b-be1d-474e-87b0-de0b17e807ec",
+    "work": "http://www.wikidata.org/entity/Q1193588",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "0597efc3-fd08-43ff-b353-43b1371f2f25",
+    "work": "http://www.wikidata.org/entity/Q3081291",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "9c02d47e-31bd-4f81-be7c-ff600b680871",
+    "work": "http://www.wikidata.org/entity/Q2391306",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "73e6071c-61be-4c36-af14-05fa14261510",
+    "work": "http://www.wikidata.org/entity/Q4274965",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "1e2a654c-7f39-435f-846a-48c95c91991d",
+    "work": "http://www.wikidata.org/entity/Q19129061",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "d7377144-c2a4-4044-8a81-dee1de9624d9",
+    "work": "http://www.wikidata.org/entity/Q332581",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "7fcf4dcc-6c57-4061-b98c-696b082c6a25",
+    "work": "http://www.wikidata.org/entity/Q1660727",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "4a4b7741-0c59-4f92-9b72-439e334b0a08",
+    "work": "http://www.wikidata.org/entity/Q183157",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "4d638ef1-9d01-4d99-868c-b7fd7d8ac51c",
+    "work": "http://www.wikidata.org/entity/Q105031698",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "0554b359-abad-4d3a-80f2-7519f7e2ed90",
+    "work": "http://www.wikidata.org/entity/Q2753955",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "eb2bc231-46b6-457c-8f03-cec896f9ff00",
+    "work": "http://www.wikidata.org/entity/Q4378268",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "75bccf0d-e2d1-4588-8fae-506989e94ba5",
+    "work": "http://www.wikidata.org/entity/Q105845436",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "5956d288-e2ba-4c40-89a9-1ff1129d5f35",
+    "work": "http://www.wikidata.org/entity/Q122140833",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "bbbd4b85-3aa0-4c0d-8055-a8c57e5e9451",
+    "work": "http://www.wikidata.org/entity/Q967866",
+    "author": "http://www.wikidata.org/entity/Q3335"
+  },
+  {
+    "bookId": "93ac9302-66e7-467a-a6a4-a2e0fc1df7ed",
+    "work": "http://www.wikidata.org/entity/Q18635001",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "60f13474-ce39-4bbe-bd27-4dec7d52e10c",
+    "work": "http://www.wikidata.org/entity/Q6548236",
+    "author": "http://www.wikidata.org/entity/Q377"
+  },
+  {
+    "bookId": "3c97b981-6491-4eac-991d-d581aaa57742",
+    "work": "http://www.wikidata.org/entity/Q136464619",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "84fb256d-2eaf-4c99-8c85-9b64af8ed5b5",
+    "work": "http://www.wikidata.org/entity/Q2409540",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "7e219c8d-d0a9-47fe-913f-92a92c3cdb5d",
+    "work": "http://www.wikidata.org/entity/Q28665770",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "c5916427-3340-4886-bd64-06794c007d90",
+    "work": "http://www.wikidata.org/entity/Q449717",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "c577ec50-f81e-4c93-89ca-554d916731fd",
+    "work": "http://www.wikidata.org/entity/Q1200454",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "379e331d-6cd7-4375-bfd1-21c2338cde24",
+    "work": "http://www.wikidata.org/entity/Q15737241",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "47d3f80a-4f19-4b9c-847b-fcf8241c9be7",
+    "work": "http://www.wikidata.org/entity/Q460583",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "7b2e7874-c03f-483c-bb78-c6d982c487a1",
+    "work": "http://www.wikidata.org/entity/Q569377",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "624b9458-30ec-4bd4-bd94-540ed9b220d6",
+    "work": "http://www.wikidata.org/entity/Q4368947",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "0d9ac012-7525-4101-bca4-44cebd0620b4",
+    "work": "http://www.wikidata.org/entity/Q125813438",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "3f2654b9-9ed2-459a-af79-904d53f32579",
+    "work": "http://www.wikidata.org/entity/Q1193630",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "5f7ec540-7826-4d7e-b663-4e24b965590f",
+    "work": "http://www.wikidata.org/entity/Q3081368",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "4d856851-979e-4f4d-a144-4d25d6eac993",
+    "work": "http://www.wikidata.org/entity/Q2658571",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "08a4a7a9-1143-4ca7-85c1-2c394cfc288d",
+    "work": "http://www.wikidata.org/entity/Q4345762",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "9b5367dd-f271-4121-97cf-6b9b07e0ffc3",
+    "work": "http://www.wikidata.org/entity/Q19131777",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "57cd6599-4481-4d45-aeb6-b058c89b095a",
+    "work": "http://www.wikidata.org/entity/Q340515",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "e42f28df-3596-46b5-af31-2b1d07ebef92",
+    "work": "http://www.wikidata.org/entity/Q1706210",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "a4ce02c2-f4ed-4c8e-93a1-dddc82d2e60a",
+    "work": "http://www.wikidata.org/entity/Q2011716",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "bf06afdd-717b-4d74-b87e-4adbbfc6321a",
+    "work": "http://www.wikidata.org/entity/Q105031699",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "81014247-dec5-4d5a-9924-2ea5d918bbba",
+    "work": "http://www.wikidata.org/entity/Q3161930",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "6d5807f7-3d0d-4b3a-b8b1-8bc1d401f890",
+    "work": "http://www.wikidata.org/entity/Q4392831",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "1e2012ed-b063-417f-899e-3f08768960d0",
+    "work": "http://www.wikidata.org/entity/Q106179613",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "b5a5007f-7945-4750-bd35-9aed67c16066",
+    "work": "http://www.wikidata.org/entity/Q124927263",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "4ee836f4-4d35-428b-93d7-2ecef257b09d",
+    "work": "http://www.wikidata.org/entity/Q28664357",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "9683c19a-ce07-4469-9725-30cbea9b4a75",
+    "work": "http://www.wikidata.org/entity/Q141624651",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "fd215099-cd7e-41c5-ad56-290c865cabcd",
+    "work": "http://www.wikidata.org/entity/Q2610567",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "e29067fe-06ab-4a0a-a93a-66933168ca55",
+    "work": "http://www.wikidata.org/entity/Q2993164",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "204f34b1-a71c-49d3-922f-1e92f335c5d0",
+    "work": "http://www.wikidata.org/entity/Q865211",
+    "author": "http://www.wikidata.org/entity/Q535"
+  },
+  {
+    "bookId": "71c49815-13d3-4a9f-8102-04f06aa80a4c",
+    "work": "http://www.wikidata.org/entity/Q12311644",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "7842dc35-889b-4328-bee3-1a499ebc7ca3",
+    "work": "http://www.wikidata.org/entity/Q15813734",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "f0d051a1-2f74-4918-82c2-327370623194",
+    "work": "http://www.wikidata.org/entity/Q565638",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "f1558e03-82c3-4c51-9d65-f64be3a3959e",
+    "work": "http://www.wikidata.org/entity/Q951198",
+    "author": "http://www.wikidata.org/entity/Q5879"
+  },
+  {
+    "bookId": "cb3eb43e-c791-4e29-9046-71134eb10cb6",
+    "work": "http://www.wikidata.org/entity/Q4384441",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "ec27e839-92c0-4620-9ba2-fb93c3075cce",
+    "work": "http://www.wikidata.org/entity/Q125911934",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "a87302ea-fe27-41e7-9be3-6be5e5c27ec0",
+    "work": "http://www.wikidata.org/entity/Q1194453",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "b1042149-499f-466c-8fa1-f7efbc204c31",
+    "work": "http://www.wikidata.org/entity/Q332387",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "2be90662-c14a-4aa1-b80c-17d88ac56172",
+    "work": "http://www.wikidata.org/entity/Q3212466",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "d8ef17df-d3da-4a12-a417-b34226f53594",
+    "work": "http://www.wikidata.org/entity/Q4378353",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "1e376546-72c2-4e84-ab46-21c6571530ce",
+    "work": "http://www.wikidata.org/entity/Q19132514",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "1e7da0d6-f0c3-4f00-902e-61a023ff18ed",
+    "work": "http://www.wikidata.org/entity/Q504502",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "44a1ac84-ec37-41dc-9089-f3e1c534e526",
+    "work": "http://www.wikidata.org/entity/Q1741751",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "a51b7cf6-7cc4-45a7-9426-f603e3fc339f",
+    "work": "http://www.wikidata.org/entity/Q2032679",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "948bf446-2075-4c2e-a7da-fb31cc947243",
+    "work": "http://www.wikidata.org/entity/Q113367225",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "aa708760-1ef5-4c72-8f1d-62b22312a42f",
+    "work": "http://www.wikidata.org/entity/Q3225328",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "f3d9dbf6-8a23-4d7f-922b-991939abda89",
+    "work": "http://www.wikidata.org/entity/Q4410480",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "7e44ddfa-9fe6-418b-82e4-fa9584b58f1e",
+    "work": "http://www.wikidata.org/entity/Q122335031",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "bcd2ccb1-91ea-4692-a984-99ba346777a0",
+    "work": "http://www.wikidata.org/entity/Q16272285",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "db0fccfb-ef14-42a7-926b-abb309d8f4b8",
+    "work": "http://www.wikidata.org/entity/Q4122596",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "b40d0b92-fc85-472c-acdc-e16eabe179a9",
+    "work": "http://www.wikidata.org/entity/Q2714636",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "78b37a1e-a2f4-4b5b-8de1-f4e02b20b5eb",
+    "work": "http://www.wikidata.org/entity/Q3506326",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "867cd3b0-2581-474a-bf16-5b2129b9b5ca",
+    "work": "http://www.wikidata.org/entity/Q15818274",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "efc1396a-b568-4d51-b39a-dc8a26cb94d1",
+    "work": "http://www.wikidata.org/entity/Q62879",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "d2efa2e3-078e-4dd0-95c1-22316f47bb06",
+    "work": "http://www.wikidata.org/entity/Q4523452",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "1ce1915a-9d37-4028-8dd0-5884febac479",
+    "work": "http://www.wikidata.org/entity/Q1195843",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "34691640-546d-44af-ae2a-9eeae540ba5a",
+    "work": "http://www.wikidata.org/entity/Q4135545",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "451ee278-e683-47f8-9737-79c0960075b9",
+    "work": "http://www.wikidata.org/entity/Q3213079",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "137f3b56-c1d1-4960-a369-fc029bd8eaad",
+    "work": "http://www.wikidata.org/entity/Q4415602",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "44b285a1-8f05-4dbb-aa31-e6c0b2c07bd1",
+    "work": "http://www.wikidata.org/entity/Q19133925",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "1409a3fb-9ca3-460d-9d91-875f15616c1a",
+    "work": "http://www.wikidata.org/entity/Q535795",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "9b1b37cd-ef94-4559-9fee-dfbb69a213a1",
+    "work": "http://www.wikidata.org/entity/Q184222",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "533c93e7-bb0e-4526-8bf7-48d03bd3cb41",
+    "work": "http://www.wikidata.org/entity/Q2069884",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "c3160fbf-3ed1-4903-bf0d-598bd1de9f7b",
+    "work": "http://www.wikidata.org/entity/Q3232885",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "acbfbbbf-b099-4db4-a40f-1109c6b996b2",
+    "work": "http://www.wikidata.org/entity/Q4412983",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "451c6d61-7c98-454b-a905-35517131b4af",
+    "work": "http://www.wikidata.org/entity/Q130363312",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "51d51cb4-de63-4c27-9758-b165573130cc",
+    "work": "http://www.wikidata.org/entity/Q16386226",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "3722f888-c9ad-4529-9635-47ed4ddfcea8",
+    "work": "http://www.wikidata.org/entity/Q4131857",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "df5b1f1c-213a-4220-b3bc-01bc7c73204e",
+    "work": "http://www.wikidata.org/entity/Q16686357",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "38c6c432-48b6-4eb9-89c9-703a6432600b",
+    "work": "http://www.wikidata.org/entity/Q338034",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "fb847992-1968-4909-94d8-925a4bb42760",
+    "work": "http://www.wikidata.org/entity/Q3824649",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "633cddf8-8e66-4181-9f05-0355bc34f43d",
+    "work": "http://www.wikidata.org/entity/Q134160280",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "10337d94-f03c-40e8-8870-1436a494bc97",
+    "work": "http://www.wikidata.org/entity/Q15830728",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "b7cddee0-8d21-4133-b531-1f2bf64bf31e",
+    "work": "http://www.wikidata.org/entity/Q7747200",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "aa75c5a7-76bc-4917-9560-f3661a3f59e1",
+    "work": "http://www.wikidata.org/entity/Q4530554",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "d45a1788-1e20-4ff1-ba1a-70193cf80bba",
+    "work": "http://www.wikidata.org/entity/Q1295961",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "2050b252-5f0a-4c45-bc4b-9f7166e94282",
+    "work": "http://www.wikidata.org/entity/Q1196367",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "97871170-30e9-4866-a1da-cba58de44345",
+    "work": "http://www.wikidata.org/entity/Q506505",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "c5932782-56eb-4e36-a775-d9d5f0fb2069",
+    "work": "http://www.wikidata.org/entity/Q3221232",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "af172205-99cc-41e2-b475-b5d79fc01a38",
+    "work": "http://www.wikidata.org/entity/Q4448863",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "198fc3bc-206f-4426-a0af-782ec6768572",
+    "work": "http://www.wikidata.org/entity/Q19136584",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "09eaf864-9bba-44dd-94c9-a1349d3e984a",
+    "work": "http://www.wikidata.org/entity/Q74287",
+    "author": "http://www.wikidata.org/entity/Q892"
+  },
+  {
+    "bookId": "41b59224-1a8c-4c38-b2a7-ed27e0f31f90",
+    "work": "http://www.wikidata.org/entity/Q2691903",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "e145f706-f172-44b3-bb1b-d1948dc3b6e1",
+    "work": "http://www.wikidata.org/entity/Q210784",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "9e7ecc27-f137-43f7-aa63-c0d0573a6d33",
+    "work": "http://www.wikidata.org/entity/Q113367261",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "20ca64b4-6b4e-4520-9c17-0b2923779e58",
+    "work": "http://www.wikidata.org/entity/Q3849618",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "105afa45-5b17-4f19-8ed0-d669c3734d76",
+    "work": "http://www.wikidata.org/entity/Q4424403",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "31ed989e-6bde-411a-8bbf-4be2cae02c08",
+    "work": "http://www.wikidata.org/entity/Q142394144",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "e3a3566f-6e26-440d-aa95-f22ae8ad0fcd",
+    "work": "http://www.wikidata.org/entity/Q19915515",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "17e321a9-3a74-4f3a-8bd9-e690590562ab",
+    "work": "http://www.wikidata.org/entity/Q4144865",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "4e972aa8-ac72-4bed-9f88-f9ee64977a50",
+    "work": "http://www.wikidata.org/entity/Q30633106",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "0f3cf24e-e98c-4ace-9d43-ce00644e987f",
+    "work": "http://www.wikidata.org/entity/Q6027",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "2ad37e2b-4348-4d34-b2b0-dbf70e6e57b6",
+    "work": "http://www.wikidata.org/entity/Q4135514",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "208d6883-4c1e-42fe-9935-400d21ec3a43",
+    "work": "http://www.wikidata.org/entity/Q19177245",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "ea6264bc-497d-4d7e-a796-41ef24a94bfb",
+    "work": "http://www.wikidata.org/entity/Q15830794",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "71e0b02d-baa2-47e5-8649-c7db2ed64640",
+    "work": "http://www.wikidata.org/entity/Q825220",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "f2488800-6168-4567-9e6e-6c06b8e965fa",
+    "work": "http://www.wikidata.org/entity/Q82630",
+    "author": "http://www.wikidata.org/entity/Q59054"
+  },
+  {
+    "bookId": "ca4b9dab-b2dc-4d19-bd80-1c4209f04cf8",
+    "work": "http://www.wikidata.org/entity/Q138779408",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "bf97f911-bdcb-4e6a-b955-445fadf696e1",
+    "work": "http://www.wikidata.org/entity/Q1198120",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "fc42de47-aff3-4589-9cf4-541a0ec71014",
+    "work": "http://www.wikidata.org/entity/Q506865",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "b85b40bf-6d0d-4d3d-8a7f-b9d9ecf8df60",
+    "work": "http://www.wikidata.org/entity/Q4462626",
+    "author": "http://www.wikidata.org/entity/Q724323"
+  },
+  {
+    "bookId": "9ffe7512-2b1c-43c6-9279-d6eb0b84978a",
+    "work": "http://www.wikidata.org/entity/Q19137662",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "3c5d4f29-ae3e-430c-9395-0ce9588b1291",
+    "work": "http://www.wikidata.org/entity/Q278998",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "402536a2-9a1d-4d5e-8e7c-d429e88ede3e",
+    "work": "http://www.wikidata.org/entity/Q223688",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "65d1ed3d-4576-4e08-b53c-14831b5e0c3f",
+    "work": "http://www.wikidata.org/entity/Q113367263",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "efbecfe1-666f-4ea7-a431-863fedb89528",
+    "work": "http://www.wikidata.org/entity/Q4674957",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "baeddb20-87ae-4760-9b0f-274ff7ebb270",
+    "work": "http://www.wikidata.org/entity/Q4424419",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "ccff146f-2df3-4ed6-849e-c23eabe91af2",
+    "work": "http://www.wikidata.org/entity/Q1501991",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "aff55bad-4328-458d-86ae-ae06d8fdb447",
+    "work": "http://www.wikidata.org/entity/Q4142541",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "bd58fb35-5e59-47c8-9533-1faba130184b",
+    "work": "http://www.wikidata.org/entity/Q4226032",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "90840d3d-519e-459e-920f-ceca1bdf1920",
+    "work": "http://www.wikidata.org/entity/Q4092227",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "f1c74426-30b3-48d7-a1c6-1ac5ae69cd12",
+    "work": "http://www.wikidata.org/entity/Q607232",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "f35841c3-9fc2-46d7-a44b-3555797c215a",
+    "work": "http://www.wikidata.org/entity/Q4182242",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "05c742d5-5dcb-4f92-bb44-39595ff9fc22",
+    "work": "http://www.wikidata.org/entity/Q19436001",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "0d299e4b-a048-4150-b324-e40fd6eca200",
+    "work": "http://www.wikidata.org/entity/Q15830817",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "db027819-8c48-4619-8a60-a83efd02445c",
+    "work": "http://www.wikidata.org/entity/Q847642",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "253603ee-33e5-4b20-9ce3-344c11e4f4ec",
+    "work": "http://www.wikidata.org/entity/Q1198884",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "fac0c989-3d9f-4828-a357-1b01bebfe270",
+    "work": "http://www.wikidata.org/entity/Q584729",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "8b687a57-50ea-47f4-8f25-16e1ed162a80",
+    "work": "http://www.wikidata.org/entity/Q3224267",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "e314a512-4cc4-41b2-9b3f-f60aa8dbc67e",
+    "work": "http://www.wikidata.org/entity/Q19144533",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "76120271-fe92-49cf-a861-867f5d6abceb",
+    "work": "http://www.wikidata.org/entity/Q36097",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "37d0e297-3c9f-4b75-8d47-e15600339e6c",
+    "work": "http://www.wikidata.org/entity/Q2337353",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "c7d819d8-8348-4953-8250-17cb676f6e2b",
+    "work": "http://www.wikidata.org/entity/Q113367267",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "35be4259-4fee-4077-961b-8a742706c5f4",
+    "work": "http://www.wikidata.org/entity/Q4675044",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "ccaad7e8-06e1-440d-924b-0cb9bec3c27e",
+    "work": "http://www.wikidata.org/entity/Q4425713",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "b69a457c-b685-4bb4-aa45-c5be58fd12d5",
+    "work": "http://www.wikidata.org/entity/Q18107543",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "2401678d-289c-42a8-ae54-f9ae308e9992",
+    "work": "http://www.wikidata.org/entity/Q4230740",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "1fce35e2-8f0c-4d75-a94b-75b9a8355365",
+    "work": "http://www.wikidata.org/entity/Q61367483",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "9feb880c-55e1-49be-9022-8e7dded05f24",
+    "work": "http://www.wikidata.org/entity/Q634152",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "4ba0a943-5298-445c-a2f8-2df74b146bd2",
+    "work": "http://www.wikidata.org/entity/Q4209255",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "6233ad61-f7fe-431b-9363-3cc60bb40947",
+    "work": "http://www.wikidata.org/entity/Q258749",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "5738464e-b579-4c88-b24d-791f80006594",
+    "work": "http://www.wikidata.org/entity/Q15838998",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "6db4022d-89cc-4279-8df9-2d1d06ebb79c",
+    "work": "http://www.wikidata.org/entity/Q963659",
+    "author": "http://www.wikidata.org/entity/Q5686"
+  },
+  {
+    "bookId": "1259af6e-bdc1-4791-ab2d-7050bb8214b9",
+    "work": "http://www.wikidata.org/entity/Q1671673",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "b8dc3b8b-e86c-42e1-a3ce-9bf51ca7a5a5",
+    "work": "http://www.wikidata.org/entity/Q1203584",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "91c4ca2f-8092-4c74-bc2a-84db7d27f53b",
+    "work": "http://www.wikidata.org/entity/Q606830",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "a6f09660-6501-4389-bed7-7d0d8ddcccbc",
+    "work": "http://www.wikidata.org/entity/Q3224451",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "753be446-9b44-4350-98d8-56b22f247332",
+    "work": "http://www.wikidata.org/entity/Q19156252",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "f6b4f6c2-5446-4707-b5c6-78cb5f0a8cc9",
+    "work": "http://www.wikidata.org/entity/Q460324",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "1f65a511-b7f4-4977-935e-8e5c6fd6eabd",
+    "work": "http://www.wikidata.org/entity/Q2339758",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "64e123b6-9cea-4a59-9d81-fc547bc44e43",
+    "work": "http://www.wikidata.org/entity/Q113367269",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "3515115a-45d7-4aab-ba83-75b69c0f53ba",
+    "work": "http://www.wikidata.org/entity/Q4442597",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "3ea6946e-f081-4c73-95bc-564d77ae944e",
+    "work": "http://www.wikidata.org/entity/Q1962238",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "07fd2c6a-2037-47aa-85f1-490975789f59",
+    "work": "http://www.wikidata.org/entity/Q4260081",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "e46e7b81-4217-4d67-a2fb-5ede6ac59c5a",
+    "work": "http://www.wikidata.org/entity/Q64632181",
+    "author": "http://www.wikidata.org/entity/Q471664"
+  },
+  {
+    "bookId": "8c3bc1b2-6255-49e7-9427-c646fc24374a",
+    "work": "http://www.wikidata.org/entity/Q663632",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "f1785169-d2e3-41e2-b290-3cb84f13d12f",
+    "work": "http://www.wikidata.org/entity/Q4230880",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "92a41675-471f-40a2-bbcc-31ae7215a27d",
+    "work": "http://www.wikidata.org/entity/Q2695186",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "789c061f-2cbc-4d7f-b3e1-6be86de1f823",
+    "work": "http://www.wikidata.org/entity/Q15839045",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "54885e93-7059-4ad2-9f67-3f93d814ca2c",
+    "work": "http://www.wikidata.org/entity/Q2026669",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "eb939a99-0ae4-4ce9-bb11-24ab86834259",
+    "work": "http://www.wikidata.org/entity/Q1218077",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "58680caa-3c6f-4e1c-97ac-898ca0ee147f",
+    "work": "http://www.wikidata.org/entity/Q652011",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "ac515ea0-c35b-47c4-a621-5393306fb8ae",
+    "work": "http://www.wikidata.org/entity/Q3691280",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "bae2a21b-64d1-44cb-8b57-b225d6b772cb",
+    "work": "http://www.wikidata.org/entity/Q19166064",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "016e2b5c-e8fc-47e1-8241-9c0c9377d077",
+    "work": "http://www.wikidata.org/entity/Q468834",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "b42c821e-32a6-44fd-9ffe-d128bef7ca93",
+    "work": "http://www.wikidata.org/entity/Q2376815",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "fd7c3963-e578-44f5-9c80-f88d30bc939a",
+    "work": "http://www.wikidata.org/entity/Q7742735",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "35b18baa-2327-4cee-bd9b-e9ecd5a7efae",
+    "work": "http://www.wikidata.org/entity/Q4461437",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "5e259bc5-c028-47b4-99c7-51f7dba83ff9",
+    "work": "http://www.wikidata.org/entity/Q20750609",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "e253d361-47cb-4e2e-af60-7fe6fec1888a",
+    "work": "http://www.wikidata.org/entity/Q4463066",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "a1e98249-5a87-44b3-90f0-5fad4382b48b",
+    "work": "http://www.wikidata.org/entity/Q4261611",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "c72002a8-d650-4309-bd61-64e1fe24eaa1",
+    "work": "http://www.wikidata.org/entity/Q741570",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "981f5c99-1e0e-4840-a213-9492556a8553",
+    "work": "http://www.wikidata.org/entity/Q4266986",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "1762ed05-9954-45f0-82fc-2b91e5654325",
+    "work": "http://www.wikidata.org/entity/Q15889906",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "e7c8bd6b-1005-44a0-971a-dc13a6647c30",
+    "work": "http://www.wikidata.org/entity/Q2042129",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "bccefbd1-d001-46bf-9ffa-7dbca2ee1ef3",
+    "work": "http://www.wikidata.org/entity/Q13033687",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "883e37e8-996d-4122-ab2b-0f2f68280618",
+    "work": "http://www.wikidata.org/entity/Q665446",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "d1181c7f-2bae-448b-81ed-be98bd00ea6d",
+    "work": "http://www.wikidata.org/entity/Q4065317",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "5d802e0b-3c50-45f6-bc06-f0e0563f8e3a",
+    "work": "http://www.wikidata.org/entity/Q19168097",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "34693e21-a859-4359-8f46-e5773ae15e91",
+    "work": "http://www.wikidata.org/entity/Q48229",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "3d009a8e-c666-499d-a636-8706a8256222",
+    "work": "http://www.wikidata.org/entity/Q2401648",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "8b2cb7c2-2d85-4ccb-868d-91b7a66cc390",
+    "work": "http://www.wikidata.org/entity/Q113367284",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "feba9c43-3c66-4d97-b469-29f67dce84ad",
+    "work": "http://www.wikidata.org/entity/Q82737",
+    "author": "http://www.wikidata.org/entity/Q1512"
+  },
+  {
+    "bookId": "fb9a45f2-fb1b-4115-af12-bcc35d2f8e8e",
+    "work": "http://www.wikidata.org/entity/Q4468651",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "e1d1da91-be08-42b9-b848-b903ece4178d",
+    "work": "http://www.wikidata.org/entity/Q4097601",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "f9c3e5b3-6756-4c3c-b1e5-c19f12deb60a",
+    "work": "http://www.wikidata.org/entity/Q60811948",
+    "author": "http://www.wikidata.org/entity/Q319839"
+  },
+  {
+    "bookId": "408d96de-9d82-4571-ade1-8236d5700b70",
+    "work": "http://www.wikidata.org/entity/Q4271483",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "c8358507-a8de-4a3f-be50-b418b6164f29",
+    "work": "http://www.wikidata.org/entity/Q942810",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "0d9d78c0-7b7c-4d34-8d06-48cb4897da63",
+    "work": "http://www.wikidata.org/entity/Q4316132",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "fc1cc82e-7668-47a0-9f89-5eaf026b87bb",
+    "work": "http://www.wikidata.org/entity/Q2977917",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "577b3e4c-f29a-42a5-896f-773bbe8baa4c",
+    "work": "http://www.wikidata.org/entity/Q15892388",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "4149c8e3-aaa3-42ff-aaa6-c79707911ba6",
+    "work": "http://www.wikidata.org/entity/Q1345837",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "2a0c79b5-2a6b-4c60-836b-6823301411d5",
+    "work": "http://www.wikidata.org/entity/Q730212",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "38062f58-acc9-4e0c-8875-f965341bb595",
+    "work": "http://www.wikidata.org/entity/Q4096082",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "93225200-c97a-4b73-839f-a304046bbcfc",
+    "work": "http://www.wikidata.org/entity/Q19174035",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "8836c4f2-e3db-4bd9-86f2-47ddd97ad103",
+    "work": "http://www.wikidata.org/entity/Q569058",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "8d7f354b-6383-4cf2-a570-9ab5592a0d60",
+    "work": "http://www.wikidata.org/entity/Q2427606",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "1041e27c-37cd-4fe4-8a1b-646ac82009a8",
+    "work": "http://www.wikidata.org/entity/Q4517743",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "4c023ca2-5e96-43ae-9d87-604b3d086046",
+    "work": "http://www.wikidata.org/entity/Q4114105",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "0cbdeb2e-6dc9-48ba-ac70-77090e995e12",
+    "work": "http://www.wikidata.org/entity/Q4293562",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "246d51a5-111b-4b93-8471-90503b5c8db5",
+    "work": "http://www.wikidata.org/entity/Q962265",
+    "author": "http://www.wikidata.org/entity/Q504"
+  },
+  {
+    "bookId": "8c36f340-8b6d-4ed3-a7ba-678fc9905337",
+    "work": "http://www.wikidata.org/entity/Q4317357",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "16f14884-75b1-4b16-9946-1d1db7b66e2a",
+    "work": "http://www.wikidata.org/entity/Q33113300",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "730504c2-0f39-4cfb-8b33-51191a7ad1eb",
+    "work": "http://www.wikidata.org/entity/Q16643266",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "0daadc71-6af0-4033-858d-aaac26da5a57",
+    "work": "http://www.wikidata.org/entity/Q2985729",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "9ac457ff-71b4-4709-978c-cf1662043cb2",
+    "work": "http://www.wikidata.org/entity/Q138640",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "557337c0-e539-4ba8-bf99-7d036e3edddd",
+    "work": "http://www.wikidata.org/entity/Q743194",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "c06312d4-d7f5-4dcd-ad88-42402f0677c1",
+    "work": "http://www.wikidata.org/entity/Q4131097",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "2ec468e2-b85d-472e-8898-cf8afe19accf",
+    "work": "http://www.wikidata.org/entity/Q19175066",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "ff896256-9b54-48a9-a2a3-20d2e2c90de6",
+    "work": "http://www.wikidata.org/entity/Q682733",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "409cfac6-3c2b-4e5e-b4b0-dc82bb189c6c",
+    "work": "http://www.wikidata.org/entity/Q24937452",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "7bc8812d-21b5-464c-baa9-82afdaf0515f",
+    "work": "http://www.wikidata.org/entity/Q113367290",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "0109be38-e189-4125-9624-2544aa4e9e89",
+    "work": "http://www.wikidata.org/entity/Q4535756",
+    "author": "http://www.wikidata.org/entity/Q236233"
+  },
+  {
+    "bookId": "4788d539-211a-4dc2-9bb3-c0f7b2527c45",
+    "work": "http://www.wikidata.org/entity/Q4120736",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "24eedce7-e9ff-4b67-805d-c3ea8668361d",
+    "work": "http://www.wikidata.org/entity/Q4367577",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "96dcc404-0e74-4873-aa2f-f3a12012043b",
+    "work": "http://www.wikidata.org/entity/Q4326895",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "9e5c51ae-e507-48c8-a92e-44c86a51d495",
+    "work": "http://www.wikidata.org/entity/Q4927270",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "6f6a92ec-ff66-4245-8fb1-aa803c72d7c6",
+    "work": "http://www.wikidata.org/entity/Q4107961",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "c015ef85-1ca1-4d3e-9c63-c69ce7e2e7da",
+    "work": "http://www.wikidata.org/entity/Q163027",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "23afbf95-fcc0-485a-8224-1eaf87bcea9e",
+    "work": "http://www.wikidata.org/entity/Q844836",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "a1a3c194-40aa-4cb1-98fa-1f4c7e29d279",
+    "work": "http://www.wikidata.org/entity/Q4148044",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "824ed689-4653-475d-86f2-d91237982c6d",
+    "work": "http://www.wikidata.org/entity/Q19179405",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "abd2efbc-d1fc-4035-b6be-866d3249f7ea",
+    "work": "http://www.wikidata.org/entity/Q831637",
+    "author": "http://www.wikidata.org/entity/Q905"
+  },
+  {
+    "bookId": "eb0ca75d-9f6b-4b45-b9c7-7c9dfba15f54",
+    "work": "http://www.wikidata.org/entity/Q2614604",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "980a22b4-5537-43ef-8dd2-3305a73b624c",
+    "work": "http://www.wikidata.org/entity/Q113367301",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "11b23dde-5165-409d-a390-471fc32496d4",
+    "work": "http://www.wikidata.org/entity/Q4146526",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "84392409-0b15-4027-80cd-07e323d698df",
+    "work": "http://www.wikidata.org/entity/Q4374404",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "d8f69aa3-45b3-495f-b276-3a364837d03b",
+    "work": "http://www.wikidata.org/entity/Q4379188",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "451aa0dc-0359-4df9-9879-f9a9af51ce99",
+    "work": "http://www.wikidata.org/entity/Q7767655",
+    "author": "http://www.wikidata.org/entity/Q5673"
+  },
+  {
+    "bookId": "486b8b55-8c0d-4d79-8011-e2bb1a06d5a1",
+    "work": "http://www.wikidata.org/entity/Q1763860",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "e56e3f0c-14cd-4bcb-acf2-be3237921eff",
+    "work": "http://www.wikidata.org/entity/Q4447572",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "6b03e868-7382-43b6-a78b-a0ecb0c30441",
+    "work": "http://www.wikidata.org/entity/Q19169213",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "e97c5e34-7968-41c1-a8f3-b008a3648ceb",
+    "work": "http://www.wikidata.org/entity/Q86440",
+    "author": "http://www.wikidata.org/entity/Q692"
+  },
+  {
+    "bookId": "707d5c73-a9c3-4875-9cbd-262ebe232a9a",
+    "work": "http://www.wikidata.org/entity/Q4165832",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "f31683ad-ee16-4982-aeb8-48333ef5ecc5",
+    "work": "http://www.wikidata.org/entity/Q19181201",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "26310b22-8a77-44cc-9342-3566b1497861",
+    "work": "http://www.wikidata.org/entity/Q27775",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "c0bbf19b-7157-41c6-b556-bce1c58120ba",
+    "work": "http://www.wikidata.org/entity/Q4153429",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "b53279cc-c0b8-44bb-b3fa-6e45a71ce179",
+    "work": "http://www.wikidata.org/entity/Q4384250",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "24b14462-69cb-47d0-9d75-814d644a225c",
+    "work": "http://www.wikidata.org/entity/Q4380187",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "373e11f0-3ad5-4599-8d81-d1246ad76dde",
+    "work": "http://www.wikidata.org/entity/Q19130861",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "fff7b722-5f78-49a2-a181-e9499711e271",
+    "work": "http://www.wikidata.org/entity/Q727159",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "f46834f0-2fc0-4080-8e53-3c4ee41b5319",
+    "work": "http://www.wikidata.org/entity/Q19235921",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "297f7744-7aab-41dc-995d-7495ec680116",
+    "work": "http://www.wikidata.org/entity/Q4179365",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "ec1b3792-645d-402a-9976-f1894aa32b91",
+    "work": "http://www.wikidata.org/entity/Q19187780",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "866d945c-967a-4d8e-b524-8c266219355b",
+    "work": "http://www.wikidata.org/entity/Q3040368",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "4fb2d1db-fde2-44f7-b1f0-0e4b51b7ba70",
+    "work": "http://www.wikidata.org/entity/Q113367309",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "d81b2fc0-dea6-4151-9d4c-d896e376f7ed",
+    "work": "http://www.wikidata.org/entity/Q4180246",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "ab90fbd6-6a19-4712-91f2-7d06738f9579",
+    "work": "http://www.wikidata.org/entity/Q4394183",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "3f92c160-02f6-4266-9084-87b5e88df74f",
+    "work": "http://www.wikidata.org/entity/Q4423981",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "3ec3695c-11ef-4182-a632-fe9bb926bb94",
+    "work": "http://www.wikidata.org/entity/Q19132259",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "1a5bf98d-b515-4348-8a27-f3f90a71de2e",
+    "work": "http://www.wikidata.org/entity/Q8717304",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "e252614a-ce44-4784-8ed1-0ebc0ebe30d3",
+    "work": "http://www.wikidata.org/entity/Q201847",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "19f0c389-3486-4724-914e-807a80d79019",
+    "work": "http://www.wikidata.org/entity/Q4204698",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "ac248d34-6544-4b96-b0df-ac674c978d95",
+    "work": "http://www.wikidata.org/entity/Q19190986",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "9c8276d4-4bf2-433e-910b-4853e490e35f",
+    "work": "http://www.wikidata.org/entity/Q3207133",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "2b8a8812-64cc-4c19-b8ad-8e696aa4676a",
+    "work": "http://www.wikidata.org/entity/Q113367324",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "e5cdd9f4-51ec-4108-aa7d-b2ee3081623f",
+    "work": "http://www.wikidata.org/entity/Q4244684",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "6f03ba83-4375-4b5a-aa86-ae604f8f6023",
+    "work": "http://www.wikidata.org/entity/Q4442672",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "0359e335-4041-49ce-bca0-60cf38332fe8",
+    "work": "http://www.wikidata.org/entity/Q4451348",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "85318a60-0815-4388-a65e-58aeabcdaf25",
+    "work": "http://www.wikidata.org/entity/Q19134525",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "b97a3f07-2876-43e7-91f8-33ef172b5967",
+    "work": "http://www.wikidata.org/entity/Q937248",
+    "author": "http://www.wikidata.org/entity/Q6530"
+  },
+  {
+    "bookId": "699286c2-f4bb-4e08-b3ec-6e3cabf58d3f",
+    "work": "http://www.wikidata.org/entity/Q222886",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "7c4f9ca6-6bb0-456a-a427-e1b4308ebee2",
+    "work": "http://www.wikidata.org/entity/Q4205024",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "11cad864-5374-4b88-80d6-b78d210cf8f7",
+    "work": "http://www.wikidata.org/entity/Q19194337",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "f8420c30-8edd-4815-a505-9b5e047bb311",
+    "work": "http://www.wikidata.org/entity/Q3223072",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "53fd39d7-0bcb-4cc1-b4ef-8ab890656a03",
+    "work": "http://www.wikidata.org/entity/Q113367328",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "6c63f171-542d-4bfc-b01c-2c4da7b2e165",
+    "work": "http://www.wikidata.org/entity/Q4319591",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "6afd0512-ac9e-401f-af83-823bdb712962",
+    "work": "http://www.wikidata.org/entity/Q4469890",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "4a2456c8-0290-479b-93a4-7b4b9e882df4",
+    "work": "http://www.wikidata.org/entity/Q4493269",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "f9c09613-aa73-4642-924c-47283c271058",
+    "work": "http://www.wikidata.org/entity/Q19135284",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "db112e74-e3cf-45e0-b4f3-4e66e5098292",
+    "work": "http://www.wikidata.org/entity/Q2263624",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "44233c4c-b8b8-41c9-bf42-6c5cc8bcbc54",
+    "work": "http://www.wikidata.org/entity/Q4207011",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "eecdbbe2-5bff-4e57-933f-df356e5f8be7",
+    "work": "http://www.wikidata.org/entity/Q19199131",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "03860b80-3c6a-459c-bff5-e928440c0a6e",
+    "work": "http://www.wikidata.org/entity/Q3228235",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "8703307d-adb3-45ef-a9b3-f3d17550fe6f",
+    "work": "http://www.wikidata.org/entity/Q113367333",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "f395f1d2-9003-46f5-a1b7-b5b4438d06c7",
+    "work": "http://www.wikidata.org/entity/Q4337205",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "9edefa94-3455-4cd1-bb08-e950b0b1482b",
+    "work": "http://www.wikidata.org/entity/Q4517611",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "f60f467a-66b7-4915-a506-b55fdec96578",
+    "work": "http://www.wikidata.org/entity/Q4516436",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "7a72a817-b3a0-497c-bef4-0ff23b73d50e",
+    "work": "http://www.wikidata.org/entity/Q19138427",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "ab2e46b9-5aad-46f0-a3ed-b21a33c163ac",
+    "work": "http://www.wikidata.org/entity/Q27134855",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "03a468b5-f0ab-400f-bd45-f0954055a09a",
+    "work": "http://www.wikidata.org/entity/Q4221200",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "95ff27cf-58fa-419a-87af-8d0933bbdbdd",
+    "work": "http://www.wikidata.org/entity/Q19214186",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "f89d69e7-ca8f-41c8-8bfb-ea36bc1e20f2",
+    "work": "http://www.wikidata.org/entity/Q329989",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "7c9a70e8-68b8-44e1-b066-3bf165adcf19",
+    "work": "http://www.wikidata.org/entity/Q113367341",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "c5755b92-fa81-420b-8c9d-fe2de87588ac",
+    "work": "http://www.wikidata.org/entity/Q4378814",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "dff95cf0-3f53-4848-9627-306dac547606",
+    "work": "http://www.wikidata.org/entity/Q60835560",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "5da49f31-f952-4474-bc27-efb4e5abc337",
+    "work": "http://www.wikidata.org/entity/Q48941485",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "0b70d195-5d2d-4ef7-b42f-f2d3a0615280",
+    "work": "http://www.wikidata.org/entity/Q19139269",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "d0d41093-c55e-4b48-9827-e6ee33cb207f",
+    "work": "http://www.wikidata.org/entity/Q273585",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "de6bc564-5464-452a-8b07-6c9004b40cd5",
+    "work": "http://www.wikidata.org/entity/Q4277679",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "3e1e5319-d960-414a-89b5-1dad1bd9e964",
+    "work": "http://www.wikidata.org/entity/Q19214273",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "648e10a2-25d2-49fb-9ee2-2a1aa52d1675",
+    "work": "http://www.wikidata.org/entity/Q3395890",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "530aae44-9993-437b-ad56-a8ada44ebb7a",
+    "work": "http://www.wikidata.org/entity/Q113367343",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "9fa624c8-bf49-45f0-aa11-3e41290a8eff",
+    "work": "http://www.wikidata.org/entity/Q4411712",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "1cfe346e-70f6-4440-9f19-49cd27e838c9",
+    "work": "http://www.wikidata.org/entity/Q64918152",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "7c232d9d-b299-4f13-ac16-fafde0963719",
+    "work": "http://www.wikidata.org/entity/Q65126098",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "a0071a50-146a-489a-8e98-03ab27c5a2a4",
+    "work": "http://www.wikidata.org/entity/Q19139904",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "b3a992a0-1a27-4b7d-bb85-2f6b7f10e8da",
+    "work": "http://www.wikidata.org/entity/Q287497",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "143a4434-068b-4a57-bcc6-f51dd2213504",
+    "work": "http://www.wikidata.org/entity/Q4305148",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "cf06073b-ac9c-4877-866c-bd952671b95f",
+    "work": "http://www.wikidata.org/entity/Q19214802",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "5509bf70-d787-4ccb-8e20-841513144b93",
+    "work": "http://www.wikidata.org/entity/Q3548515",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "8b388604-24e6-4a5f-9356-a8f3a100aa82",
+    "work": "http://www.wikidata.org/entity/Q56754399",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "05384c00-e67e-4da9-b7d6-a444acf7701d",
+    "work": "http://www.wikidata.org/entity/Q97660271",
+    "author": "http://www.wikidata.org/entity/Q360292"
+  },
+  {
+    "bookId": "46af264b-5cd1-4591-8673-026aa2943e9d",
+    "work": "http://www.wikidata.org/entity/Q97188475",
+    "author": "http://www.wikidata.org/entity/Q52224"
+  },
+  {
+    "bookId": "2f215177-16a3-4ff2-b0e8-337137263fe4",
+    "work": "http://www.wikidata.org/entity/Q19145501",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "6ed3ab37-aac4-4b5a-badd-a55c63b9daac",
+    "work": "http://www.wikidata.org/entity/Q302681",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "7cac4610-794b-4051-a487-e2862379ece5",
+    "work": "http://www.wikidata.org/entity/Q4359753",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "ea204330-7d63-49a4-b169-a4ac9cb90637",
+    "work": "http://www.wikidata.org/entity/Q19220599",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "8ee192e9-710c-463d-8605-7b66075747ca",
+    "work": "http://www.wikidata.org/entity/Q372550",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "346a32da-63d8-47dd-b087-920e2715053c",
+    "work": "http://www.wikidata.org/entity/Q127648200",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "af079e01-a9f5-4fc0-88c9-d219d65229fa",
+    "work": "http://www.wikidata.org/entity/Q19147905",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "83e5e20e-0451-43a2-b892-c5047a24eed1",
+    "work": "http://www.wikidata.org/entity/Q316024",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "ac713e9a-1d64-4a53-b33e-060e8aefe765",
+    "work": "http://www.wikidata.org/entity/Q4363241",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "8aa1fb90-0edc-4217-8cd6-60db91a2097e",
+    "work": "http://www.wikidata.org/entity/Q19235721",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "46f7e862-6b9f-420d-b60c-dcd19b565186",
+    "work": "http://www.wikidata.org/entity/Q4155594",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "cae50c49-4081-43d9-b041-86debb5311c5",
+    "work": "http://www.wikidata.org/entity/Q13424762",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "5a6eb1b2-28ec-4749-b558-ca4200b22248",
+    "work": "http://www.wikidata.org/entity/Q98085278",
+    "author": "http://www.wikidata.org/entity/Q246722"
+  },
+  {
+    "bookId": "d0785a8d-e8b4-470c-835a-f604685c4f0a",
+    "work": "http://www.wikidata.org/entity/Q19148428",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "35565c98-a12c-49f1-94b0-61a2561d4e14",
+    "work": "http://www.wikidata.org/entity/Q316069",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "44ead1fd-977d-4e1f-b509-576a8cab98ff",
+    "work": "http://www.wikidata.org/entity/Q4370774",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "0046e1fa-741b-489f-8d3d-3656e73435d3",
+    "work": "http://www.wikidata.org/entity/Q1989636",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "2aee0b95-82be-400d-a901-42062e3edb09",
+    "work": "http://www.wikidata.org/entity/Q43014032",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "0ebb4a20-946a-4582-98a7-d8fac05703fd",
+    "work": "http://www.wikidata.org/entity/Q1886719",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "cb77d2bc-bb04-4475-b1fd-2fe2285d62eb",
+    "work": "http://www.wikidata.org/entity/Q19148844",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "9130ba23-0c3b-45f1-947d-a8a231ced797",
+    "work": "http://www.wikidata.org/entity/Q316237",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "dec7f826-9b51-4a4b-93f5-5d13c22c241c",
+    "work": "http://www.wikidata.org/entity/Q4421381",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "b3c8661e-2ad9-4633-8364-09eca30cb37a",
+    "work": "http://www.wikidata.org/entity/Q4498877",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "0372827c-ab11-47b9-8544-890be3bfa883",
+    "work": "http://www.wikidata.org/entity/Q19625336",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "5f9465f8-8166-4c78-9bd0-89975c29e636",
+    "work": "http://www.wikidata.org/entity/Q19150575",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "d128d57b-aaff-47c3-b308-444256d0f766",
+    "work": "http://www.wikidata.org/entity/Q316990",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "00094ad8-64d6-49b7-8eb4-245d2a22a869",
+    "work": "http://www.wikidata.org/entity/Q4421382",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "7f25a300-ab67-4d01-9541-00572a3b1a2c",
+    "work": "http://www.wikidata.org/entity/Q2524790",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "baca5df5-410b-4947-bfd8-d25ed629c8ad",
+    "work": "http://www.wikidata.org/entity/Q52730449",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "b52f514b-693b-4384-9080-c71c7b0881a9",
+    "work": "http://www.wikidata.org/entity/Q1966790",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "1182b39d-8c51-4989-a022-816ed5c4a71f",
+    "work": "http://www.wikidata.org/entity/Q19151930",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "a149f8e7-7c0a-4aaf-aa8e-231fdc37d01f",
+    "work": "http://www.wikidata.org/entity/Q319838",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "2b767273-9fcb-4308-bf3a-0e8ba41f0ca6",
+    "work": "http://www.wikidata.org/entity/Q4421383",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "73271b68-9d77-4d72-8dda-6967fc049ae1",
+    "work": "http://www.wikidata.org/entity/Q3324321",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "bea4078f-9e85-4668-904c-a2bce1b4fd07",
+    "work": "http://www.wikidata.org/entity/Q600461",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "630dd12b-1a5c-40e0-860f-6d01bb7fc0f4",
+    "work": "http://www.wikidata.org/entity/Q1966835",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "20692a01-ebff-45fb-bc08-c6b95a69503f",
+    "work": "http://www.wikidata.org/entity/Q19154192",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "6132e63e-13da-47bc-ba5b-83179b35f157",
+    "work": "http://www.wikidata.org/entity/Q319844",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "b2baa324-dd68-4692-9c46-1921a724c774",
+    "work": "http://www.wikidata.org/entity/Q4421388",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "acf51e8b-f8ac-4c01-85bd-e87165daefff",
+    "work": "http://www.wikidata.org/entity/Q695116",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "2ff46400-b168-4c77-a75d-39b17ff8ade8",
+    "work": "http://www.wikidata.org/entity/Q1966939",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "2dfa5ac1-3345-47d7-bc42-b5ab94456091",
+    "work": "http://www.wikidata.org/entity/Q19154232",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "2424df15-83b1-4d90-9b54-743f0d893bfc",
+    "work": "http://www.wikidata.org/entity/Q321198",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "08111c64-8229-45c5-ac0c-bc8f22f1fccc",
+    "work": "http://www.wikidata.org/entity/Q4506367",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "e1330604-512b-48ca-8884-ff905b472aae",
+    "work": "http://www.wikidata.org/entity/Q4074868",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "7398434d-6521-44b7-b0be-675ce4a28b92",
+    "work": "http://www.wikidata.org/entity/Q971152",
+    "author": "http://www.wikidata.org/entity/Q991"
+  },
+  {
+    "bookId": "3343379e-60ea-423e-b97e-3085f72358dc",
+    "work": "http://www.wikidata.org/entity/Q1966961",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "1dc2f8ac-d8f8-41c2-aefb-462cc673b66f",
+    "work": "http://www.wikidata.org/entity/Q19155788",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "acd0ae78-f08b-46a4-8200-d10472332866",
+    "work": "http://www.wikidata.org/entity/Q322188",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "27c42926-a948-4bf8-8d32-25f49786cd2e",
+    "work": "http://www.wikidata.org/entity/Q4551661",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "c739efa2-cd1d-4e50-9587-ffe371c94da9",
+    "work": "http://www.wikidata.org/entity/Q4080436",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "0aca18af-570d-4082-810c-99e57f389a46",
+    "work": "http://www.wikidata.org/entity/Q1967815",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "df5981fd-abdf-4cce-aa07-11e56a9321dd",
+    "work": "http://www.wikidata.org/entity/Q19155799",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "88831b4b-f83e-4b18-b60a-496ad992ada2",
+    "work": "http://www.wikidata.org/entity/Q322326",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "315b3976-6e03-4eb8-a709-26e29239f108",
+    "work": "http://www.wikidata.org/entity/Q50948",
+    "author": "http://www.wikidata.org/entity/Q7200"
+  },
+  {
+    "bookId": "0c5b64ce-be4a-4867-9b9f-48c422abc107",
+    "work": "http://www.wikidata.org/entity/Q4087944",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "acff6eed-9a2a-4db4-b39c-f5ffed94ac63",
+    "work": "http://www.wikidata.org/entity/Q2631363",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "fd154eb8-ca40-49a7-861d-b0d243fc4d6c",
+    "work": "http://www.wikidata.org/entity/Q19157184",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "bd28e229-5e33-46f8-b02f-b0591f9749f8",
+    "work": "http://www.wikidata.org/entity/Q322737",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "874bff09-0c8d-46bf-9a61-d8af1d045f3c",
+    "work": "http://www.wikidata.org/entity/Q4130090",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "f90d6cb7-d563-4331-87a8-13525634903f",
+    "work": "http://www.wikidata.org/entity/Q2631397",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "6d2ab4c5-fa48-4608-b14f-c9dbe04d7d6b",
+    "work": "http://www.wikidata.org/entity/Q19163512",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "297f67c4-6ea0-461d-99e9-287257342eb8",
+    "work": "http://www.wikidata.org/entity/Q322995",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "654d44bc-cdcf-4e78-9d40-550b2e96e18b",
+    "work": "http://www.wikidata.org/entity/Q4186681",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "752d7573-b61c-4e59-9e29-c1e2decd6a9b",
+    "work": "http://www.wikidata.org/entity/Q4109688",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "7b31c745-bbd1-4154-94e4-1c8df4b7a17e",
+    "work": "http://www.wikidata.org/entity/Q19163830",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "dec32beb-f69c-4856-bf7d-002ae77ca083",
+    "work": "http://www.wikidata.org/entity/Q326838",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "92129edf-4b62-4fdb-a753-b88e1f07c58c",
+    "work": "http://www.wikidata.org/entity/Q4189790",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "cfb2e9a3-908a-4a9d-a447-be12cc4229e2",
+    "work": "http://www.wikidata.org/entity/Q4150136",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "bc5decd0-11a3-4779-b791-addd7dbc5568",
+    "work": "http://www.wikidata.org/entity/Q19167780",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "9a0a585d-8a28-486b-a399-8b00d6d83b41",
+    "work": "http://www.wikidata.org/entity/Q328023",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "80804685-da1b-4e0c-9169-875df96d7bab",
+    "work": "http://www.wikidata.org/entity/Q4193071",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "3b26417d-28c5-4103-9f46-c26a16e6e5dd",
+    "work": "http://www.wikidata.org/entity/Q4271764",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "a2f90782-8782-474f-abaa-f422582f5fda",
+    "work": "http://www.wikidata.org/entity/Q19170635",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "9e2c6e5d-4228-48b2-8e6a-f20aefb1e7fd",
+    "work": "http://www.wikidata.org/entity/Q454484",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "fb0d088f-a1b4-4e0e-9cd9-932aac7fdb86",
+    "work": "http://www.wikidata.org/entity/Q4206511",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "277fd5fa-f8b7-44cd-8e4d-735fc3b0bc8f",
+    "work": "http://www.wikidata.org/entity/Q4271771",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "ec332e4d-0dd9-4785-93a8-dec11166c45c",
+    "work": "http://www.wikidata.org/entity/Q19173205",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "2967faad-25e9-42dd-8013-fa8ef8fee744",
+    "work": "http://www.wikidata.org/entity/Q454873",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "5e85b00a-3d63-461e-bdb2-c8b45059b92a",
+    "work": "http://www.wikidata.org/entity/Q4238130",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "71929a16-e6c5-4cea-a8c1-d3365b7a2ae0",
+    "work": "http://www.wikidata.org/entity/Q4427000",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "5b597176-3d18-470d-9e8b-7da2f505a130",
+    "work": "http://www.wikidata.org/entity/Q19173574",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "4b935b0f-9aab-4bbc-b03d-3c6291a22f14",
+    "work": "http://www.wikidata.org/entity/Q462251",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "af13a141-93cd-4b45-99cd-fee90adb2892",
+    "work": "http://www.wikidata.org/entity/Q4240568",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "0fbe8c8d-82d4-4fda-8144-c5c4812ae0e8",
+    "work": "http://www.wikidata.org/entity/Q4443376",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "3cd587bb-cafb-4483-850e-13330312c6cc",
+    "work": "http://www.wikidata.org/entity/Q19176755",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "997eeafa-6217-4e19-b8d0-5eb65887f645",
+    "work": "http://www.wikidata.org/entity/Q463523",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "c2b1e9dd-9754-4763-93a2-0f218906592e",
+    "work": "http://www.wikidata.org/entity/Q4317168",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "5582dc3a-4d81-45bf-8e90-58686ec17246",
+    "work": "http://www.wikidata.org/entity/Q4479891",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "6ebad5e6-2f6a-4262-82a5-b8b5d2a951f9",
+    "work": "http://www.wikidata.org/entity/Q19177617",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "b59e931a-9b9a-43d8-b8ef-9b8d21f40072",
+    "work": "http://www.wikidata.org/entity/Q467932",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "0d4b0397-f584-4c00-bd4b-632dc3f2b2e8",
+    "work": "http://www.wikidata.org/entity/Q4370695",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "4dcaecd7-0b04-4612-a213-46ea13d311c5",
+    "work": "http://www.wikidata.org/entity/Q4481114",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "428146de-b416-47e1-a718-bff0a511d703",
+    "work": "http://www.wikidata.org/entity/Q19178995",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "7940e3b4-5e92-4232-a568-dccd4c340f14",
+    "work": "http://www.wikidata.org/entity/Q469781",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "62f13d9e-8c9a-44fd-aa99-d078306780b3",
+    "work": "http://www.wikidata.org/entity/Q4375121",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "316e20d1-89be-44ff-8b11-4df9240df44d",
+    "work": "http://www.wikidata.org/entity/Q4518870",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "bbff746b-805f-4fc4-84d4-e9b318667d8f",
+    "work": "http://www.wikidata.org/entity/Q19179436",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "3886bb00-ef90-426f-9ce4-8a8360e29bb0",
+    "work": "http://www.wikidata.org/entity/Q470012",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "fb35ed23-2572-4a7e-ad43-b356b7f6b778",
+    "work": "http://www.wikidata.org/entity/Q4376326",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "eb09259f-84f6-4c25-87b4-8eda69ee6d4b",
+    "work": "http://www.wikidata.org/entity/Q4526480",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "dac06ea9-390e-4990-9de9-c279823c5d57",
+    "work": "http://www.wikidata.org/entity/Q19179439",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "1b919543-021f-4872-8aa2-c0242e4473f1",
+    "work": "http://www.wikidata.org/entity/Q4380862",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "bf443c7c-50bf-4998-bf34-59a321a7fef3",
+    "work": "http://www.wikidata.org/entity/Q8053700",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "308dc1d6-e63e-48c8-b407-d496ded330fa",
+    "work": "http://www.wikidata.org/entity/Q19180131",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "8f24832a-4176-4535-952b-1fcaf9a3b53a",
+    "work": "http://www.wikidata.org/entity/Q472865",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "d266f4fe-16e5-4361-ae74-cd2589400d5d",
+    "work": "http://www.wikidata.org/entity/Q4406638",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "100d87dd-78e0-4fb7-8ae4-2b643b1ee708",
+    "work": "http://www.wikidata.org/entity/Q97441043",
+    "author": "http://www.wikidata.org/entity/Q125663"
+  },
+  {
+    "bookId": "aa21c35a-f0e8-4106-8681-eef200de9a1d",
+    "work": "http://www.wikidata.org/entity/Q19181446",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "232f8306-4b3c-423d-b490-73ec21f99192",
+    "work": "http://www.wikidata.org/entity/Q472972",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "c91940f6-12b2-4caa-b3f8-502a5424909f",
+    "work": "http://www.wikidata.org/entity/Q4439287",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "62dc404c-4133-43e6-9ab0-7ee38f46f5f5",
+    "work": "http://www.wikidata.org/entity/Q19182302",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "82efa873-bd20-4840-8cf7-a294b9f62f72",
+    "work": "http://www.wikidata.org/entity/Q473398",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "ce649df9-c554-4c12-a1d7-bbd927f4bb96",
+    "work": "http://www.wikidata.org/entity/Q4453566",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "f403081f-6ec5-4d45-ab18-0661fed1ded5",
+    "work": "http://www.wikidata.org/entity/Q19184430",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "4ab9ba31-5956-4c99-9ab5-40a2aad3617e",
+    "work": "http://www.wikidata.org/entity/Q473864",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "e1463811-c06b-4af0-93f2-4d838d986858",
+    "work": "http://www.wikidata.org/entity/Q4467257",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "c999a1f9-246f-43a0-aca0-f82318aa5b54",
+    "work": "http://www.wikidata.org/entity/Q19188207",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "836b851a-a8eb-4763-ae8a-483d1a793ae3",
+    "work": "http://www.wikidata.org/entity/Q473869",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "5e6ae660-ef1b-4e63-8550-028b511c93c9",
+    "work": "http://www.wikidata.org/entity/Q4535755",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "7e19b39e-3bef-4eb4-8bb6-9c8301bbe304",
+    "work": "http://www.wikidata.org/entity/Q19189606",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "bafb5a5a-dfe2-4b8f-ad9e-5fe385e5f96e",
+    "work": "http://www.wikidata.org/entity/Q51029839",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "3f74ddcb-7a9a-46be-90ab-22b8b10327e6",
+    "work": "http://www.wikidata.org/entity/Q68641153",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "ff047b9d-2b9a-4b96-b06e-ee52715b6734",
+    "work": "http://www.wikidata.org/entity/Q19190393",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "9c0574b9-8ed9-4ae3-86e8-166c4037a7d6",
+    "work": "http://www.wikidata.org/entity/Q513544",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "f952622c-5eb1-4249-8b81-bea6638ae43e",
+    "work": "http://www.wikidata.org/entity/Q81705574",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "935d2ae7-554d-424e-8fcc-02b5909fc8b3",
+    "work": "http://www.wikidata.org/entity/Q19191061",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "797ee2ff-b6ac-4fda-8c74-cabfc9775c21",
+    "work": "http://www.wikidata.org/entity/Q5266294",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "15afe7dd-87d2-4a0f-af42-2ab06b20f4a8",
+    "work": "http://www.wikidata.org/entity/Q81709193",
+    "author": "http://www.wikidata.org/entity/Q835"
+  },
+  {
+    "bookId": "c3620299-a9d2-43f6-9ff7-ba1fcc8642cd",
+    "work": "http://www.wikidata.org/entity/Q19192902",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "8fb47c8e-ef14-4219-8d36-7eaf380041cc",
+    "work": "http://www.wikidata.org/entity/Q541282",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "c3c53e8a-4042-4c99-9210-35449b9348e2",
+    "work": "http://www.wikidata.org/entity/Q19193421",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "6f978b09-14a2-4ec1-8dca-68f727e0397e",
+    "work": "http://www.wikidata.org/entity/Q542305",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "2d4b081f-aa6e-4ca7-a515-8c0af9ffdd58",
+    "work": "http://www.wikidata.org/entity/Q19193617",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "671bcc76-a946-4ac2-881a-d006732ff83c",
+    "work": "http://www.wikidata.org/entity/Q560960",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "95d95719-314f-4816-9d1f-51d33889ff4b",
+    "work": "http://www.wikidata.org/entity/Q19194262",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "c9469235-b5e4-4fbc-bc2b-ba233615c37e",
+    "work": "http://www.wikidata.org/entity/Q561786",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "903e7463-f04c-49fb-95a9-d42b307a6144",
+    "work": "http://www.wikidata.org/entity/Q19194850",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "dc8718b6-5a49-4bf8-8f92-2ac1e5cc29ef",
+    "work": "http://www.wikidata.org/entity/Q571493",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "dd9088ea-dccf-4952-9bd6-6c0781dcbf0e",
+    "work": "http://www.wikidata.org/entity/Q19195087",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "12fb3ff2-87fe-4dc8-9ba4-73356d8caff1",
+    "work": "http://www.wikidata.org/entity/Q652607",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "87c0e723-d8ec-4009-ae4e-fbc5e90d8ca8",
+    "work": "http://www.wikidata.org/entity/Q19195140",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "7566298b-7d43-4564-a052-6e28fbaaf814",
+    "work": "http://www.wikidata.org/entity/Q653612",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "f27da506-c8d4-4e9c-8cb4-f4db08ebbccc",
+    "work": "http://www.wikidata.org/entity/Q19196078",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "ec4465ed-5462-4ab0-b2f5-6def7354535e",
+    "work": "http://www.wikidata.org/entity/Q694844",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "63503407-f73a-46a0-947b-ffc867c0ac44",
+    "work": "http://www.wikidata.org/entity/Q19196736",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "0ffb89c5-3945-48a5-a531-1c5cca4a63a8",
+    "work": "http://www.wikidata.org/entity/Q832406",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "585d90ea-534f-4644-82e7-5bb6debf688c",
+    "work": "http://www.wikidata.org/entity/Q19197812",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "c9c6f0f2-5265-4863-9f25-a9916964e38a",
+    "work": "http://www.wikidata.org/entity/Q832559",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "895a45b2-2412-4109-8407-c875a6e949dd",
+    "work": "http://www.wikidata.org/entity/Q19207770",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "e13cc10f-3dfe-48db-834b-631358433167",
+    "work": "http://www.wikidata.org/entity/Q833046",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "876f981f-9cdd-4bd6-96a5-05065db36663",
+    "work": "http://www.wikidata.org/entity/Q19214880",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "d905534f-0efe-47ca-9313-48a2c204f57f",
+    "work": "http://www.wikidata.org/entity/Q833340",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "7f91fc4f-4dcb-4ea2-9158-86dfac9ec7cc",
+    "work": "http://www.wikidata.org/entity/Q19214985",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "cd9ecae9-24ff-4693-9ae2-bb8dde7dcbbe",
+    "work": "http://www.wikidata.org/entity/Q834549",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "eaf74909-5ed5-4849-a606-8f25653d1d4c",
+    "work": "http://www.wikidata.org/entity/Q19215315",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "ebc23243-1429-4f34-b4e9-dd63b3f55bda",
+    "work": "http://www.wikidata.org/entity/Q834803",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "0d33f0f6-0854-491c-90fe-e4b32d93802c",
+    "work": "http://www.wikidata.org/entity/Q19217214",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "2f048075-fc7d-4e2a-adee-fc0cca492001",
+    "work": "http://www.wikidata.org/entity/Q834982",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "cf884942-e8ab-4d82-b093-0c822649638b",
+    "work": "http://www.wikidata.org/entity/Q19217346",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "019efeae-98ed-4b11-ba65-c4b55a82a088",
+    "work": "http://www.wikidata.org/entity/Q871598",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "b4d2c86a-a285-4dc3-ac44-bb6b4fbe9854",
+    "work": "http://www.wikidata.org/entity/Q19217519",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "87e2c6c9-ff7f-4f57-9d9a-f78c9264b69c",
+    "work": "http://www.wikidata.org/entity/Q873714",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "baff7580-69d4-4888-883c-fa79508026bd",
+    "work": "http://www.wikidata.org/entity/Q19217897",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "d54d7cb2-8dd0-47d4-9ed4-19d88e854a75",
+    "work": "http://www.wikidata.org/entity/Q873742",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "40467c9b-1fba-446a-8054-d0a40b9de4a8",
+    "work": "http://www.wikidata.org/entity/Q19218855",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "7776c4e5-e6c9-4509-9e04-0c85bad8ca93",
+    "work": "http://www.wikidata.org/entity/Q873757",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "77c025a9-8e2b-4212-87cf-ec421f4c5318",
+    "work": "http://www.wikidata.org/entity/Q19219699",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  },
+  {
+    "bookId": "200ba36a-1c39-4815-952f-5faf4b52ba7c",
+    "work": "http://www.wikidata.org/entity/Q874099",
+    "author": "http://www.wikidata.org/entity/Q6701"
+  },
+  {
+    "bookId": "2036ae83-44bd-460d-9ab4-f9636f4c6dba",
+    "work": "http://www.wikidata.org/entity/Q19219929",
+    "author": "http://www.wikidata.org/entity/Q5685"
+  }
+]

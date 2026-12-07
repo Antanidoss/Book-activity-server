@@ -6,4 +6,4 @@ using Microsoft.EntityFrameworkCore;
 namespace BookActivity.Initialization;
 
 internal sealed record SeedBook(Guid Id, string Title, string Description, string Cover, Guid[] AuthorIds,
-    Guid[] CategoryIds);
+    Guid[] CategoryIds, string? Isbn = null);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using BookActivity.Domain.Models;
+using BookActivity.Domain.Commands.BookCommands.Validations;
 using BookActivity.Infrastructure.Data.EF;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +32,8 @@ public sealed class CatalogImporter
         {
             ValidateText(book.Title, 100, $"Book {book.Id}: title");
             ValidateText(book.Description, 5000, $"Book {book.Id}: description");
+            if (!IsbnValidation.IsValid(book.Isbn))
+                throw new InvalidDataException($"Book {book.Id}: invalid ISBN.");
             ValidateReferences(book.AuthorIds, authorIds, book.Id, "authorIds");
             ValidateReferences(book.CategoryIds, categoryIds, book.Id, "categoryIds");
             if (string.IsNullOrWhiteSpace(book.Cover) || book.Cover.IndexOfAny(['/', '\\', ':']) >= 0
@@ -85,6 +88,7 @@ public sealed class CatalogImporter
                     book.AuthorIds.Select(id => new BookAuthor(id)),
                     book.CategoryIds.Select(id => new BookCategory(id)).ToArray())
                 {
+                    Isbn = string.IsNullOrWhiteSpace(book.Isbn) ? null : book.Isbn.Trim(),
                     Id = book.Id
                 });
             }

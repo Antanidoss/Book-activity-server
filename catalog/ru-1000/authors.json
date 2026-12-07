@@ -1,0 +1,597 @@
+[
+  {
+    "id": "1dca4cee-2caf-41e8-9b87-cf5a79943122",
+    "firstName": "Юлиан Семёнович",
+    "surname": "Семёнов"
+  },
+  {
+    "id": "9c59b53e-1082-4f82-abd2-7b4e6510fd3c",
+    "firstName": "Габриель Гарсиа",
+    "surname": "Маркес"
+  },
+  {
+    "id": "32cc226a-64a7-4979-ad16-b5f9b84b8454",
+    "firstName": "Юрий",
+    "surname": "Бондарев"
+  },
+  {
+    "id": "095cc81c-1442-4064-ad20-57e3175f1f68",
+    "firstName": "Евгений Александрович",
+    "surname": "Евтушенко"
+  },
+  {
+    "id": "953f06b4-5d65-4cdb-a683-28a2dfd1ed77",
+    "firstName": "Виктор",
+    "surname": "Гюго"
+  },
+  {
+    "id": "5e99045c-29e8-4e26-b1eb-ad1b24a238b3",
+    "firstName": "Владимир Георгиевич",
+    "surname": "Сорокин"
+  },
+  {
+    "id": "ac7b6e1e-34d5-4603-a688-a52f425e6649",
+    "firstName": "Леонид Алексеевич",
+    "surname": "Филатов"
+  },
+  {
+    "id": "aa52943d-8408-4efc-b7dc-d24816969ef9",
+    "firstName": "Джеймс",
+    "surname": "Джойс"
+  },
+  {
+    "id": "296e2bca-a0e1-4b19-951f-6df389049575",
+    "firstName": "Андрей Витальевич",
+    "surname": "Коротаев"
+  },
+  {
+    "id": "e67d8d80-a63a-4662-8515-50a7dc35056e",
+    "firstName": "Владимир Ростиславович",
+    "surname": "Мединский"
+  },
+  {
+    "id": "28f33cd8-e7cc-48d5-8a0f-d5ad3a673cd9",
+    "firstName": "Иоганн Вольфганг фон",
+    "surname": "Гёте"
+  },
+  {
+    "id": "1e5e20f5-9259-4bc5-93ad-eddb26ec0926",
+    "firstName": "Роберт Иванович",
+    "surname": "Рождественский"
+  },
+  {
+    "id": "1cf066b4-709d-4064-93e4-10eccf850194",
+    "firstName": "Алессандро",
+    "surname": "Мандзони"
+  },
+  {
+    "id": "33e93791-877e-4c22-a862-3f901b6d607f",
+    "firstName": "Кретьен де",
+    "surname": "Труа"
+  },
+  {
+    "id": "bfb61f7a-bea7-49ea-a6d6-7d1c1e9b7601",
+    "firstName": "Франсуаза",
+    "surname": "Саган"
+  },
+  {
+    "id": "d8f06073-88f4-446b-b5a1-9614a9371bfb",
+    "firstName": "Дмитрий Алексеевич",
+    "surname": "Глуховский"
+  },
+  {
+    "id": "799229cc-70b0-435a-8733-bb290b98e2ff",
+    "firstName": "Дмитрий Сергеевич",
+    "surname": "Лихачёв"
+  },
+  {
+    "id": "a23f0f56-c7a8-40b6-a6c4-a525e43d97ee",
+    "firstName": "Эльдар Александрович",
+    "surname": "Рязанов"
+  },
+  {
+    "id": "d375edb7-a960-4645-8fd8-1e83b62134ee",
+    "firstName": "Владимир Николаевич",
+    "surname": "Войнович"
+  },
+  {
+    "id": "958761ff-216c-4dc7-b375-47d9dda6162e",
+    "firstName": "Герман",
+    "surname": "Мелвилл"
+  },
+  {
+    "id": "30bbd899-83ac-4129-b17e-f44c5fe5f9c8",
+    "firstName": "Данте",
+    "surname": "Алигьери"
+  },
+  {
+    "id": "d2b952ea-6042-4dea-bea0-4286f40d4b4d",
+    "firstName": "Борис Львович",
+    "surname": "Васильев"
+  },
+  {
+    "id": "aae2a660-4e38-4c4a-9e3e-bdb593789d23",
+    "firstName": "Франц",
+    "surname": "Кафка"
+  },
+  {
+    "id": "68a3b148-61ae-4c57-8b8c-6ac4c336743a",
+    "firstName": "Михаил Афанасьевич",
+    "surname": "Булгаков"
+  },
+  {
+    "id": "318f9ed0-3b08-4e92-8b4e-0e979dae676c",
+    "firstName": "Леонардо да",
+    "surname": "Винчи"
+  },
+  {
+    "id": "62fb8279-00e9-4b25-83d5-3be6de516a7d",
+    "firstName": "Жан",
+    "surname": "Расин"
+  },
+  {
+    "id": "7eebb9c2-d4b8-4207-860b-77666958c1d1",
+    "firstName": "Иосиф Александрович",
+    "surname": "Бродский"
+  },
+  {
+    "id": "8643c475-09b4-43a7-8c79-5e7ab86cbffa",
+    "firstName": "Булат",
+    "surname": "Окуджава"
+  },
+  {
+    "id": "745332a1-28ce-487a-921f-42d6c6b87e61",
+    "firstName": "Боб",
+    "surname": "Дилан"
+  },
+  {
+    "id": "d6fb1ca1-19aa-4868-b398-9d8a00b7a38f",
+    "firstName": "Сергей Васильевич",
+    "surname": "Лукьяненко"
+  },
+  {
+    "id": "b34bd968-b458-410c-9cd5-63b83681ad8d",
+    "firstName": "Джордж Гордон",
+    "surname": "Байрон"
+  },
+  {
+    "id": "1a71ff3d-6e77-4702-9d83-f35bf8670412",
+    "firstName": "Лидия Корнеевна",
+    "surname": "Чуковская"
+  },
+  {
+    "id": "3150799b-858f-44ef-a9e0-b065d91ff860",
+    "firstName": "Чарли",
+    "surname": "Чаплин"
+  },
+  {
+    "id": "c07045b0-149a-4177-ae68-3dcea5c6b42a",
+    "firstName": "Александр Гельевич",
+    "surname": "Дугин"
+  },
+  {
+    "id": "cc561e78-bb78-4eda-8e0d-13acc1e86d08",
+    "firstName": "Жорж",
+    "surname": "Санд"
+  },
+  {
+    "id": "32ff65ee-4ebb-4325-b18c-8407c743672c",
+    "firstName": "Эмиль",
+    "surname": "Золя"
+  },
+  {
+    "id": "dd5e1d8c-c730-4906-8834-a082f3c741f0",
+    "firstName": "Дмитрий",
+    "surname": "Быков"
+  },
+  {
+    "id": "8ef20b3d-c0d6-4feb-90e4-730e2abad377",
+    "firstName": "Джордж",
+    "surname": "Оруэлл"
+  },
+  {
+    "id": "53e1a337-7cff-48e9-a501-ab1224edd1ed",
+    "firstName": "Алексей Архипович",
+    "surname": "Леонов"
+  },
+  {
+    "id": "75c59ac4-5597-413a-9ea3-7c377e56d93c",
+    "firstName": "Александр Петрович",
+    "surname": "Казанцев"
+  },
+  {
+    "id": "f6fc2d32-024a-4a97-bcfe-21e0b9126854",
+    "firstName": "Пьер",
+    "surname": "Корнель"
+  },
+  {
+    "id": "ef14afb1-8d27-4163-8c46-76cedc9a936f",
+    "firstName": "Александр Сергеевич",
+    "surname": "Пушкин"
+  },
+  {
+    "id": "f2be4526-a226-40c1-b66d-17655c40217d",
+    "firstName": "Дуглас",
+    "surname": "Адамс"
+  },
+  {
+    "id": "47764882-fa0e-4cce-b0d3-ef34e5853951",
+    "firstName": "Андрей Георгиевич",
+    "surname": "Битов"
+  },
+  {
+    "id": "58f57549-14e3-47ef-8bda-17ff17de2d6e",
+    "firstName": "Марк",
+    "surname": "Аврелий"
+  },
+  {
+    "id": "54f6eb65-2d74-44d0-96f6-d31110cbbecc",
+    "firstName": "Саддам",
+    "surname": "Хусейн"
+  },
+  {
+    "id": "383f693c-15ba-4872-9dcd-44a841981981",
+    "firstName": "Эдуард Вениаминович",
+    "surname": "Лимонов"
+  },
+  {
+    "id": "d0720ef3-7799-4a4b-bf5e-398cd172b25d",
+    "firstName": "Джавахарлал",
+    "surname": "Неру"
+  },
+  {
+    "id": "68f45221-aaa8-46f2-828f-aeb3d472fdc0",
+    "firstName": "Мигель де",
+    "surname": "Сервантес"
+  },
+  {
+    "id": "16815b02-87df-4c00-bc9b-1e22e54450d2",
+    "firstName": "Юлия Леонидовна",
+    "surname": "Латынина"
+  },
+  {
+    "id": "5cdb618d-6ab0-4d6e-b46f-317c79bc04d7",
+    "firstName": "Генрих Саулович",
+    "surname": "Альтшуллер"
+  },
+  {
+    "id": "baa8675a-9dcf-49c3-a0dd-e1bb9155535c",
+    "firstName": "Александр Александрович",
+    "surname": "Зиновьев"
+  },
+  {
+    "id": "6085e346-66dc-4420-b58f-b0d0fae1a196",
+    "firstName": "Дени",
+    "surname": "Дидро"
+  },
+  {
+    "id": "824e4741-4341-4f94-b9bd-4cc99bc91802",
+    "firstName": "Станислав",
+    "surname": "Лем"
+  },
+  {
+    "id": "326e3140-ee2e-4d09-a96d-2889e224e852",
+    "firstName": "Уильям",
+    "surname": "Шекспир"
+  },
+  {
+    "id": "98da3329-8051-431d-9bc7-fd1e391059d5",
+    "firstName": "Анатолий Наумович",
+    "surname": "Рыбаков"
+  },
+  {
+    "id": "3780c6a6-edf6-4155-9a99-9fbf37e41b37",
+    "firstName": "Карл Эдвард",
+    "surname": "Саган"
+  },
+  {
+    "id": "33b1a470-45f8-4fb3-874b-85d236f040d4",
+    "firstName": "Квентин",
+    "surname": "Тарантино"
+  },
+  {
+    "id": "a2298314-c51e-4226-8651-5515d2f0edfa",
+    "firstName": "Александр Вальтерович",
+    "surname": "Литвиненко"
+  },
+  {
+    "id": "0f6a80e9-ec41-490c-8491-7fe5feaa435d",
+    "firstName": "Борис Натанович",
+    "surname": "Стругацкий"
+  },
+  {
+    "id": "6f0ed717-518a-48da-bed6-a6235d987052",
+    "firstName": "Юрий Маркович",
+    "surname": "Нагибин"
+  },
+  {
+    "id": "2e5e6c94-4b82-4cff-9b55-4817719915ca",
+    "firstName": "Чарльз",
+    "surname": "Линдберг"
+  },
+  {
+    "id": "1c2a59a4-8350-44f5-955a-3f090956f26b",
+    "firstName": "Антуан де",
+    "surname": "Сент-Экзюпери"
+  },
+  {
+    "id": "98dcb994-e69b-4015-be7b-89fd358a1c86",
+    "firstName": "Валентин Григорьевич",
+    "surname": "Распутин"
+  },
+  {
+    "id": "096d94e6-2cc2-46a3-b4bd-7fe065e0223a",
+    "firstName": "Чарльз",
+    "surname": "Дарвин"
+  },
+  {
+    "id": "e7505e8e-199c-4d0c-abb7-6288998c03e6",
+    "firstName": "Борис",
+    "surname": "Акунин"
+  },
+  {
+    "id": "97b225da-6e36-4e65-9955-289d14f8f135",
+    "firstName": "Василий Иванович",
+    "surname": "Белов"
+  },
+  {
+    "id": "028f7f06-ae89-4771-8dd7-8f53f37d9b6a",
+    "firstName": "Владимир",
+    "surname": "Высоцкий"
+  },
+  {
+    "id": "8982a372-1ebe-498e-a109-7d2acc3cccd2",
+    "firstName": "Гюнтер",
+    "surname": "Грасс"
+  },
+  {
+    "id": "92f100c9-8596-46e2-b596-4b74a72d8ab2",
+    "firstName": "Гузель Шамилевна",
+    "surname": "Яхина"
+  },
+  {
+    "id": "9c9928b8-5fb0-4256-858c-7ca7a99bf6af",
+    "firstName": "Антон Павлович",
+    "surname": "Чехов"
+  },
+  {
+    "id": "d40b0d5d-f022-42fa-84a0-a416529890f5",
+    "firstName": "Джон Рональд Руэл",
+    "surname": "Толкин"
+  },
+  {
+    "id": "22a21557-6808-41c2-b5c7-a7ba8a249569",
+    "firstName": "Александра",
+    "surname": "Маринина"
+  },
+  {
+    "id": "adf1cda8-1735-4f6d-b473-7a0497e3838f",
+    "firstName": "Мустай",
+    "surname": "Карим"
+  },
+  {
+    "id": "fc337c3d-6cd6-48d1-bbcb-4e322a852cf3",
+    "firstName": "Чарльз",
+    "surname": "Диккенс"
+  },
+  {
+    "id": "ec5d7965-8ba4-4777-bb09-ffdcc7dc7639",
+    "firstName": "Борис Дмитриевич",
+    "surname": "Парыгин"
+  },
+  {
+    "id": "2e50c5a1-dee7-438e-8282-af0298809b47",
+    "firstName": "Расул Гамзатович",
+    "surname": "Гамзатов"
+  },
+  {
+    "id": "9cafacb9-a0e9-4d37-9251-890a923621c9",
+    "firstName": "Мао",
+    "surname": "Цзэдун"
+  },
+  {
+    "id": "67980336-a330-48f2-abe7-bb143235824d",
+    "firstName": "Янка",
+    "surname": "Купала"
+  },
+  {
+    "id": "092f4026-9b71-4ebb-9bd7-53cc12966b4d",
+    "firstName": "Фёдор Михайлович",
+    "surname": "Достоевский"
+  },
+  {
+    "id": "89518476-94f8-49b8-bd73-cd4fdcf72b54",
+    "firstName": "Даниил Александрович",
+    "surname": "Гранин"
+  },
+  {
+    "id": "67d27db3-1c6a-4594-9d72-de0a8ba359a9",
+    "firstName": "Виктор Петрович",
+    "surname": "Астафьев"
+  },
+  {
+    "id": "af2e0a56-651b-459b-888b-4d18f1b748bc",
+    "firstName": "Анна Степановна",
+    "surname": "Политковская"
+  },
+  {
+    "id": "0c1d42d0-a860-4f39-8d2d-e267d0480851",
+    "firstName": "Хорхе Луис",
+    "surname": "Борхес"
+  },
+  {
+    "id": "8ae47756-83b5-488a-bdfc-9aa6934d7a63",
+    "firstName": "Рустам",
+    "surname": "Ибрагимбеков"
+  },
+  {
+    "id": "586726b7-9790-4687-a5ea-83eddf9093f9",
+    "firstName": "Артюр",
+    "surname": "Рембо"
+  },
+  {
+    "id": "4a468f9e-c7e2-4b30-82b8-9b835bb4c908",
+    "firstName": "Пётр Алексеевич",
+    "surname": "Кропоткин"
+  },
+  {
+    "id": "9c30fdf6-cc6f-4e19-8242-30d007e9f05f",
+    "firstName": "Сергей Владимирович",
+    "surname": "Михалков"
+  },
+  {
+    "id": "861f8a1c-fc50-4cb1-969c-17aabd9ebdfc",
+    "firstName": "Никколо",
+    "surname": "Макиавелли"
+  },
+  {
+    "id": "ddbcba80-49e0-46ac-9ffe-5814f35e61d7",
+    "firstName": "Михаил Павлович",
+    "surname": "Шишкин"
+  },
+  {
+    "id": "e287dd62-382d-406b-88a3-b5d59fd30e36",
+    "firstName": "Василий Павлович",
+    "surname": "Аксёнов"
+  },
+  {
+    "id": "c84ad82a-e6d3-42d1-b68c-058729882401",
+    "firstName": "Поль",
+    "surname": "Верлен"
+  },
+  {
+    "id": "4bb85c18-d3c9-41e8-b3fc-96a69ae57dad",
+    "firstName": "Якоб",
+    "surname": "Гримм"
+  },
+  {
+    "id": "58bc36e6-0b7e-4ddf-a61e-ad083042b9d3",
+    "firstName": "Марсель",
+    "surname": "Пруст"
+  },
+  {
+    "id": "3a86ea3d-002a-4ab9-8c17-d82167bd275f",
+    "firstName": "Патти",
+    "surname": "Смит"
+  },
+  {
+    "id": "c56ea73e-e420-4e92-9a91-3403f54140ea",
+    "firstName": "Альберт",
+    "surname": "Эйнштейн"
+  },
+  {
+    "id": "df23210a-89e6-42ee-9e9a-6f6e67ab440c",
+    "firstName": "Луций Анней",
+    "surname": "Сенека"
+  },
+  {
+    "id": "675bc245-89b0-4e6d-9b61-34aa55ed1829",
+    "firstName": "Джо",
+    "surname": "Байден"
+  },
+  {
+    "id": "e341e50a-69d3-4893-95a7-52c1c370a73b",
+    "firstName": "Чак",
+    "surname": "Норрис"
+  },
+  {
+    "id": "6592b6d4-0dfe-4dea-9984-da5f5f90b63b",
+    "firstName": "Кир",
+    "surname": "Булычёв"
+  },
+  {
+    "id": "f6ae95b6-257b-41a3-ab9f-fdbdd5700c08",
+    "firstName": "Виктор",
+    "surname": "Пелевин"
+  },
+  {
+    "id": "8ec11516-30ff-4c3a-a0c6-6cf795358d57",
+    "firstName": "Фазиль Абдулович",
+    "surname": "Искандер"
+  },
+  {
+    "id": "8f648185-f3c9-45c2-a101-4e1b86abf108",
+    "firstName": "Александр Андреевич",
+    "surname": "Проханов"
+  },
+  {
+    "id": "731d9365-5bbd-4acb-9ad9-6824547f56d5",
+    "firstName": "Джованни",
+    "surname": "Боккаччо"
+  },
+  {
+    "id": "cbf51349-82c8-4b2c-84fb-39428ea25922",
+    "firstName": "Симона де",
+    "surname": "Бовуар"
+  },
+  {
+    "id": "51655015-fbb1-49fc-ae2d-38870a930ed6",
+    "firstName": "Роберт Льюис",
+    "surname": "Стивенсон"
+  },
+  {
+    "id": "70fff4a7-b861-4e8c-a5de-a88ea01c5015",
+    "firstName": "Ханс Кристиан",
+    "surname": "Андерсен"
+  },
+  {
+    "id": "4778f1c8-237c-4f6e-8322-a95271ec3e77",
+    "firstName": "Леонид Максимович",
+    "surname": "Леонов"
+  },
+  {
+    "id": "c7a9fc0a-17b9-410c-80be-efe30622debf",
+    "firstName": "Виктор Владимирович",
+    "surname": "Ерофеев"
+  },
+  {
+    "id": "3bed511d-c11d-45e6-ad22-97d2b6115abf",
+    "firstName": "Эдуард",
+    "surname": "Успенский"
+  },
+  {
+    "id": "1eadf28d-2cec-4432-951f-65c6750d27d0",
+    "firstName": "Аркадий Аркадьевич",
+    "surname": "Бабченко"
+  },
+  {
+    "id": "6cf2861b-dcea-439b-83b7-fe7557088f4f",
+    "firstName": "Александр Исаевич",
+    "surname": "Солженицын"
+  },
+  {
+    "id": "61abd3a2-3b1e-4b41-ab5a-753d859eaf45",
+    "firstName": "Дарья",
+    "surname": "Донцова"
+  },
+  {
+    "id": "593012df-1fed-45ab-9bc7-0016e4ac3bd2",
+    "firstName": "Шарль",
+    "surname": "Бодлер"
+  },
+  {
+    "id": "ce646257-788c-4566-884a-9ca0a0f42de4",
+    "firstName": "Людмила Евгеньевна",
+    "surname": "Улицкая"
+  },
+  {
+    "id": "a6752cb0-c404-478b-a42e-ac4f0f2de5ab",
+    "firstName": "Джеффри",
+    "surname": "Чосер"
+  },
+  {
+    "id": "4c43e777-dca4-48f8-b352-540a718b9d61",
+    "firstName": "Рой Александрович",
+    "surname": "Медведев"
+  },
+  {
+    "id": "4442e767-e877-460e-83fb-71067301ef6b",
+    "firstName": "Ярослав",
+    "surname": "Гашек"
+  },
+  {
+    "id": "a3c0e4e3-ad56-45ad-b4af-14fa2e7f78b9",
+    "firstName": "Жан-Жак",
+    "surname": "Руссо"
+  }
+]

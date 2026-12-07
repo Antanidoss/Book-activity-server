@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Commands.BookCommands.Validations;
+using BookActivity.Domain.Commands.BookCommands.Validations;
 using FluentValidation;
 using System;
 
@@ -8,6 +8,7 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
     {
         public UpdateBookCommandValidation()
         {
+            ValidationIsbn();
             ValidationBookId();
             ValidationUserId();
             RuleFor(a => a.Title).Must(value => !string.IsNullOrWhiteSpace(value) && value.Length <= 100)

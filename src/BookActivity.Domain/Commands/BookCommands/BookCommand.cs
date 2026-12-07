@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Models;
+using BookActivity.Domain.Models;
 using System;
 using System.Collections.Generic;
 
@@ -14,6 +14,11 @@ namespace BookActivity.Domain.Commands.BookCommands
         {
             get; set;
         }
+        public string Isbn
+        {
+            get; set;
+        }
+
         public string Description
         {
             get; set;

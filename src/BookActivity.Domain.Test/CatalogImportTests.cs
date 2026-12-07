@@ -132,6 +132,22 @@ public class CatalogImportTests : BaseTest
     }
 
     [Test]
+    public async Task Import_StoresOptionalIsbn_AndRejectsInvalidIsbn()
+    {
+        Write("books.json", new[] { new { id = _bookId, title = "The Sea-Wolf", description = "Description", cover = "cover.jpg", authorIds = new[] { _authorId }, categoryIds = new[] { _categoryId }, isbn = "9780306406157" } });
+        await WithServicesAsync(async (_, db) =>
+        {
+            var context = (BookActivityContext)db;
+            Assert.That(await new CatalogImporter().ImportAsync(context, _directory), Is.EqualTo(1));
+            context.ClearChangeTracker();
+            Assert.That((await context.Books.SingleAsync()).Isbn, Is.EqualTo("9780306406157"));
+            Write("books.json", new[] { new { id = Guid.NewGuid(), title = "Other", description = "Description", cover = "cover.jpg", authorIds = new[] { _authorId }, categoryIds = new[] { _categoryId }, isbn = "9780306406158" } });
+            Assert.ThrowsAsync<InvalidDataException>(() => new CatalogImporter().ImportAsync(context, _directory));
+            Assert.That(await context.Books.CountAsync(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
     public async Task BundledCatalog_ImportsAndCanBeRepeated()
     {
         await WithServicesAsync(async (_, db) =>

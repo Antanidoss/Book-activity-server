@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace BookActivity.Application.Models.Dto.Update
@@ -13,6 +13,11 @@ namespace BookActivity.Application.Models.Dto.Update
         {
             get; set;
         }
+        public string Isbn
+        {
+            get; set;
+        }
+
         public string Description
         {
             get; set;

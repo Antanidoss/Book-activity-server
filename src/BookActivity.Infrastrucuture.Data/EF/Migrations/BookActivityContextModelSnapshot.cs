@@ -215,6 +215,10 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .IsRequired()
                         .HasColumnType("bytea");
 
+                    b.Property<string>("Isbn")
+                        .HasMaxLength(17)
+                        .HasColumnType("character varying(17)");
+
                     b.Property<DateTime>("TimeOfCreation")
                         .HasColumnType("timestamp with time zone");
 

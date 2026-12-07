@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Generic;
 
@@ -10,6 +10,11 @@ namespace BookActivity.Application.Models.Dto.Create
         {
             get; set;
         }
+        public string Isbn
+        {
+            get; set;
+        }
+
         public string Description
         {
             get; set;

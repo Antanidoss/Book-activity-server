@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Commands.BookCommands.Validations;
+using BookActivity.Domain.Commands.BookCommands.Validations;
 
 namespace BookActivity.Domain.Commands.BookCommands.AddBook
 {
@@ -6,6 +6,7 @@ namespace BookActivity.Domain.Commands.BookCommands.AddBook
     {
         public AddBookCommandValidation()
         {
+            ValidationIsbn();
             ValidationTitle();
             ValidationDescription();
             ValidationAuthors();

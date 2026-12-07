@@ -1,10 +1,15 @@
-﻿using FluentValidation;
+using FluentValidation;
 using System;
 
 namespace BookActivity.Domain.Commands.BookCommands.Validations
 {
     public abstract class BookValidation<T> : AbstractValidator<T> where T : BookCommand
     {
+        protected void ValidationIsbn()
+        {
+            RuleFor(a => a.Isbn).Must(IsbnValidation.IsValid).WithMessage("Invalid ISBN.");
+        }
+
         protected void ValidationTitle()
         {
             RuleFor(a => a.Title)
