@@ -44,6 +44,6 @@ API доступен по https://localhost:5001. Клиент запускае�
 
 ## CI
 
-Backend CI вызывает .NET workflow для тестов на PostgreSQL, затем собирает Docker image. Pull request только проверяет сборку. В DockerHub публикуются latest и SHA-тег только для успешного push в master; нужны существующие secrets DOCKER_USER_NAME и DOCKER_PASSWORD. Directory.Build.props копируется до docker restore, сборка Release, локальные build-artifacts не попадают в build context.
+Backend CI вызывает .NET workflow для тестов на PostgreSQL, затем собирает Docker image. Pull request только проверяет сборку. В DockerHub публикуются latest и SHA-тег только для успешного push в prod; нужны существующие secrets DOCKER_USER_NAME и DOCKER_PASSWORD. Directory.Build.props копируется до docker restore, сборка Release, локальные build-artifacts не попадают в build context.
 
 Проверка Compose возможна без daemon: `docker compose config --quiet`. Реальная сборка и запуск требуют запущенного Docker daemon.

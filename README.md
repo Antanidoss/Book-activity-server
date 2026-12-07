@@ -96,7 +96,7 @@ Each integration test creates a uniquely named `BookActivityTest_<id>` PostgreSQ
 
 Проверки отзывов, повторные реакции/подписки и актуальный Docker/CI описаны в [audit-fixes.md](docs/audit-fixes.md). Для существующего Docker-развёртывания сначала выполните описанное резервное копирование: исправление путей томов не переносит старые данные.
 
-GitHub Actions runs the solution tests with PostgreSQL on every push and on pull requests targeting `master`.
+GitHub Actions runs the solution tests with PostgreSQL on every push and on pull requests targeting `dev` or `prod`. Successful pushes to `prod` publish Docker images.
 
 Reading history is stored in PostgreSQL. Existing MongoDB history is not migrated; recreate the local PostgreSQL database when switching to this version.
 
