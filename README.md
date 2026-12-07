@@ -62,6 +62,12 @@ Authentication uses an HTTPS-only HttpOnly Identity cookie. Set `ClientAddress` 
 
 # Running tests
 
+## Журналы
+
+API пишет события в stdout и в `logs/log-<дата>.txt`. На Render используйте журналы сервиса: файлы внутри контейнера не являются постоянным хранилищем. Для HTTP-запроса записываются метод, путь, статус, длительность и идентификатор запроса; тот же идентификатор добавляется к неожиданным ошибкам GraphQL, которые могут возвращаться с HTTP 200. Строка запроса, заголовки, cookie и тела запросов в эту запись не включаются. Успешная и неудачная инициализация БД различима по сообщениям о начале и завершении; сбои запуска записывает хост. Ошибки доставки outbox содержат ID, тип и номер попытки сообщения.
+
+В журналах исключений могут оказаться диагностические данные библиотек и пути к файлам: ограничьте доступ и срок хранения. Не размещайте секреты в пути URL. `UseSqlLogs=true` включает вывод чувствительных значений EF Core; оставляйте его выключенным в production. При необходимости долгого хранения настройте экспорт журналов в доступное вам хранилище.
+
 ## Catalog data
 
 The initial catalog is stored as JSON and cover files in `src/BookActivity.Initialization/SeedData/` and is included in build/publish output. New databases load it automatically. To add records to an existing database, run `dotnet run --project src/BookActivity.Api --no-launch-profile -- --import-catalog ./src/BookActivity.Initialization/SeedData` with the usual database configuration. Existing records are preserved. See [catalog import instructions](docs/catalog-import.md) for the format, image storage and reconciliation of older databases.

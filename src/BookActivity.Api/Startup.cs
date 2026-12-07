@@ -47,7 +47,6 @@ namespace BookActivity.Api
             services.AddCors();
             services.AddSignalR();
             services.AddLogging();
-            services.AddHttpLogging();
             services.AddEndpointsApiExplorer();
             services.AddRateLimiter(options =>
             {
@@ -72,6 +71,12 @@ namespace BookActivity.Api
                 app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "BookActivity.Api v1"));
             }
 
+            app.UseSerilogRequestLogging(options =>
+            {
+                options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms; request {TraceId}";
+                options.EnrichDiagnosticContext = (diagnostics, context) =>
+                    diagnostics.Set("TraceId", context.TraceIdentifier);
+            });
             app.UseHttpsRedirection();
             app.UseRouting();
             app.UseCors(x => x.WithOrigins(TrustedOriginMiddleware.GetOrigin(Configuration))
@@ -83,9 +88,7 @@ namespace BookActivity.Api
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();
-            app.UseHttpLogging();
             app.UseMiddleware<CurrentUserMiddleware>();
-            app.UseSerilogRequestLogging();
             app.UseEndpoints(endpoints =>
             {
                 endpoints.MapControllers();

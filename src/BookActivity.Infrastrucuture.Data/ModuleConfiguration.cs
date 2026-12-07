@@ -21,6 +21,7 @@ using Serilog;
 using HotChocolate.CostAnalysis;
 using Microsoft.AspNetCore.Http;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using BookActivity.Domain.Commands.ReaderFiles;
 using BookActivity.Infrastructure.Data.Reader;
 using MediatR;
@@ -31,6 +32,7 @@ namespace BookActivity.Infrastructure.Data
     {
         public IServiceCollection ConfigureDI(IServiceCollection services, IConfiguration configuration)
         {
+            services.AddHttpContextAccessor();
             services.AddDbContext<BookActivityContext>();
             services.AddScoped<Outbox.OutboxDispatcher>();
             services.AddHostedService<DatabaseInitializationService>();
@@ -133,6 +135,9 @@ namespace BookActivity.Infrastructure.Data
         private void ConfigureGraphQL(IServiceCollection services)
         {
             services.AddGraphQLServer()
+                .AddApplicationService<ILogger<GraphQlErrorLoggingFilter>>()
+                .AddApplicationService<IHttpContextAccessor>()
+                .AddErrorFilter<GraphQlErrorLoggingFilter>()
                 .ModifyRequestOptions(opt => opt.IncludeExceptionDetails = false)
                 .ModifyCostOptions(opt => opt.MaxFieldCost = 10000)
                 .AddQueryType(q => q.Name("Query"))

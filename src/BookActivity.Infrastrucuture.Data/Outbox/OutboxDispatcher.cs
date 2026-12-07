@@ -42,6 +42,8 @@ public sealed class OutboxDispatcher(BookActivityContext db,
             }
             catch (Exception error) when (!cancellationToken.IsCancellationRequested)
             {
+                logger.LogError(error, "Outbox message {MessageId} of type {MessageType} failed on attempt {Attempt}; retry will be scheduled",
+                    message.Id, message.MessageType, message.Attempts + 1);
                 await transaction.RollbackAsync(cancellationToken);
                 await transaction.DisposeAsync();
                 db.ClearChangeTracker();
@@ -58,7 +60,6 @@ public sealed class OutboxDispatcher(BookActivityContext db,
                 }
 
                 await retryTransaction.CommitAsync(cancellationToken);
-                logger.LogError(error, "Outbox message {MessageId} failed; its stream waits for retry", message.Id);
             }
 
             db.ClearChangeTracker();
