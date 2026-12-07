@@ -16,6 +16,10 @@ namespace BookActivity.Domain.Interfaces
             get; set;
 
         }
+        DbSet<PostCommentLike> PostCommentLikes
+        {
+            get; set;
+        }
         DbSet<PostLike> PostLikes
         {
             get; set;

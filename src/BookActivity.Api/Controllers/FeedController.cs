@@ -70,7 +70,15 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     [HttpGet("posts/{id:guid}/comments")]
     [AllowAnonymous]
     public async Task<IActionResult> Comments(Guid id, CancellationToken ct) =>
-        Ok(await mediator.Send(new GetPostComments(id), ct));
+        Ok(await mediator.Send(new GetPostComments(id, (HttpContext.Items["User"] as CurrentUser)?.Id), ct));
+
+    [HttpPost("posts/{id:guid}/comments/{commentId:guid}/like")]
+    public async Task<IActionResult> LikeComment(Guid id, Guid commentId, [FromServices] CurrentUser user, CancellationToken ct) =>
+        await mediator.Send(new ChangePostCommentLike(id, commentId, user.Id, true), ct) ? NoContent() : NotFound();
+
+    [HttpDelete("posts/{id:guid}/comments/{commentId:guid}/like")]
+    public async Task<IActionResult> UnlikeComment(Guid id, Guid commentId, [FromServices] CurrentUser user, CancellationToken ct) =>
+        await mediator.Send(new ChangePostCommentLike(id, commentId, user.Id, false), ct) ? NoContent() : NotFound();
 
     [HttpPost("posts/{id:guid}/comments")]
     public async Task<IActionResult> Comment(Guid id, CommentInput input, [FromServices] CurrentUser user, CancellationToken ct) =>

@@ -13,17 +13,30 @@ namespace BookActivity.Domain.Commands.Feed;
 internal sealed class PostCommentsHandler(IDbContext db) :
     IRequestHandler<GetPostComments, IReadOnlyList<PostCommentItem>>,
     IRequestHandler<AddPostComment, bool>, IRequestHandler<ChangePostLike, bool>,
-    IRequestHandler<GetPostLike, PostLikeResult>, IRequestHandler<GetOtherLike, PostLikeResult>
+    IRequestHandler<GetPostLike, PostLikeResult>, IRequestHandler<GetOtherLike, PostLikeResult>,
+    IRequestHandler<ChangePostCommentLike, bool>
 {
     public async Task<IReadOnlyList<PostCommentItem>> Handle(GetPostComments request, CancellationToken ct)
     {
         var comments = await db.PostComments.AsNoTracking().Where(c => c.PostId == request.PostId)
             .OrderBy(c => c.TimeOfCreation).ThenBy(c => c.Id)
-            .Select(c => new { c.Id, c.UserId, c.User.UserName, c.ParentId, c.Text, c.TimeOfCreation, c.User.AvatarImage })
+            .Select(c => new
+            {
+                c.Id,
+                c.UserId,
+                c.User.UserName,
+                c.ParentId,
+                c.Text,
+                c.TimeOfCreation,
+                c.User.AvatarImage,
+                LikesCount = db.PostCommentLikes.Count(l => l.CommentId == c.Id),
+                HasLike = request.UserId.HasValue && db.PostCommentLikes.Any(l => l.CommentId == c.Id && l.UserId == request.UserId)
+            })
             .ToListAsync(ct);
 
         return comments.Select(c => new PostCommentItem(c.Id, c.UserId, c.UserName, c.ParentId, c.Text,
-            c.TimeOfCreation, c.AvatarImage == null ? null : Convert.ToBase64String(c.AvatarImage))).ToArray();
+            c.TimeOfCreation, c.AvatarImage == null ? null : Convert.ToBase64String(c.AvatarImage),
+            c.LikesCount, c.HasLike)).ToArray();
     }
 
     public async Task<bool> Handle(AddPostComment request, CancellationToken ct)
@@ -39,6 +52,31 @@ internal sealed class PostCommentsHandler(IDbContext db) :
 
         db.PostComments.Add(new PostComment { PostId = request.PostId, UserId = request.UserId, ParentId = request.ParentId, Text = text });
         await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<bool> Handle(ChangePostCommentLike request, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.AcquireLockAsync($"comment-like:{request.CommentId}:{request.UserId}", ct);
+        if (!await db.PostComments.AnyAsync(c => c.Id == request.CommentId && c.PostId == request.PostId, ct))
+        {
+            return false;
+        }
+
+        var like = await db.PostCommentLikes.SingleOrDefaultAsync(
+            l => l.CommentId == request.CommentId && l.UserId == request.UserId, ct);
+        if (request.Add && like == null)
+        {
+            db.PostCommentLikes.Add(new PostCommentLike { CommentId = request.CommentId, UserId = request.UserId });
+        }
+        else if (!request.Add && like != null)
+        {
+            db.PostCommentLikes.Remove(like);
+        }
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return true;
     }
 

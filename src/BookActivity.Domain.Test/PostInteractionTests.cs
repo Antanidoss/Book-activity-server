@@ -83,4 +83,34 @@ public class PostInteractionTests : BaseTest
         });
     }
 
+    [Test]
+    public async Task CommentLikesAreIdempotentAndBoundToPost()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var post = new Post { UserId = _currentUser.Id, Content = "[]" };
+            var other = new Post { UserId = _currentUser.Id, Content = "[]" };
+            db.Posts.AddRange(post, other);
+            await db.SaveChangesAsync();
+            var sender = services.GetRequiredService<ISender>();
+            Assert.That(await sender.Send(new AddPostComment(post.Id, _currentUser.Id, null, "Comment")), Is.True);
+            var comment = (await sender.Send(new GetPostComments(post.Id))).Single();
+            Assert.That(await sender.Send(new ChangePostCommentLike(other.Id, comment.Id, _currentUser.Id, true)), Is.False);
+            Assert.That(await sender.Send(new ChangePostCommentLike(post.Id, comment.Id, _currentUser.Id, true)), Is.True);
+            Assert.That(await sender.Send(new ChangePostCommentLike(post.Id, comment.Id, _currentUser.Id, true)), Is.True);
+            var own = (await sender.Send(new GetPostComments(post.Id, _currentUser.Id))).Single();
+            var guest = (await sender.Send(new GetPostComments(post.Id))).Single();
+            Assert.That(own.LikesCount, Is.EqualTo(1));
+            Assert.That(own.HasLike, Is.True);
+            Assert.That(guest.LikesCount, Is.EqualTo(1));
+            Assert.That(guest.HasLike, Is.False);
+            Assert.That(await sender.Send(new ChangePostCommentLike(post.Id, comment.Id, _currentUser.Id, false)), Is.True);
+            Assert.That(await sender.Send(new ChangePostCommentLike(post.Id, comment.Id, _currentUser.Id, false)), Is.True);
+            Assert.That((await sender.Send(new GetPostComments(post.Id, _currentUser.Id))).Single().LikesCount, Is.Zero);
+            Assert.That(await sender.Send(new ChangePostCommentLike(post.Id, comment.Id, _currentUser.Id, true)), Is.True);
+            Assert.That(await sender.Send(new DeletePost(_currentUser.Id, post.Id)), Is.True);
+            Assert.That(await db.PostCommentLikes.CountAsync(), Is.Zero);
+        });
+    }
+
 }

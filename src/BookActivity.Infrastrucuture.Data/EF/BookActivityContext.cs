@@ -24,6 +24,10 @@ namespace BookActivity.Infrastructure.Data.EF
             get; set;
 
         }
+        public DbSet<PostCommentLike> PostCommentLikes
+        {
+            get; set;
+        }
         public DbSet<PostLike> PostLikes
         {
             get; set;
@@ -177,6 +181,11 @@ namespace BookActivity.Infrastructure.Data.EF
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            builder.Entity<PostCommentLike>().HasKey(l => new { l.CommentId, l.UserId });
+            builder.Entity<PostCommentLike>().HasOne<PostComment>().WithMany().HasForeignKey(l => l.CommentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<PostCommentLike>().HasOne<AppUser>().WithMany().HasForeignKey(l => l.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
             builder.Entity<PostLike>().HasKey(l => new { l.PostId, l.UserId });
             builder.Entity<PostLike>().HasOne<Post>().WithMany().HasForeignKey(l => l.PostId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<PostLike>().HasOne<AppUser>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);

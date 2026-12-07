@@ -74,6 +74,7 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<GetPost, FeedItem>, GetPostHandler>();
             services.AddScoped<IRequestHandler<GetPostComments, IReadOnlyList<PostCommentItem>>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<AddPostComment, bool>, PostCommentsHandler>();
+            services.AddScoped<IRequestHandler<ChangePostCommentLike, bool>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<ChangePostLike, bool>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<GetPostLike, PostLikeResult>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<GetOtherLike, PostLikeResult>, PostCommentsHandler>();
