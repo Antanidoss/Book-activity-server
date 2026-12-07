@@ -12,10 +12,6 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
         {
             get; set;
         }
-        public int CountPagesRead
-        {
-            get; set;
-        }
         public double Progress
         {
             get; set;

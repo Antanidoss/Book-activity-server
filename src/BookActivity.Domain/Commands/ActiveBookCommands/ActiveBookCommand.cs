@@ -8,14 +8,6 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands
         {
             get; set;
         }
-        public int? TotalNumberPages
-        {
-            get; set;
-        }
-        public int NumberPagesRead
-        {
-            get; set;
-        }
         public Guid BookId
         {
             get; set;

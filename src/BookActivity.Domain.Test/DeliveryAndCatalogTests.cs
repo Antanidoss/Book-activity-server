@@ -32,7 +32,7 @@ public class DeliveryAndCatalogTests : BaseTest
             {
                 var book = await DbDataCreator.CreateBookAsync(db, title: $"Book {i}", authorIds: Array.Empty<Guid>(), categoryIds: Array.Empty<Guid>());
                 db.BookOpinions.Add(new BookOpinion(4, "review", _currentUser.Id, book.Id));
-                db.ActiveBooks.Add(new ActiveBook(100, 0, book.Id, _currentUser.Id));
+                db.ActiveBooks.Add(new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 });
             }
 
             await db.SaveChangesAsync();

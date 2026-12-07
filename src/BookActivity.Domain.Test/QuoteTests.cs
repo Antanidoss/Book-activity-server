@@ -23,7 +23,7 @@ public class QuoteTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             foreach (var text in new[] { null, "", "   ", new string('x', 3001) })
@@ -48,7 +48,7 @@ public class QuoteTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             var version = Guid.NewGuid();
             db.ActiveBooks.Add(active);
             db.ReaderFiles.Add(new ReaderFile { ActiveBookId = active.Id, ActiveBook = active, Version = version, PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1 } });
@@ -81,7 +81,7 @@ public class QuoteTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             var dto = new CreateBookNoteDto { ActiveBookId = active.Id, Note = "text", IsQuote = isQuote };
@@ -98,7 +98,7 @@ public class QuoteTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             db.BookNotes.Add(new BookNote("visible quote", active.Id) { IsQuote = true });
             db.BookNotes.Add(new BookNote("hidden note", active.Id));
@@ -116,7 +116,7 @@ public class QuoteTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             db.BookNotes.Add(new BookNote("quote", active.Id) { IsQuote = true });
             await db.SaveChangesAsync();
@@ -134,7 +134,7 @@ public class QuoteTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var activeBook = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var activeBook = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(activeBook);
             var first = new BookNote("popular", activeBook.Id) { IsQuote = true };
             var second = new BookNote("other", activeBook.Id) { IsQuote = true };
@@ -160,7 +160,7 @@ public class QuoteTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             var quote = new BookNote("quote", active.Id) { IsQuote = true };
             var note = new BookNote("note", active.Id);
             db.ActiveBooks.Add(active);

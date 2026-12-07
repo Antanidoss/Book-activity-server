@@ -63,7 +63,7 @@ public class PostInteractionTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             var quote = new BookNote("quote", active.Id) { IsQuote = true };
             var review = new BookOpinion(4, "review", _currentUser.Id, book.Id);
             var privateNote = new BookNote("private", active.Id);

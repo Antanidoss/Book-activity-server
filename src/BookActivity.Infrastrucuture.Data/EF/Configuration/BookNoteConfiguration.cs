@@ -14,9 +14,6 @@ namespace BookActivity.Infrastructure.Data.EF.Configuration
                 .WithOne(l => l.BookNote)
                 .OnDelete(DeleteBehavior.ClientSetNull);
 
-            builder.HasMany(o => o.Dislikes)
-                .WithOne(l => l.BookNote)
-                .OnDelete(DeleteBehavior.ClientSetNull);
         }
     }
 }

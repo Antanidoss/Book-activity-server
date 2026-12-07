@@ -35,11 +35,6 @@ public sealed class ReadingEvent
         get; set;
     }
 
-    public int CountPagesRead
-    {
-        get; set;
-    }
-
     public ReadingEvent()
     {
     }
@@ -51,6 +46,5 @@ public sealed class ReadingEvent
         BookId = value.BookId;
         Timestamp = value.Timestamp;
         ProgressDelta = value.ProgressDelta;
-        CountPagesRead = value.CountPagesRead;
     }
 }

@@ -4,7 +4,6 @@ using BookActivity.Domain.Commands;
 using BookActivity.Domain.Commands.ActiveBookCommands;
 using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
 using BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook;
-using BookActivity.Domain.Commands.ActiveBookCommands.UpdateActiveBook;
 using BookActivity.Domain.Commands.AppUserCommands;
 using BookActivity.Domain.Commands.AppUserCommands.AddAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.Logout;
@@ -87,8 +86,6 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<GetReaderPosition, ReaderPositionResult>, ReaderPositionHandler>();
             services.AddScoped<IRequestHandler<UpdateReaderPosition, ReaderPositionResult>, ReaderPositionHandler>();
             services.AddScoped<IRequestHandler<AddActiveBookCommand, ValidationResult>, AddActiveBookCommandHandler>();
-            services.AddScoped<IRequestHandler<UpdateActiveBookCommand, ValidationResult>,
-                UpdateActiveBookCommandHandler>();
             services.AddScoped<IRequestHandler<RemoveActiveBookCommand, ValidationResult>,
                 RemoveActiveBookCommandHandler>();
 
@@ -122,7 +119,6 @@ namespace BookActivity.Domain
 
             RegisterValidation<AddAuthorCommand, AddAuthorCommandValidation>(services);
             RegisterValidation<AddActiveBookCommand, AddActiveBookCommandValidation>(services);
-            RegisterValidation<UpdateActiveBookCommand, UpdateActiveBookCommandValidate>(services);
             RegisterValidation<RemoveActiveBookCommand, RemoveActiveBookCommandValidation>(services);
             RegisterValidation<AddBookCommand, AddBookCommandValidation>(services);
             RegisterValidation<UpdateBookCommand, UpdateBookCommandValidation>(services);

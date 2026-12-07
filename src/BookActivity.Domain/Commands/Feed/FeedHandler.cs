@@ -48,10 +48,8 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
                 UserName = p.User.UserName,
                 Content = p.Content,
                 CreatedAt = p.TimeOfCreation,
-                BookId = p.BookId,
-                BookTitle = p.Book.Title,
                 Following = follows.Contains(p.UserId),
-                Relevant = (p.BookId.HasValue && relevant.Contains(p.BookId.Value)) || p.Books.Any(b => relevant.Contains(b.BookId))
+                Relevant = p.Books.Any(b => relevant.Contains(b.BookId))
             });
 
         var reviews = db.BookOpinions.AsNoTracking()

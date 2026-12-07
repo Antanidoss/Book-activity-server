@@ -221,7 +221,7 @@ public class SessionTests : BaseTest
             using var scope = services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             await Login(client);
@@ -440,7 +440,7 @@ public class SessionTests : BaseTest
             using var scope = services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<BookActivity.Infrastructure.Data.EF.BookActivityContext>();
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             string path = $"/api/reader/{active.Id}";
@@ -466,7 +466,7 @@ public class SessionTests : BaseTest
             });
             Assert.That(saved.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             db.ChangeTracker.Clear();
-            Assert.That((await db.ActiveBooks.FindAsync(active.Id)).NumberPagesRead, Is.EqualTo(25));
+            Assert.That((await db.ActiveBooks.FindAsync(active.Id)).ReadingFraction, Is.EqualTo(.25).Within(.0001));
             Assert.That((await client.GetAsync(path + "/file?version=" + fileVersion)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var note = await client.PostAsJsonAsync(path + "/notes", new
             {

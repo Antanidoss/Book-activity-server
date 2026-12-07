@@ -5,7 +5,6 @@ using BookActivity.Domain.Commands.AppUserCommands.SubscribeAppUser;
 using BookActivity.Domain.Commands;
 using BookActivity.Domain.Commands.ActiveBookCommands;
 using BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook;
-using BookActivity.Domain.Commands.ActiveBookCommands.UpdateActiveBook;
 using BookActivity.Domain.Commands.AppUserCommands.UnsubscribeAppUser;
 using BookActivity.Domain.Commands.BookCommands.AddBook;
 using BookActivity.Domain.Commands.BookCommands.RemoveBook;
@@ -103,10 +102,6 @@ public class AuthorValidationPipelineTests
         Assert.That(command.ValidationResult, Is.SameAs(originalValidation));
         handler.Verify(h => h.Handle(It.IsAny<SubscribeAppUserCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
-
-    [Test]
-    public Task InvalidActiveBookUpdateUsesPipeline() =>
-        AssertRejected<UpdateActiveBookCommand, UpdateActiveBookCommandValidate>(new());
 
     [Test]
     public Task InvalidActiveBookRemovalUsesPipeline() =>

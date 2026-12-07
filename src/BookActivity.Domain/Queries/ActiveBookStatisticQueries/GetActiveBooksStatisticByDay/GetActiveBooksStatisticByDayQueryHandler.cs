@@ -37,21 +37,19 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             var events = await _efDbContext.ReadingEvents.AsNoTracking()
                 .Where(e => e.UserId == request.AppUserId && e.Timestamp >= start && e.Timestamp < end)
                 .ToListAsync(cancellationToken);
-            var totals = events.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.Sum(e => e.CountPagesRead));
             var progress = events.GroupBy(e => e.BookId).ToDictionary(g => g.Key,
                 g => g.Sum(e => e.ProgressDelta ?? 0) * 100);
-            var bookIds = totals.Keys.ToArray();
+            var bookIds = progress.Keys.ToArray();
             var books = await _efDbContext.Books.Where(b => bookIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.Title }).ToDictionaryAsync(b => b.Id, cancellationToken);
-            activeBooksStatisticByDay = totals.Select(total =>
+            activeBooksStatisticByDay = progress.Select(total =>
             {
                 books.TryGetValue(total.Key, out var book);
                 return new ActiveBookStatisticByDay
                 {
                     BookId = book?.Id,
                     BookTitle = book?.Title,
-                    CountPagesRead = total.Value,
-                    Progress = progress[total.Key]
+                    Progress = total.Value
                 };
             }).ToArray();
 

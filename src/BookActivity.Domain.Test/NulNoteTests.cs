@@ -21,7 +21,7 @@ public class NulNoteTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
 
@@ -41,7 +41,7 @@ public class NulNoteTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1 } };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
@@ -62,7 +62,7 @@ public class NulNoteTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1 } };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
@@ -82,7 +82,7 @@ public class NulNoteTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             var note = new ReaderNote { Id = Guid.NewGuid(), ActiveBook = active, ActiveBookId = active.Id, Text = "original", Version = Guid.NewGuid(), UpdatedAt = DateTime.UtcNow };
             var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1 } };
             db.ReaderNotes.Add(note);

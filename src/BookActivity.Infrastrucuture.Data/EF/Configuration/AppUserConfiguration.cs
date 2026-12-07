@@ -23,11 +23,6 @@ namespace BookActivity.Infrastructure.Data.EF.Configuration
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasForeignKey(l => l.UserIdWhoLike);
 
-            builder.HasMany(u => u.BookNoteDislikes)
-               .WithOne(l => l.UserWhoDislike)
-               .OnDelete(DeleteBehavior.ClientSetNull)
-               .HasForeignKey(l => l.UserIdWhoDislike);
-
             builder.HasMany(u => u.BookOpinionLikes)
                .WithOne(l => l.UserWhoLike)
                .OnDelete(DeleteBehavior.ClientSetNull)

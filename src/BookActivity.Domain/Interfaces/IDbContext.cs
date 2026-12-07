@@ -101,10 +101,6 @@ namespace BookActivity.Domain.Interfaces
         {
             get; set;
         }
-        DbSet<BookNoteDislike> BookNoteDislikes
-        {
-            get; set;
-        }
         DbSet<BookOpinionLike> BookOpinionLikes
         {
             get; set;

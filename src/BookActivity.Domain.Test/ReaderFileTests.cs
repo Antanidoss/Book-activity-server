@@ -32,7 +32,7 @@ public class ReaderFileTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             var owner = new ReaderFileController(services.GetRequiredService<MediatR.ISender>(), _currentUser);
@@ -62,7 +62,7 @@ public class ReaderFileTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 };
             db.ActiveBooks.Add(active);
             db.ReaderFiles.Add(new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "old.pdf", Content = new byte[] { 1, 2, 3 } });
             await db.SaveChangesAsync();
@@ -92,12 +92,12 @@ public class ReaderFileTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             await db.Database.ExecuteSqlRawAsync("""
                 CREATE FUNCTION delay_reader_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock(429874386); RETURN NEW; END; $$;
-                CREATE TRIGGER delay_reader_insert BEFORE INSERT ON "ReaderFiles" FOR EACH ROW EXECUTE FUNCTION delay_reader_insert();
+                CREATE TRIGGER delay_reader_insert BEFORE INSERT ON reader_files FOR EACH ROW EXECUTE FUNCTION delay_reader_insert();
                 """);
             await WithServicesAsync(async (firstServices, firstContext) => await WithServicesAsync(async (secondServices, secondContext) =>
             {

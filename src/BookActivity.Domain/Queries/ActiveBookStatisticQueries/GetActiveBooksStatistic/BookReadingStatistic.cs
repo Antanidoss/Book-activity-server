@@ -27,10 +27,6 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             get; set;
         }
         public IEnumerable<ReadingProgressPerDay> DailyProgress { get; set; } = Array.Empty<ReadingProgressPerDay>();
-        public int CountPagesRead
-        {
-            get; set;
-        }
         public int ActiveDays
         {
             get; set;

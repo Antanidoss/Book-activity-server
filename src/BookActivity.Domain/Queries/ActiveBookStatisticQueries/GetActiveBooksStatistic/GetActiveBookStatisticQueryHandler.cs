@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Cache;
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using Microsoft.EntityFrameworkCore;
@@ -58,7 +58,6 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                         }).ToArray(),
                     BookTitle = book.Title,
                     Progress = events.Sum(e => e.ProgressDelta ?? 0) * 100,
-                    CountPagesRead = events.Sum(e => e.CountPagesRead),
                     ActiveDays = events.Select(e => e.Timestamp.Date).Distinct().Count()
                 };
             }).ToArray();
@@ -75,13 +74,6 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             activeBookStatistics = new()
             {
                 Books = bookStatistics,
-                AveragePagesReadPerDay = CalculateAveragePagesReadPerDay(usersReadInfos),
-                AveragePagesReadPerWeek = CalculateAveragePagesReadPerWeek(usersReadInfos),
-                AveragePagesReadPerMouth = CalculateAveragePagesReadPerMouth(usersReadInfos),
-                NumberPagesReadPerYear = usersReadInfos
-                    .Where(e => e.Timestamp.Date >= today.AddDays(-363) && e.Timestamp.Date <= today)
-                    .Sum(e => e.CountPagesRead),
-                ReadingCalendar = GetСalendarStatistics(usersReadInfos),
                 ReadingProgressCalendar = progress.GroupBy(e => e.Timestamp.Date).OrderBy(g => g.Key)
                     .Select(g => new ReadingProgressPerDay
                     {
@@ -110,40 +102,5 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             return activeBookStatistics;
         }
 
-        private int CalculateAveragePagesReadPerDay(IEnumerable<ReadingEvent> userReadInfos)
-        {
-            return (int)(userReadInfos
-                .GroupBy(i => i.Timestamp.Date)
-                .Select(g => g.Sum(i => i.CountPagesRead))
-                .Average());
-        }
-
-        private int CalculateAveragePagesReadPerMouth(IEnumerable<ReadingEvent> userReadInfos)
-        {
-            return (int)(userReadInfos
-                .GroupBy(i => new { i.Timestamp.Year, i.Timestamp.Month })
-                .Select(g => g.Sum(i => i.CountPagesRead))
-                .Average());
-        }
-
-        private int CalculateAveragePagesReadPerWeek(IEnumerable<ReadingEvent> userReadInfos)
-        {
-            return (int)(userReadInfos
-                .GroupBy(i => new { Year = ISOWeek.GetYear(i.Timestamp), Week = ISOWeek.GetWeekOfYear(i.Timestamp) })
-                .Select(g => g.Sum(i => i.CountPagesRead))
-                .Average());
-        }
-
-        private IEnumerable<NumberOfPagesReadPerDay> GetСalendarStatistics(IEnumerable<ReadingEvent> userReadInfos)
-        {
-            return userReadInfos
-                .OrderBy(u => u.Timestamp.Date)
-                .GroupBy(u => u.Timestamp.Date)
-                .Select(g => new NumberOfPagesReadPerDay
-                {
-                    CountPagesRead = g.Sum(u => u.CountPagesRead),
-                    Date = g.Key.ToString(CalendarDateFormat)
-                });
-        }
     }
 }

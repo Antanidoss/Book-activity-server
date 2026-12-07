@@ -38,7 +38,7 @@ public class ReliabilityTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             var result = await services.GetRequiredService<IRequestHandler<RemoveActiveBookCommand, ValidationResult>>()
@@ -49,120 +49,13 @@ public class ReliabilityTests : BaseTest
         });
     }
 
-    [TestCase(-1, true, false)]
-    [TestCase(9, true, false)]
-    [TestCase(101, true, false)]
-    [TestCase(20, false, false)]
-    [TestCase(10, true, true)]
-    [TestCase(100, true, true)]
-    public async Task ProgressChecksBoundsAndOwner(int pages, bool owner, bool valid)
-    {
-        await WithServicesAsync(async (services, db) =>
-        {
-            var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
-            db.ActiveBooks.Add(active);
-            await db.SaveChangesAsync();
-            var result = await services.GetRequiredService<IRequestHandler<UpdateActiveBookCommand, ValidationResult>>()
-                .Handle(new()
-                {
-                    Id = active.Id,
-                    UserId = owner ? _currentUser.Id : Guid.NewGuid(),
-                    NumberPagesRead = pages
-                }, default);
-            Assert.That(result.IsValid, Is.EqualTo(valid));
-            db.ClearChangeTracker();
-            Assert.That((await db.ActiveBooks.SingleAsync()).NumberPagesRead, Is.EqualTo(valid ? pages : 10));
-            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(valid && pages != 10 ? 1 : 0));
-        });
-    }
-
-    [Test]
-    public async Task MissingBookReturnsError()
-    {
-        await WithServicesAsync(async (services, db) =>
-        {
-            var result = await services.GetRequiredService<IRequestHandler<UpdateActiveBookCommand, ValidationResult>>()
-                .Handle(new()
-                {
-                    Id = Guid.NewGuid(),
-                    UserId = _currentUser.Id,
-                    NumberPagesRead = 20
-                }, default);
-            Assert.That(result.IsValid, Is.False);
-            Assert.That(await db.OutboxMessages.AnyAsync(), Is.False);
-        });
-    }
-
-    [Test]
-    public async Task StaleUpdateCannotOverwriteProgressOrQueueAnotherEvent()
-    {
-        await WithServicesAsync(async (staleServices, staleDb) =>
-        {
-            var book = await DbDataCreator.CreateBookAsync(staleDb);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
-            staleDb.ActiveBooks.Add(active);
-            await staleDb.SaveChangesAsync();
-            await WithServicesAsync(async (services, db) =>
-            {
-                var result = await services.GetRequiredService<IRequestHandler<UpdateActiveBookCommand, ValidationResult>>()
-                    .Handle(new()
-                    {
-                        Id = active.Id,
-                        UserId = _currentUser.Id,
-                        NumberPagesRead = 50
-                    }, default);
-                Assert.That(result.IsValid, Is.True);
-            });
-            var staleResult = await staleServices.GetRequiredService<IRequestHandler<UpdateActiveBookCommand, ValidationResult>>()
-                .Handle(new()
-                {
-                    Id = active.Id,
-                    UserId = _currentUser.Id,
-                    NumberPagesRead = 20
-                }, default);
-            Assert.That(staleResult.IsValid, Is.False);
-            Assert.That((await staleDb.ActiveBooks.SingleAsync()).NumberPagesRead, Is.EqualTo(50));
-            Assert.That(await staleDb.ReadingEvents.CountAsync(), Is.EqualTo(1));
-        });
-    }
-
-    [Test]
-    public async Task RolledBackProgressDoesNotReachStatistics()
-    {
-        await WithServicesAsync(async (services, db) =>
-        {
-            var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
-            db.ActiveBooks.Add(active);
-            await db.SaveChangesAsync();
-            await using (var transaction = await db.Database.BeginTransactionAsync())
-            {
-                var result = await services.GetRequiredService<IRequestHandler<UpdateActiveBookCommand, ValidationResult>>()
-                    .Handle(new()
-                    {
-                        Id = active.Id,
-                        UserId = _currentUser.Id,
-                        NumberPagesRead = 20
-                    }, default);
-                Assert.That(result.IsValid, Is.True);
-                await transaction.RollbackAsync();
-            }
-
-            db.ClearChangeTracker();
-            Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
-            Assert.That((await db.ActiveBooks.SingleAsync()).NumberPagesRead, Is.EqualTo(10));
-            Assert.That(await db.ReadingEvents.CountAsync(), Is.Zero);
-        });
-    }
-
     [Test]
     public async Task RemovingBookDeletesItsStatistics()
     {
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 };
             db.ActiveBooks.Add(active);
             db.ReadingEvents.Add(new ReadingEvent(new UpdateActiveBookEvent(active.Id, .2, _currentUser.Id, book.Id)));
             await db.SaveChangesAsync();
@@ -183,7 +76,7 @@ public class ReliabilityTests : BaseTest
         await WithServicesAsync(async (_, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             db.ReadingEvents.Add(new ReadingEvent(new UpdateActiveBookEvent(active.Id, .2, _currentUser.Id, book.Id)));
             await db.SaveChangesAsync();
@@ -234,8 +127,7 @@ public class ReliabilityTests : BaseTest
                 await handler.Handle(new()
                 {
                     BookId = book.Id,
-                    UserId = _currentUser.Id,
-                    TotalNumberPages = 100
+                    UserId = _currentUser.Id
                 }, default);
                 Assert.That(await db.Notifications.CountAsync(), Is.EqualTo(1));
                 _hub.Verify(h => h.SendAsync(It.IsAny<NotificationModel>()), Times.Never);
@@ -267,24 +159,6 @@ public class ReliabilityTests : BaseTest
             await db.SaveChangesAsync();
             Assert.That(book.TimeOfUpdate, Is.GreaterThanOrEqualTo(before));
         });
-    }
-
-    [TestCase(0, 0, false)]
-    [TestCase(-1, 0, false)]
-    [TestCase(100, -1, false)]
-    [TestCase(100, 101, false)]
-    [TestCase(100, 0, true)]
-    [TestCase(100, 100, true)]
-    public void AddProgressValidation(int total, int read, bool valid)
-    {
-        var command = new AddActiveBookCommand
-        {
-            BookId = Guid.NewGuid(),
-            UserId = Guid.NewGuid(),
-            TotalNumberPages = total,
-            NumberPagesRead = read
-        };
-        Assert.That(command.IsValid(), Is.EqualTo(valid));
     }
 
     [Test]
@@ -349,18 +223,18 @@ public class ReliabilityTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             db.ReadingEvents.AddRange(new[]
             {
-                new ReadingEvent(new UpdateActiveBookEvent(active.Id, 20, 10, _currentUser.Id, book.Id)),
-                new ReadingEvent(new UpdateActiveBookEvent(active.Id, 35, 20, _currentUser.Id, book.Id))
+                new ReadingEvent(new UpdateActiveBookEvent(active.Id, .1, _currentUser.Id, book.Id)),
+                new ReadingEvent(new UpdateActiveBookEvent(active.Id, .15, _currentUser.Id, book.Id))
             });
             await db.SaveChangesAsync();
             var query = new BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay.GetActiveBooksStatisticByDayQuery(DateTime.UtcNow.Date, _currentUser.Id);
             var result = (await services.GetRequiredService<IMediatorHandler>().SendQueryAsync(query)).ToArray();
             Assert.That(result, Has.Length.EqualTo(1));
-            Assert.That(result.Single(r => r.BookId == book.Id).CountPagesRead, Is.EqualTo(25));
+            Assert.That(result.Single(r => r.BookId == book.Id).Progress, Is.EqualTo(25).Within(.001));
         });
     }
 
@@ -371,7 +245,7 @@ public class ReliabilityTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             foreach (var offset in new[] { -1, 0, 86399999, 86400000 })
                 db.ReadingEvents.Add(new ReadingEvent

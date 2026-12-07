@@ -20,7 +20,7 @@ public class BookSummaryTests : BaseTest
             var second = await DbDataCreator.CreateBookAsync(db, title: "Second", authorIds: new[] { author.Id }, categoryIds: new[] { category.Id });
             var other = new AppUser("other", "other@example.com");
             db.Users.Add(other);
-            db.ActiveBooks.Add(new ActiveBook(100, 10, first.Id, _currentUser.Id));
+            db.ActiveBooks.Add(new ActiveBook(first.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 });
             db.BookOpinions.Add(new BookOpinion(3, "one", _currentUser.Id, first.Id));
             db.BookOpinions.Add(new BookOpinion(5, "two", other.Id, first.Id));
             await db.SaveChangesAsync();

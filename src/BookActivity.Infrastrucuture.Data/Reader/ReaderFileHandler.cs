@@ -52,9 +52,7 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         var command = new AddActiveBookCommand
         {
             BookId = request.BookId,
-            UserId = request.UserId,
-            TotalNumberPages = null,
-            NumberPagesRead = 0
+            UserId = request.UserId
         };
         var result = await mediator.SendCommandAsync(command, ct);
         if (!result.IsValid)
@@ -99,7 +97,7 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         CancellationToken ct)
     {
         var activeBook = await db.ActiveBooks.AsNoTracking().Where(b => b.Id == activeBookId && b.UserId == userId)
-            .Select(b => new { b.NumberPagesRead }).SingleOrDefaultAsync(ct);
+            .Select(b => new { b.ReadingFraction }).SingleOrDefaultAsync(ct);
         if (activeBook == null)
             return new(ReaderFileStatus.NotFound);
         var validation = new ReaderUploadValidation().Validate((file, true));
@@ -134,14 +132,17 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         await using var transaction = db.Database.CurrentTransaction == null
             ? await db.Database.BeginTransactionAsync(ct) : null;
         var existing = await db.ReaderFiles.Where(f => f.ActiveBookId == activeBookId)
-            .Select(f => new { f.PositionVersion }).SingleOrDefaultAsync(ct);
+            .Select(f => new { f.PositionVersion, f.PageCount }).SingleOrDefaultAsync(ct);
         if (createOnly && existing != null)
             return new(ReaderFileStatus.Conflict, "A file is already attached.");
 
         var version = Guid.NewGuid();
         var positionVersion = Guid.NewGuid();
-        var position = totalPages.HasValue && activeBook.NumberPagesRead > 0
-            ? $"page:{activeBook.NumberPagesRead}" : null;
+        var previousPage = existing?.PageCount is int previousCount
+            ? (int)Math.Ceiling(previousCount * activeBook.ReadingFraction - 1e-9) : 0;
+        if (totalPages.HasValue && previousPage > totalPages.Value)
+            return new(ReaderFileStatus.Conflict, "The file has fewer pages than the saved progress.");
+        var position = totalPages.HasValue && previousPage > 0 ? $"page:{previousPage}" : null;
         if (existing != null)
         {
             var updated = await db.ReaderFiles.Where(f => f.ActiveBookId == activeBookId
@@ -150,6 +151,7 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
                     .SetProperty(f => f.Content, content)
                     .SetProperty(f => f.Version, version)
                     .SetProperty(f => f.PositionVersion, positionVersion)
+                    .SetProperty(f => f.PageCount, totalPages)
                     .SetProperty(f => f.Position, position), ct);
             if (updated != 1)
                 return new(ReaderFileStatus.Conflict);
@@ -163,6 +165,7 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
                 Content = content,
                 Version = version,
                 PositionVersion = positionVersion,
+                PageCount = totalPages,
                 Position = position
             });
             try
@@ -177,18 +180,11 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
             }
         }
 
-        if (totalPages.HasValue)
-        {
-            var changed = await db.ActiveBooks.Where(b => b.Id == activeBookId && b.UserId == userId &&
-                b.NumberPagesRead == activeBook.NumberPagesRead && b.NumberPagesRead <= totalPages.Value)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.TotalNumberPages, totalPages.Value)
-                    .SetProperty(b => b.ReadingFraction,
-                        b => b.ReadingFraction < (double)b.NumberPagesRead / totalPages.Value
-                        ? (double)b.NumberPagesRead / totalPages.Value : b.ReadingFraction), ct);
-            if (changed != 1)
-                return new(ReaderFileStatus.Conflict,
-                    "Reading progress changed or the file has fewer pages than the saved progress.");
-        }
+        var locked = await db.ActiveBooks.Where(b => b.Id == activeBookId && b.UserId == userId &&
+                b.ReadingFraction == activeBook.ReadingFraction)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.ReadingFraction, b => b.ReadingFraction), ct);
+        if (locked != 1)
+            return new(ReaderFileStatus.Conflict, "Reading progress changed.");
 
         if (transaction != null)
             await transaction.CommitAsync(ct);

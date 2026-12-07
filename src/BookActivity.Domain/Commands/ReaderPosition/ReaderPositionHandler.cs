@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using BookActivity.Domain.Commands.ActiveBookCommands;
 using BookActivity.Domain.Events.ActiveBookEvent;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
@@ -39,8 +38,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                 f.Version,
                 f.PositionVersion,
                 f.FileName,
-                f.ActiveBook.TotalNumberPages,
-                f.ActiveBook.NumberPagesRead,
+                f.PageCount,
                 f.ActiveBook.ReadingFraction,
                 f.ActiveBook.ProgressRestorePending,
                 f.ActiveBook.BookId
@@ -53,14 +51,15 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
 
         var pages = 0;
         var fraction = update.Fraction;
-        if (file.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) && file.TotalNumberPages.HasValue)
+        if (file.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
         {
-            if (!update.Position.StartsWith("page:", StringComparison.Ordinal) ||
+            if (!file.PageCount.HasValue || file.PageCount <= 0 ||
+                !update.Position.StartsWith("page:", StringComparison.Ordinal) ||
                 !int.TryParse(update.Position.AsSpan(5), out pages)
-                    || pages <= 0 || pages > file.TotalNumberPages.Value ||
+                    || pages <= 0 || pages > file.PageCount.Value ||
                 (update.Page.HasValue && update.Page.Value != pages))
                 return new(ReaderPositionStatus.Invalid);
-            fraction = (double)pages / file.TotalNumberPages.Value;
+            fraction = (double)pages / file.PageCount.Value;
         }
 
         var positionVersion = Guid.NewGuid();
@@ -69,7 +68,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
             var updated = await db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId
                 && f.ActiveBook.UserId == request.UserId &&
                 f.Version == update.FileVersion && f.PositionVersion == update.PositionVersion &&
-                f.ActiveBook.TotalNumberPages == file.TotalNumberPages)
+                f.PageCount == file.PageCount)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(f => f.Position, update.Position)
                     .SetProperty(f => f.PositionVersion, positionVersion), ct);
             if (updated != 1)
@@ -79,8 +78,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
             {
                 var progressUpdated = await db.ActiveBooks.Where(b => b.Id == request.ActiveBookId &&
                     b.UserId == request.UserId && b.ReadingFraction == file.ReadingFraction &&
-                    b.ProgressRestorePending == file.ProgressRestorePending
-                        && b.TotalNumberPages == file.TotalNumberPages)
+                    b.ProgressRestorePending == file.ProgressRestorePending)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.ReadingFraction, fraction)
                         .SetProperty(b => b.ProgressRestorePending, false), ct);
                 if (progressUpdated != 1)
@@ -92,18 +90,6 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                     db.ReadingEvents.Add(new ReadingEvent(progressEvent));
                     await mediator.PublishEventsAsync(new[] { progressEvent }, ct);
                 }
-            }
-
-            if (!file.ProgressRestorePending && pages > file.NumberPagesRead)
-            {
-                var result = await mediator.SendCommandAsync(new UpdateActiveBookCommand
-                {
-                    Id = request.ActiveBookId,
-                    NumberPagesRead = pages,
-                    UserId = request.UserId
-                }, ct);
-                if (!result.IsValid)
-                    return new(ReaderPositionStatus.Conflict);
             }
 
             await db.SaveChangesAsync(ct);

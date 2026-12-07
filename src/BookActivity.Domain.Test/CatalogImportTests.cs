@@ -157,7 +157,7 @@ public class CatalogImportTests : BaseTest
         await WithServicesAsync(async (_, db) =>
         {
             var context = (BookActivityContext)db;
-            await context.Database.ExecuteSqlRawAsync("ALTER TABLE \"Books\" ADD CONSTRAINT reject_test_book CHECK (\"Title\" <> 'Reject')");
+            await context.Database.ExecuteSqlRawAsync("ALTER TABLE books ADD CONSTRAINT reject_test_book CHECK (\"Title\" <> 'Reject')");
             Assert.ThrowsAsync<DbUpdateException>(() => new CatalogImporter().ImportAsync(context, _directory));
             context.ClearChangeTracker();
             Assert.That(await context.Books.CountAsync(), Is.Zero);

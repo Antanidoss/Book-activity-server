@@ -61,7 +61,7 @@ public sealed class FeedController(ISender mediator) : ControllerBase
 
     [HttpPost("posts")]
     public async Task<IActionResult> Create(PostInput input, [FromServices] CurrentUser user, CancellationToken ct) =>
-        await mediator.Send(new CreatePost(user.Id, input.Content, input.BookId, input.BookIds), ct) ? NoContent() : BadRequest();
+        await mediator.Send(new CreatePost(user.Id, input.Content, input.BookIds), ct) ? NoContent() : BadRequest();
 
     [HttpDelete("posts/{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, [FromServices] CurrentUser user, CancellationToken ct) =>

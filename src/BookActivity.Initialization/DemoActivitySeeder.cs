@@ -103,8 +103,9 @@ public static class DemoActivitySeeder
                     b.BookId == book.Id && b.UserId == user.Id);
                 if (active == null)
                 {
-                    active = new ActiveBook(300, 30 + ((i * 31 + j * 19) % 271), book.Id, user.Id)
+                    active = new ActiveBook(book.Id, user.Id)
                     {
+                        ReadingFraction = (30 + ((i * 31 + j * 19) % 271)) / 300.0,
                         TimeOfCreation = date
                     };
                     context.ActiveBooks.Add(active);
@@ -128,11 +129,11 @@ public static class DemoActivitySeeder
                     new { text = string.Format(posts[(i * 7 + j) % posts.Length], book.Title) }
                 });
                 if (!await context.Posts.AnyAsync(p =>
-                    p.UserId == user.Id && p.BookId == book.Id && p.Content == content))
+                    p.UserId == user.Id && p.Books.Any(b => b.BookId == book.Id) && p.Content == content))
                     context.Posts.Add(new Post
                     {
                         UserId = user.Id,
-                        BookId = book.Id,
+                        Books = new List<PostBook> { new() { BookId = book.Id } },
                         Content = content,
                         TimeOfCreation = date.AddMinutes(2)
                     });

@@ -17,7 +17,7 @@ internal sealed class GetPostHandler(IDbContext db) : IRequestHandler<GetPost, F
         var item = await db.Posts.AsNoTracking()
             .Where(p => p.Id == request.Id)
             .Select(p => new FeedItem(FeedItemTypes.Post, p.Id, p.UserId, p.User.UserName, p.Content,
-                p.TimeOfCreation, p.BookId, p.Book.Title, false, false, null))
+                p.TimeOfCreation, null, null, false, false, null))
             .SingleOrDefaultAsync(ct);
         if (item == null)
             return null;

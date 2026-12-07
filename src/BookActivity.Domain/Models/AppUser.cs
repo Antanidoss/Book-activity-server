@@ -35,10 +35,6 @@ namespace BookActivity.Domain.Models
         {
             get; set;
         }
-        public ICollection<BookNoteDislike> BookNoteDislikes
-        {
-            get; set;
-        }
         public ICollection<BookOpinionLike> BookOpinionLikes
         {
             get; set;

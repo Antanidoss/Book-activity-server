@@ -24,13 +24,13 @@ public class ReaderPageCountTests : BaseTest
     }
 
     [Test]
-    public async Task UploadPdfAlignsProgressWithoutRecordingReading()
+    public async Task UploadPdfKeepsProgressAndStoresPageCount()
     {
         await WithServicesAsync(async (services, context) =>
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             var sender = services.GetRequiredService<MediatR.ISender>();
@@ -38,16 +38,16 @@ public class ReaderPageCountTests : BaseTest
             db.ChangeTracker.Clear();
             var saved = await db.ActiveBooks.SingleAsync();
             var file = await db.ReaderFiles.SingleAsync();
-            Assert.That(saved.ReadingFraction, Is.EqualTo(.5).Within(.00001));
-            Assert.That(saved.NumberPagesRead, Is.EqualTo(10));
-            Assert.That(file.Position, Is.EqualTo("page:10"));
+            Assert.That(saved.ReadingFraction, Is.EqualTo(.1).Within(.00001));
+            Assert.That(file.PageCount, Is.EqualTo(20));
+            Assert.That(file.Position, Is.Null);
             Assert.That(await db.ReadingEvents.CountAsync(), Is.Zero);
 
             Assert.That(await new ReaderPositionController(sender, _currentUser).Put(active.Id,
                 new PositionUpdate(file.Version, file.PositionVersion, "page:11", .55, 11), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
             var progress = await db.ReadingEvents.SingleAsync(message => message.ProgressDelta.HasValue);
-            Assert.That(progress.ProgressDelta, Is.EqualTo(.05).Within(.00001));
+            Assert.That(progress.ProgressDelta, Is.EqualTo(.45).Within(.00001));
         });
     }
 
@@ -58,7 +58,7 @@ public class ReaderPageCountTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id) { ReadingFraction = .8 };
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = .8 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             var controller = new ReaderFileController(services.GetRequiredService<MediatR.ISender>(), _currentUser);
@@ -76,7 +76,7 @@ public class ReaderPageCountTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             using var buffer = new MemoryStream();
@@ -87,7 +87,7 @@ public class ReaderPageCountTests : BaseTest
                 var upload = new BookActivity.Domain.Commands.ReaderFiles.ReaderUpload("book.pdf", bytes.Length, () =>
                 {
                     otherContext.ActiveBooks.Where(b => b.Id == active.Id).ExecuteUpdate(setters => setters
-                        .SetProperty(b => b.NumberPagesRead, 11).SetProperty(b => b.ReadingFraction, .11));
+                        .SetProperty(b => b.ReadingFraction, .11));
                     return new MemoryStream(bytes);
                 });
                 var result = await services.GetRequiredService<MediatR.ISender>().Send(
@@ -96,8 +96,7 @@ public class ReaderPageCountTests : BaseTest
             });
             db.ChangeTracker.Clear();
             var saved = await db.ActiveBooks.SingleAsync();
-            Assert.That(saved.NumberPagesRead, Is.EqualTo(11));
-            Assert.That(saved.TotalNumberPages, Is.EqualTo(100));
+            Assert.That(saved.ReadingFraction, Is.EqualTo(.11).Within(.0001));
             Assert.That(await db.ReaderFiles.CountAsync(), Is.Zero);
         });
     }
@@ -109,18 +108,21 @@ public class ReaderPageCountTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 2, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 2.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             var controller = new ReaderFileController(services.GetRequiredService<MediatR.ISender>(), _currentUser);
             Assert.That(await controller.Upload(active.Id, Pdf(3), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
-            Assert.That((await db.ActiveBooks.SingleAsync()).TotalNumberPages, Is.EqualTo(3));
-            Assert.That((await db.ReaderFiles.SingleAsync()).Position, Is.EqualTo("page:2"));
+            var file = await db.ReaderFiles.SingleAsync();
+            Assert.That(file.PageCount, Is.EqualTo(3));
+            Assert.That(await new ReaderPositionController(services.GetRequiredService<MediatR.ISender>(), _currentUser)
+                .Put(active.Id, new PositionUpdate(file.Version, file.PositionVersion, "page:2", .1), default),
+                Is.InstanceOf<OkObjectResult>());
             Assert.That(await controller.Upload(active.Id, Pdf(4), default, createOnly: true), Is.InstanceOf<ConflictObjectResult>());
             Assert.That(await controller.Upload(active.Id, Pdf(1), default), Is.InstanceOf<ConflictObjectResult>());
             db.ChangeTracker.Clear();
-            Assert.That((await db.ActiveBooks.SingleAsync()).TotalNumberPages, Is.EqualTo(3));
+            Assert.That((await db.ReaderFiles.SingleAsync()).PageCount, Is.EqualTo(3));
             Assert.That(await db.ReaderFiles.CountAsync(), Is.EqualTo(1));
         });
     }
@@ -132,7 +134,7 @@ public class ReaderPageCountTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(null, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0 };
             var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.epub", Content = new byte[] { 1 } };
             db.ActiveBooks.Add(active);
             db.ReaderFiles.Add(file);
@@ -141,7 +143,7 @@ public class ReaderPageCountTests : BaseTest
             Assert.That(await controller.Put(active.Id, new PositionUpdate(file.Version, file.PositionVersion, "epubcfi(/6/2)", .6), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
             var result = await db.ActiveBooks.SingleAsync();
-            Assert.That(result.TotalNumberPages, Is.Null);
+            Assert.That(file.PageCount, Is.Null);
             Assert.That(result.ReadingFraction, Is.EqualTo(.6).Within(.0001));
             Assert.That((await db.ReadingEvents.SingleAsync()).ProgressDelta, Is.EqualTo(.6).Within(.0001));
         });
@@ -155,7 +157,7 @@ public class ReaderPageCountTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             using var content = new MemoryStream();
@@ -180,8 +182,7 @@ public class ReaderPageCountTests : BaseTest
                 new PositionUpdate(file.Version, file.PositionVersion, "epubcfi(/6/2)", .6, page), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
             var result = await db.ActiveBooks.SingleAsync();
-            Assert.That(result.NumberPagesRead, Is.EqualTo(10));
-            Assert.That(result.TotalNumberPages, Is.EqualTo(100));
+            Assert.That(file.PageCount, Is.Null);
             Assert.That(result.ReadingFraction, Is.EqualTo(.6).Within(.0001));
             Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(1));
         });
@@ -197,24 +198,22 @@ public class ReaderPageCountTests : BaseTest
             var command = new BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook.AddActiveBookCommand
             {
                 BookId = book.Id,
-                UserId = _currentUser.Id,
-                TotalNumberPages = null,
-                NumberPagesRead = 0
+                UserId = _currentUser.Id
             };
             var result = await mediator.SendCommandAsync(command, default);
             Assert.That(result.IsValid, Is.True, string.Join(", ", result.Errors));
-            Assert.That((await db.ActiveBooks.SingleAsync()).TotalNumberPages, Is.Null);
+            Assert.That((await db.ActiveBooks.SingleAsync()).ReadingFraction, Is.Zero);
         });
     }
 
     [Test]
-    public async Task ChangingTotalRejectsConcurrentProgressBasedOnOldTotal()
+    public async Task StaleProgressCannotOverwriteReaderProgress()
     {
         await WithServicesAsync(async (services, context) =>
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 2, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 2.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             await WithServicesAsync(async (_, otherContext) =>
@@ -222,7 +221,11 @@ public class ReaderPageCountTests : BaseTest
                 var other = (BookActivityContext)otherContext;
                 var stale = await other.ActiveBooks.SingleAsync();
                 Assert.That(await new ReaderFileController(services.GetRequiredService<MediatR.ISender>(), _currentUser).Upload(active.Id, Pdf(3), default), Is.InstanceOf<OkObjectResult>());
-                stale.NumberPagesRead = 90;
+                var file = await db.ReaderFiles.AsNoTracking().SingleAsync();
+                Assert.That(await new ReaderPositionController(services.GetRequiredService<MediatR.ISender>(), _currentUser)
+                    .Put(active.Id, new PositionUpdate(file.Version, file.PositionVersion, "page:2", .1), default),
+                    Is.InstanceOf<OkObjectResult>());
+                stale.ReadingFraction = .9;
                 Assert.ThrowsAsync<DbUpdateConcurrencyException>(async () => await other.SaveChangesAsync());
             });
         });
@@ -239,7 +242,6 @@ public class ReaderPageCountTests : BaseTest
             db.ChangeTracker.Clear();
             var active = await db.ActiveBooks.SingleAsync();
             Assert.That(active.ReadingFraction, Is.EqualTo(1));
-            Assert.That(active.TotalNumberPages, Is.Null);
             Assert.That(await db.ReaderFiles.CountAsync(), Is.Zero);
             Assert.That(await controller.CreateCompleted(book.Id, default), Is.InstanceOf<OkObjectResult>());
             Assert.That(await db.ActiveBooks.CountAsync(), Is.EqualTo(1));
@@ -248,7 +250,7 @@ public class ReaderPageCountTests : BaseTest
             db.ChangeTracker.Clear();
             Assert.That((await db.ActiveBooks.SingleAsync()).ReadingFraction, Is.EqualTo(1));
             var otherBook = await DbDataCreator.CreateBookAsync(db, title: "Other book", authorIds: Array.Empty<Guid>(), categoryIds: Array.Empty<Guid>());
-            db.ActiveBooks.Add(new ActiveBook(null, 0, otherBook.Id, _currentUser.Id));
+            db.ActiveBooks.Add(new ActiveBook(otherBook.Id, _currentUser.Id) { ReadingFraction = 0 });
             await db.SaveChangesAsync();
             Assert.That(await controller.CreateCompleted(otherBook.Id, default), Is.InstanceOf<ConflictObjectResult>());
             db.ChangeTracker.Clear();

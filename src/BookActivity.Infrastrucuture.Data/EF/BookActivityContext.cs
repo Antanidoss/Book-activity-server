@@ -108,10 +108,6 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             get; set;
         }
-        public DbSet<BookNoteDislike> BookNoteDislikes
-        {
-            get; set;
-        }
         public DbSet<BookOpinionLike> BookOpinionLikes
         {
             get; set;
@@ -196,8 +192,6 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<Post>().Property(p => p.Content).HasMaxLength(30000).IsRequired();
             builder.Entity<Post>().HasOne(p => p.User).WithMany().HasForeignKey(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
-            builder.Entity<Post>().HasOne(p => p.Book).WithMany().HasForeignKey(p => p.BookId)
-                .OnDelete(DeleteBehavior.SetNull);
             builder.Entity<PostBook>().HasKey(p => new { p.PostId, p.BookId });
             builder.Entity<PostBook>().HasOne(p => p.Post).WithMany(p => p.Books).HasForeignKey(p => p.PostId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -234,8 +228,7 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<ReadingEvent>().HasIndex(e => e.ActiveBookId);
             builder.Entity<ReadingEvent>().HasOne<ActiveBook>().WithMany()
                 .HasForeignKey(e => e.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
-            builder.Entity<ActiveBook>().Property(b => b.NumberPagesRead).IsConcurrencyToken();
-            builder.Entity<ActiveBook>().Property(b => b.TotalNumberPages).IsConcurrencyToken();
+            builder.Entity<ActiveBook>().Property(b => b.ReadingFraction).IsConcurrencyToken();
             builder.Entity<OutboxMessage>().Property(m => m.MessageType).HasMaxLength(100).IsRequired();
             builder.Entity<OutboxMessage>().Property(m => m.Payload).IsRequired();
             builder.Entity<OutboxMessage>().Property(m => m.StreamKey).HasMaxLength(200).IsRequired();
@@ -252,10 +245,32 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.ApplyConfiguration(new BookOpinionLikeConfiguration());
             builder.ApplyConfiguration(new BookOpinionDislikeConfiguration());
             builder.ApplyConfiguration(new BookNoteLikeConfiguration());
-            builder.ApplyConfiguration(new BookNoteDislikeConfiguration());
             builder.ApplyConfiguration(new CategoryConfiguration());
 
             base.OnModelCreating(builder);
+
+            builder.Ignore<Microsoft.AspNetCore.Identity.IdentityUserLogin<Guid>>();
+            builder.Ignore<Microsoft.AspNetCore.Identity.IdentityUserToken<Guid>>();
+
+            if (_configuration.GetDbProviderName() == _postgresSQLProviderName)
+            {
+                builder.Entity<AppUser>().ToTable("Users");
+                builder.Entity<AppRole>().ToTable("Roles");
+                builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserRole<Guid>>().ToTable("UserRoles");
+                builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserClaim<Guid>>().ToTable("UserClaims");
+                builder.Entity<Microsoft.AspNetCore.Identity.IdentityRoleClaim<Guid>>().ToTable("RoleClaims");
+                builder.Entity("AppUserCategory").ToTable("UserFavoriteCategories");
+                foreach (var entity in builder.Model.GetEntityTypes())
+                {
+                    var name = entity.GetTableName();
+                    if (name != null)
+                    {
+                        name = System.Text.RegularExpressions.Regex.Replace(name, "([A-Z]+)([A-Z][a-z])", "$1_$2");
+                        name = System.Text.RegularExpressions.Regex.Replace(name, "([a-z0-9])([A-Z])", "$1_$2");
+                        entity.SetTableName(name.ToLowerInvariant());
+                    }
+                }
+            }
         }
 
         //TODO: Logs doesn't work

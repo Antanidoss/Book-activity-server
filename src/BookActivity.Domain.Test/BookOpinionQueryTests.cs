@@ -19,9 +19,9 @@ public class BookOpinionQueryTests : BaseTest
             var finished = await DbDataCreator.CreateBookAsync(db, title: "Dune", authorIds: Array.Empty<Guid>(), categoryIds: Array.Empty<Guid>());
             var unfinished = await DbDataCreator.CreateBookAsync(db, title: "Foundation", authorIds: Array.Empty<Guid>(), categoryIds: Array.Empty<Guid>());
             var epub = await DbDataCreator.CreateBookAsync(db, title: "EPUB", authorIds: Array.Empty<Guid>(), categoryIds: Array.Empty<Guid>());
-            db.ActiveBooks.Add(new ActiveBook(100, 100, finished.Id, user.Id));
-            db.ActiveBooks.Add(new ActiveBook(100, 50, unfinished.Id, user.Id));
-            db.ActiveBooks.Add(new ActiveBook(null, 0, epub.Id, user.Id) { ReadingFraction = 1 });
+            db.ActiveBooks.Add(new ActiveBook(finished.Id, user.Id) { ReadingFraction = 100.0 / 100 });
+            db.ActiveBooks.Add(new ActiveBook(unfinished.Id, user.Id) { ReadingFraction = 50.0 / 100 });
+            db.ActiveBooks.Add(new ActiveBook(epub.Id, user.Id) { ReadingFraction = 1 });
             await db.SaveChangesAsync();
             var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
             foreach (var (name, book, expected) in new[] { ("alice", "dune", 1), ("alice", "epub", 1), ("alice", "foundation", 0), ("other", "dune", 0), ("", "", 1) })

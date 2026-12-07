@@ -32,8 +32,6 @@ namespace BookActivity.Domain.Test.Commands.ActiveBookCommands.AddActiveBook
                 AddActiveBookCommand addActiveBookCommand = new()
                 {
                     BookId = book.Id,
-                    NumberPagesRead = 0,
-                    TotalNumberPages = 580,
                     UserId = _currentUser.Id
                 };
                 var result = await addActiveBookCommandHandler.Handle(addActiveBookCommand, cancellationToken: default);
@@ -43,7 +41,7 @@ namespace BookActivity.Domain.Test.Commands.ActiveBookCommands.AddActiveBook
                 var activeBook = await dbContext.ActiveBooks.SingleAsync(x => x.Id == addActiveBookCommand.Id);
                 Assert.That(activeBook.BookId, Is.EqualTo(book.Id));
                 Assert.That(activeBook.UserId, Is.EqualTo(_currentUser.Id));
-                Assert.That(activeBook.TotalNumberPages, Is.EqualTo(580));
+                Assert.That(activeBook.ReadingFraction, Is.Zero);
             });
         }
     }

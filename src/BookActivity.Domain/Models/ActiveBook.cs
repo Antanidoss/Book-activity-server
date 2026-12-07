@@ -6,19 +6,11 @@ namespace BookActivity.Domain.Models
 {
     public sealed class ActiveBook : BaseEntity
     {
-        public int? TotalNumberPages
-        {
-            get; set;
-        }
         public double ReadingFraction
         {
             get; set;
         }
         public bool ProgressRestorePending
-        {
-            get; set;
-        }
-        public int NumberPagesRead
         {
             get; set;
         }
@@ -43,11 +35,8 @@ namespace BookActivity.Domain.Models
             get; set;
         }
 
-        public ActiveBook(int? totalNumberPages, int numberPagesRead, Guid bookId, Guid userId)
+        public ActiveBook(Guid bookId, Guid userId)
         {
-            TotalNumberPages = totalNumberPages;
-            NumberPagesRead = numberPagesRead;
-            ReadingFraction = totalNumberPages > 0 ? (double)numberPagesRead / totalNumberPages.Value : 0;
             BookId = bookId;
             UserId = userId;
         }

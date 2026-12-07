@@ -20,13 +20,12 @@ internal sealed class CreatePostHandler(IDbContext db) : IRequestHandler<CreateP
         if (request.BookIds?.Length > 20)
             return false;
 
-        var ids = (request.BookIds ?? Array.Empty<Guid>())
-            .Concat(request.BookId.HasValue ? new[] { request.BookId.Value } : Array.Empty<Guid>()).Distinct().ToArray();
+        var ids = (request.BookIds ?? Array.Empty<Guid>()).Distinct().ToArray();
         if (ids.Length > 20 || ids.Contains(Guid.Empty) || await db.Books.CountAsync(b => ids.Contains(b.Id), ct) != ids.Length)
             return false;
 
-        var post = new Post { UserId = request.UserId, Content = request.Content, BookId = ids.Length > 0 ? ids[0] : null };
-        foreach (var id in ids.Skip(1))
+        var post = new Post { UserId = request.UserId, Content = request.Content };
+        foreach (var id in ids)
             post.Books.Add(new PostBook { PostId = post.Id, BookId = id });
         db.Posts.Add(post);
         await db.SaveChangesAsync(ct);

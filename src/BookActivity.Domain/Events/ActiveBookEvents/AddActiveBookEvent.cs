@@ -9,22 +9,11 @@ namespace BookActivity.Domain.Events.ActiveBookEvent
         {
             get; private set;
         }
-        public int? TotalNumberPages
-        {
-            get; private set;
-        }
-        public int NumberPagesRead
-        {
-            get; private set;
-        }
-
         public AddActiveBookEvent(
-            Guid activeBookId, int? totalNumberPages, int numberPagesRead, Guid bookId, Guid userId)
+            Guid activeBookId, Guid bookId, Guid userId)
             : base(userId, activeBookId)
         {
             BookId = bookId;
-            TotalNumberPages = totalNumberPages;
-            NumberPagesRead = numberPagesRead;
         }
     }
 }

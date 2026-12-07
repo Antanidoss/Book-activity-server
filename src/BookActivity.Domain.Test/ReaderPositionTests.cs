@@ -23,15 +23,14 @@ public class ReaderPositionTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
-            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1 } };
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 };
+            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", PageCount = 100, Content = new byte[] { 1 } };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
             var controller = new ReaderPositionController(services.GetRequiredService<ISender>(), _currentUser);
             Assert.That(await controller.Put(active.Id, new PositionUpdate(file.Version, file.PositionVersion, "page:50", .3, page), default), Is.InstanceOf<OkObjectResult>());
             db.ChangeTracker.Clear();
             var saved = await db.ActiveBooks.SingleAsync();
-            Assert.That(saved.NumberPagesRead, Is.EqualTo(50));
             Assert.That(saved.ReadingFraction, Is.EqualTo(.5).Within(.00001));
             var progress = await db.ReadingEvents.SingleAsync(message => message.ProgressDelta.HasValue);
             Assert.That(progress.ProgressDelta, Is.EqualTo(.4).Within(.00001));
@@ -40,6 +39,7 @@ public class ReaderPositionTests : BaseTest
 
     [TestCase("page:50", 51)]
     [TestCase("page:101", 101)]
+    [TestCase("page:0", 0)]
     [TestCase("invalid", 50)]
     public async Task RejectsInvalidPdfPageWithoutChangingPosition(string position, int page)
     {
@@ -47,8 +47,8 @@ public class ReaderPositionTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
-            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Position = "page:10", Content = new byte[] { 1 } };
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 };
+            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", PageCount = 100, Position = "page:10", Content = new byte[] { 1 } };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
             var controller = new ReaderPositionController(services.GetRequiredService<ISender>(), _currentUser);
@@ -66,7 +66,7 @@ public class ReaderPositionTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(null, 0, book.Id, _currentUser.Id);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0 };
             var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.epub", Content = new byte[] { 1 } };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
@@ -85,8 +85,8 @@ public class ReaderPositionTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
-            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1 } };
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 };
+            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", PageCount = 100, Content = new byte[] { 1 } };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
             var mediator = services.GetRequiredService<ISender>();
@@ -95,15 +95,15 @@ public class ReaderPositionTests : BaseTest
             var first = new PositionUpdate(file.Version, file.PositionVersion, "page:50", .3, 50);
             Assert.That(await other.Put(active.Id, first, default), Is.InstanceOf<NotFoundResult>());
             Assert.That(await controller.Put(active.Id, first, default), Is.InstanceOf<OkObjectResult>());
-            Assert.That(active.NumberPagesRead, Is.EqualTo(50));
-            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(2));
+            Assert.That((await db.ActiveBooks.AsNoTracking().SingleAsync()).ReadingFraction, Is.EqualTo(.5).Within(.00001));
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(1));
             Assert.That(await controller.Put(active.Id, first, default), Is.InstanceOf<ConflictResult>());
             var savedVersion = await db.ReaderFiles.AsNoTracking().Where(f => f.ActiveBookId == active.Id).Select(f => f.PositionVersion).SingleAsync();
             var backwards = new PositionUpdate(file.Version, savedVersion, "page:20", .2);
             Assert.That(await controller.Put(active.Id, backwards, default), Is.InstanceOf<OkObjectResult>());
-            Assert.That(active.NumberPagesRead, Is.EqualTo(50));
+            Assert.That((await db.ActiveBooks.AsNoTracking().SingleAsync()).ReadingFraction, Is.EqualTo(.5).Within(.00001));
             Assert.That(await db.ReaderFiles.AsNoTracking().Where(f => f.ActiveBookId == active.Id).Select(f => f.Position).SingleAsync(), Is.EqualTo("page:20"));
-            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(2));
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(1));
         });
     }
     [Test]
@@ -113,8 +113,8 @@ public class ReaderPositionTests : BaseTest
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
-            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 1, 2, 3 } };
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 };
+            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", PageCount = 100, Content = new byte[] { 1, 2, 3 } };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
             var update = new PositionUpdate(file.Version, file.PositionVersion, "page:50", .5, 50);
@@ -137,14 +137,42 @@ public class ReaderPositionTests : BaseTest
     }
 
     [Test]
+    public async Task FailedProgressEventRollsBackPositionAndProgress()
+    {
+        await WithServicesAsync(async (services, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = .1 };
+            var file = new ReaderFile
+            {
+                ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(),
+                PositionVersion = Guid.NewGuid(), FileName = "book.pdf", PageCount = 100, Content = new byte[] { 1 }
+            };
+            db.ReaderFiles.Add(file);
+            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE reading_events ADD CONSTRAINT reject_progress CHECK (\"ProgressDelta\" <= 0)");
+            var controller = new ReaderPositionController(services.GetRequiredService<ISender>(), _currentUser);
+
+            Assert.ThrowsAsync<DbUpdateException>(async () => await controller.Put(active.Id,
+                new PositionUpdate(file.Version, file.PositionVersion, "page:50", .5), default));
+            db.ChangeTracker.Clear();
+            Assert.That((await db.ReaderFiles.SingleAsync()).Position, Is.Null);
+            Assert.That((await db.ActiveBooks.SingleAsync()).ReadingFraction, Is.EqualTo(.1).Within(.0001));
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.Zero);
+        });
+    }
+
+    [Test]
     public async Task ConcurrentPositionUpdatesSaveExactlyOneVersionAndOneProgressEvent()
     {
         await WithServicesAsync(async (_, context) =>
         {
             var db = (BookActivityContext)context;
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(100, 10, book.Id, _currentUser.Id);
-            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = new byte[] { 8, 9 } };
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 10.0 / 100 };
+            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid(), FileName = "book.pdf", PageCount = 100, Content = new byte[] { 8, 9 } };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
             var first = new PositionUpdate(file.Version, file.PositionVersion, "page:40", .4, 40);
@@ -159,11 +187,11 @@ public class ReaderPositionTests : BaseTest
             }));
             db.ChangeTracker.Clear();
             var saved = await db.ReaderFiles.SingleAsync();
-            var progress = (await db.ActiveBooks.SingleAsync()).NumberPagesRead;
-            Assert.That(saved.Position, Is.EqualTo($"page:{progress}"));
-            Assert.That(progress, Is.AnyOf(40, 50));
+            var progress = (await db.ActiveBooks.SingleAsync()).ReadingFraction;
+            Assert.That(saved.Position, Is.EqualTo($"page:{progress * 100}"));
+            Assert.That(progress, Is.AnyOf(.4, .5));
             Assert.That(saved.Content, Is.EqualTo(new byte[] { 8, 9 }));
-            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(2));
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(1));
         });
     }
 }

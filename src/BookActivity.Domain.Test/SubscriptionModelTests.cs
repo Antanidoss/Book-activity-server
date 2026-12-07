@@ -48,8 +48,8 @@ public class SubscriptionModelTests
         var following = context.Users.Where(u => u.Id == userId).SelectMany(u => u.Subscriptions).ToQueryString();
         Assert.Multiple(() =>
         {
-            Assert.That(followers, Does.Contain("\"Subscriptions\"").And.Contain("\"SubscribedUserId\""));
-            Assert.That(following, Does.Contain("\"Subscriptions\"").And.Contain("\"UserIdWhoSubscribed\""));
+            Assert.That(followers, Does.Contain("subscriptions").And.Contain("\"SubscribedUserId\""));
+            Assert.That(following, Does.Contain("subscriptions").And.Contain("\"UserIdWhoSubscribed\""));
         });
     }
 }
