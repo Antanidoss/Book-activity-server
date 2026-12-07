@@ -22,6 +22,7 @@ using HotChocolate.CostAnalysis;
 using Microsoft.AspNetCore.Http;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Hosting;
 using BookActivity.Domain.Commands.ReaderFiles;
 using BookActivity.Infrastructure.Data.Reader;
 using MediatR;
@@ -60,6 +61,7 @@ namespace BookActivity.Infrastructure.Data
             services.AddIdentity<AppUser, AppRole>(option =>
             {
                 option.User.RequireUniqueEmail = true;
+                option.User.AllowedUserNameCharacters += "Редакция";
                 option.Password.RequireDigit = false;
                 option.Password.RequiredLength = 12;
                 option.Password.RequireUppercase = false;
@@ -119,7 +121,7 @@ namespace BookActivity.Infrastructure.Data
             if (context.Database.IsNpgsql())
                 context.Database.Migrate();
 
-            if (dbCreated && context is BookActivityContext)
+            if ((dbCreated || serviceScope.ServiceProvider.GetRequiredService<IHostEnvironment>().IsProduction()) && context is BookActivityContext)
             {
                 var initializer = serviceScope.ServiceProvider.GetService<IDbInitializer>();
                 if (initializer != null)

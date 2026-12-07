@@ -12,6 +12,46 @@ namespace BookActivity.Domain.Test;
 public class StartupDatabaseTests
 {
     [Test]
+    public async Task ProductionRetriesAccountCreationAfterFailedStartup()
+    {
+        var configuration = new ConfigurationBuilder().AddJsonFile("appsettings.json").AddEnvironmentVariables().Build();
+        var connection = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("PostgresSQL"))
+        {
+            Database = $"BookActivityStartupTest_{Guid.NewGuid():N}",
+            Pooling = false
+        };
+        var settings = new Dictionary<string, string>
+        {
+            ["ConnectionStrings:PostgresSQL"] = connection.ConnectionString,
+            ["ProductionAccounts:Admin:Email"] = "admin@example.test",
+            ["ProductionAccounts:Admin:Password"] = "admin-password-123",
+            ["ProductionAccounts:Editorial:Email"] = "editor@example.test",
+            ["ProductionAccounts:Editorial:Password"] = "short",
+            ["urls"] = "http://127.0.0.1:0"
+        };
+        using var first = Program.CreateHostBuilder(Array.Empty<string>()).UseEnvironment("Production")
+            .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings)).Build();
+        try
+        {
+            Assert.ThrowsAsync<AggregateException>(async () => await first.StartAsync());
+            settings["ProductionAccounts:Editorial:Password"] = "editor-password-123";
+            using var second = Program.CreateHostBuilder(Array.Empty<string>()).UseEnvironment("Production")
+                .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings)).Build();
+            await second.StartAsync();
+            using var scope = second.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
+            Assert.That(await db.Users.CountAsync(), Is.EqualTo(2));
+            Assert.That(await db.Books.CountAsync(), Is.Zero);
+            await second.StopAsync();
+        }
+        finally
+        {
+            using var scope = first.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<BookActivityContext>().Database.EnsureDeletedAsync();
+        }
+    }
+
+    [Test]
     public async Task ExistingUnversionedSchemaIsNotAutomaticallyBaselined()
     {
         var configuration = new ConfigurationBuilder().AddJsonFile("appsettings.json").AddEnvironmentVariables().Build();
@@ -21,6 +61,7 @@ public class StartupDatabaseTests
             Pooling = false
         };
         using var host = Program.CreateHostBuilder(Array.Empty<string>())
+            .UseEnvironment("Development")
             .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string>
             {
                 ["ConnectionStrings:PostgresSQL"] = connection.ConnectionString,
@@ -53,6 +94,7 @@ public class StartupDatabaseTests
         };
         var keyPath = Path.Combine(Path.GetTempPath(), $"BookActivityKeys_{Guid.NewGuid():N}");
         using var host = Program.CreateHostBuilder(Array.Empty<string>())
+            .UseEnvironment("Development")
             .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string>
             {
                 ["ConnectionStrings:PostgresSQL"] = connection.ConnectionString,
@@ -79,6 +121,7 @@ public class StartupDatabaseTests
             Assert.That(Directory.GetFiles(keyPath, "*.xml"), Is.Not.Empty);
             await host.StopAsync();
             using var secondHost = Program.CreateHostBuilder(Array.Empty<string>())
+                .UseEnvironment("Development")
                 .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string>
                 {
                     ["ConnectionStrings:PostgresSQL"] = connection.ConnectionString,

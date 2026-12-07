@@ -96,7 +96,7 @@ public class SessionTests : BaseTest
             var manager = services.GetRequiredService<UserManager<AppUser>>();
             var user = await manager.FindByIdAsync(_currentUser.Id.ToString());
             await manager.AddPasswordAsync(user, "ValidPassword123!");
-            using var host = Host.CreateDefaultBuilder().UseSerilog()
+            using var host = Host.CreateDefaultBuilder().UseEnvironment("Testing").UseSerilog()
                 .ConfigureAppConfiguration(c => c.AddConfiguration(services.GetRequiredService<IConfiguration>()))
                 .ConfigureWebHostDefaults(w => w.UseStartup<Startup>()
                     .UseSetting(WebHostDefaults.ApplicationKey, typeof(Startup).Assembly.FullName)

@@ -21,7 +21,6 @@ public class DemoAccountTests : BaseTest
         services.AddSingleton(_environment.Object);
     }
 
-    [TestCase("Production", true)]
     [TestCase("Development", false)]
     public async Task KnownDemoPasswordsAreNotEnabledImplicitlyOrInProduction(string environment, bool enabled)
     {
@@ -33,6 +32,60 @@ public class DemoAccountTests : BaseTest
                 services.GetRequiredService<UserManager<AppUser>>(), services.GetRequiredService<RoleManager<AppRole>>());
             Assert.That(await db.Users.CountAsync(), Is.EqualTo(1));
             Assert.That(await db.Books.AnyAsync(), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task ProductionCreatesOnlyConfiguredAccountsAndDoesNotChangeThemOnRestart()
+    {
+        _environment.SetupGet(e => e.EnvironmentName).Returns("Production");
+        await WithServicesAsync(async (services, db) =>
+        {
+            var config = services.GetRequiredService<IConfiguration>();
+            config["ProductionAccounts:Admin:Email"] = "admin@example.test";
+            config["ProductionAccounts:Admin:Password"] = "admin-password-123";
+            config["ProductionAccounts:Editorial:Email"] = "editor@example.test";
+            config["ProductionAccounts:Editorial:Password"] = "editor-password-123";
+            config["SeedDemoUsers"] = "true";
+            var initializer = services.GetRequiredService<IDbInitializer>();
+            var users = services.GetRequiredService<UserManager<AppUser>>();
+            var roles = services.GetRequiredService<RoleManager<AppRole>>();
+            await initializer.InitializeAsync((BookActivityContext)db, users, roles);
+            var admin = await users.FindByEmailAsync("admin@example.test");
+            var editorial = await users.FindByEmailAsync("editor@example.test");
+            Assert.That(admin.UserName, Is.EqualTo("Admin"));
+            Assert.That(editorial.UserName, Is.EqualTo("Редакция"));
+            Assert.That(await users.IsInRoleAsync(admin, "Admin"), Is.True);
+            Assert.That(await users.IsInRoleAsync(editorial, "User"), Is.True);
+            Assert.That(await users.IsInRoleAsync(editorial, "Admin"), Is.False);
+            Assert.That(await db.Books.CountAsync(), Is.Zero);
+            Assert.That(await db.Users.CountAsync(), Is.EqualTo(3));
+            config["ProductionAccounts:Admin:Password"] = "different-password-123";
+            await initializer.InitializeAsync((BookActivityContext)db, users, roles);
+            Assert.That(await users.CheckPasswordAsync(admin, "admin-password-123"), Is.True);
+            Assert.That(await db.Users.CountAsync(), Is.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public async Task ProductionFailureDoesNotLeavePartialAccounts()
+    {
+        _environment.SetupGet(e => e.EnvironmentName).Returns("Production");
+        await WithServicesAsync(async (services, db) =>
+        {
+            var config = services.GetRequiredService<IConfiguration>();
+            config["ProductionAccounts:Admin:Email"] = "admin@example.test";
+            config["ProductionAccounts:Admin:Password"] = "admin-password-123";
+            config["ProductionAccounts:Editorial:Email"] = "editor@example.test";
+            config["ProductionAccounts:Editorial:Password"] = "short";
+            var initializer = services.GetRequiredService<IDbInitializer>();
+            var users = services.GetRequiredService<UserManager<AppUser>>();
+            var roles = services.GetRequiredService<RoleManager<AppRole>>();
+            Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await initializer.InitializeAsync((BookActivityContext)db, users, roles));
+            db.ClearChangeTracker();
+            Assert.That(await users.FindByEmailAsync("admin@example.test"), Is.Null);
+            Assert.That(await roles.RoleExistsAsync("Admin"), Is.False);
         });
     }
 

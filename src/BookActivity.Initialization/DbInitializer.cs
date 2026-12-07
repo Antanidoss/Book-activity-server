@@ -23,6 +23,12 @@ namespace BookActivity.Initialization
         public async Task InitializeAsync(
             BookActivityContext context, UserManager<AppUser> userManager, RoleManager<AppRole> roleManager)
         {
+            if (_environment.IsProduction())
+            {
+                await AddProductionUsersAsync(context, userManager, roleManager);
+                return;
+            }
+
             await new CatalogImporter().ImportAsync(context, Path.Combine(AppContext.BaseDirectory, "SeedData"));
 
             if (_environment.IsDevelopment() && _configuration.GetValue<bool>("SeedDemoUsers"))
@@ -32,6 +38,58 @@ namespace BookActivity.Initialization
             }
 
             await context.SaveChangesAsync();
+        }
+
+        private async Task AddProductionUsersAsync(
+            BookActivityContext context, UserManager<AppUser> users, RoleManager<AppRole> roles)
+        {
+            var accounts = new[]
+            {
+                (Name: "Admin", Role: "Admin", Key: "Admin"),
+                (Name: "Редакция", Role: "User", Key: "Editorial")
+            };
+
+            await using var transaction = await context.Database.BeginTransactionAsync();
+            foreach (var account in accounts)
+            {
+                var email = _configuration[$"ProductionAccounts:{account.Key}:Email"];
+                var password = _configuration[$"ProductionAccounts:{account.Key}:Password"];
+                if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+                {
+                    throw new InvalidOperationException($"Production account {account.Key} credentials are required.");
+                }
+
+                var existing = await users.FindByNameAsync(account.Name);
+                if (existing != null)
+                {
+                    if (!string.Equals(existing.Email, email, StringComparison.OrdinalIgnoreCase) ||
+                        !await users.IsInRoleAsync(existing, account.Role))
+                    {
+                        throw new InvalidOperationException($"Production account {account.Key} conflicts with an existing user.");
+                    }
+
+                    continue;
+                }
+
+                if (!await roles.RoleExistsAsync(account.Role))
+                {
+                    EnsureSucceeded(await roles.CreateAsync(new AppRole { Name = account.Role }));
+                }
+
+                var user = new AppUser(account.Name, email);
+                EnsureSucceeded(await users.CreateAsync(user, password));
+                EnsureSucceeded(await users.AddToRoleAsync(user, account.Role));
+            }
+
+            await transaction.CommitAsync();
+        }
+
+        private static void EnsureSucceeded(IdentityResult result)
+        {
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException(string.Join(", ", result.Errors.Select(error => error.Description)));
+            }
         }
 
         private async Task AddUsersAsync(UserManager<AppUser> userManager, RoleManager<AppRole> roleManager)
