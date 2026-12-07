@@ -14,6 +14,7 @@ public class PostInteractionTests : BaseTest
     {
         await WithServicesAsync(async (services, db) =>
         {
+            db.Users.Single(u => u.Id == _currentUser.Id).AvatarImage = new byte[] { 1, 2, 3 };
             var post = new Post { UserId = _currentUser.Id, Content = "[]" };
             var other = new Post { UserId = _currentUser.Id, Content = "[]" };
             db.Posts.AddRange(post, other);
@@ -22,10 +23,15 @@ public class PostInteractionTests : BaseTest
             Assert.That(await sender.Send(new AddPostComment(post.Id, _currentUser.Id, null, " First ")), Is.True);
             var first = (await sender.Send(new GetPostComments(post.Id))).Single();
             Assert.That(first.Text, Is.EqualTo("First"));
+            Assert.That(first.AvatarDataBase64, Is.EqualTo(Convert.ToBase64String(new byte[] { 1, 2, 3 })));
             Assert.That(await sender.Send(new AddPostComment(other.Id, _currentUser.Id, first.Id, "Wrong")), Is.False);
             Assert.That(await sender.Send(new AddPostComment(post.Id, _currentUser.Id, first.Id, "Reply")), Is.True);
             var reply = (await sender.Send(new GetPostComments(post.Id))).Single(c => c.ParentId == first.Id);
             Assert.That(await sender.Send(new AddPostComment(post.Id, _currentUser.Id, reply.Id, "Nested")), Is.True);
+            Assert.That((await sender.Send(new GetPost(post.Id))).CommentCount, Is.EqualTo(3));
+            Assert.That((await sender.Send(new GetPost(other.Id))).CommentCount, Is.Zero);
+            Assert.That((await sender.Send(new GetGuestFeed(null, null, null))).Single(p => p.Id == post.Id).CommentCount, Is.EqualTo(3));
+            Assert.That((await sender.Send(new GetPosts(_currentUser.Id))).Single(p => p.Id == post.Id).CommentCount, Is.EqualTo(3));
             Assert.That(await sender.Send(new AddPostComment(post.Id, _currentUser.Id, null, "  ")), Is.False);
             Assert.That(await sender.Send(new AddPostComment(post.Id, _currentUser.Id, null, new string('x', 2001))), Is.False);
             Assert.That(await sender.Send(new DeletePost(_currentUser.Id, post.Id)), Is.True);

@@ -15,11 +15,16 @@ internal sealed class PostCommentsHandler(IDbContext db) :
     IRequestHandler<AddPostComment, bool>, IRequestHandler<ChangePostLike, bool>,
     IRequestHandler<GetPostLike, PostLikeResult>, IRequestHandler<GetOtherLike, PostLikeResult>
 {
-    public async Task<IReadOnlyList<PostCommentItem>> Handle(GetPostComments request, CancellationToken ct) =>
-        await db.PostComments.AsNoTracking().Where(c => c.PostId == request.PostId)
+    public async Task<IReadOnlyList<PostCommentItem>> Handle(GetPostComments request, CancellationToken ct)
+    {
+        var comments = await db.PostComments.AsNoTracking().Where(c => c.PostId == request.PostId)
             .OrderBy(c => c.TimeOfCreation).ThenBy(c => c.Id)
-            .Select(c => new PostCommentItem(c.Id, c.UserId, c.User.UserName, c.ParentId, c.Text, c.TimeOfCreation))
-            .ToArrayAsync(ct);
+            .Select(c => new { c.Id, c.UserId, c.User.UserName, c.ParentId, c.Text, c.TimeOfCreation, c.User.AvatarImage })
+            .ToListAsync(ct);
+
+        return comments.Select(c => new PostCommentItem(c.Id, c.UserId, c.UserName, c.ParentId, c.Text,
+            c.TimeOfCreation, c.AvatarImage == null ? null : Convert.ToBase64String(c.AvatarImage))).ToArray();
+    }
 
     public async Task<bool> Handle(AddPostComment request, CancellationToken ct)
     {
