@@ -43,6 +43,7 @@ public sealed class QuoteQuery
             Note = n.Note,
             BookId = n.ActiveBook.BookId,
             BookTitle = n.ActiveBook.Book.Title,
+            BookImageData = n.ActiveBook.Book.ImageData,
             UserId = n.ActiveBook.UserId,
             UserName = n.ActiveBook.User.UserName,
             LikesCount = n.Likes.Count,
