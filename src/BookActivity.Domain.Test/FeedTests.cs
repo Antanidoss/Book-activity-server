@@ -131,6 +131,7 @@ public class FeedTests : BaseTest
                 Assert.That(item.Books.Single().Id, Is.EqualTo(book.Id));
                 Assert.That(item.Books.Single().ImageDataBase64, Is.EqualTo(Convert.ToBase64String(new byte[] { 3 })));
             }
+
             var guest = await services.GetRequiredService<ISender>().Send(new GetGuestFeed(null, null, null));
             Assert.That(guest.Where(x => x.Type is "quote" or "review").All(x => x.Books.Single().ImageDataBase64 == "Aw=="), Is.True);
             var review = feed.Single(x => x.Type == "review");
