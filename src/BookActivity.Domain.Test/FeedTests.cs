@@ -116,7 +116,8 @@ public class FeedTests : BaseTest
             var author = new AppUser("Writer", "writer@example.com");
             Assert.That((await services.GetRequiredService<UserManager<AppUser>>().CreateAsync(author)).Succeeded, Is.True);
             var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(book.Id, author.Id) { ReadingFraction = 0.0 / 100 };
+            book.ImageData = new byte[] { 3 };
+            var active = new ActiveBook(book.Id, author.Id);
             db.ActiveBooks.Add(active);
             db.BookNotes.Add(new BookNote("public quote", active.Id) { IsQuote = true });
             db.BookNotes.Add(new BookNote("private note", active.Id));
@@ -124,6 +125,14 @@ public class FeedTests : BaseTest
             await db.SaveChangesAsync();
             var feed = await services.GetRequiredService<ISender>().Send(new GetFeed(_currentUser.Id, false, Array.Empty<ViewInput>()));
             Assert.That(feed.Select(x => x.Content), Does.Contain("public quote").And.Contain("review").And.Not.Contain("private note"));
+            foreach (var item in feed.Where(x => x.Type is "quote" or "review"))
+            {
+                Assert.That(item.Books.Single().Id, Is.EqualTo(book.Id));
+                Assert.That(item.Books.Single().ImageDataBase64, Is.EqualTo(Convert.ToBase64String(new byte[] { 3 })));
+            }
+
+            var guest = await services.GetRequiredService<ISender>().Send(new GetGuestFeed(null, null, null));
+            Assert.That(guest.Where(x => x.Type is "quote" or "review").All(x => x.Books.Single().ImageDataBase64 == "Aw=="), Is.True);
             var review = feed.Single(x => x.Type == "review");
             Assert.That(review.Grade, Is.EqualTo(4));
             var mediator = services.GetRequiredService<ISender>();

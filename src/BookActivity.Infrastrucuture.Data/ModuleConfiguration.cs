@@ -146,6 +146,9 @@ namespace BookActivity.Infrastructure.Data
                 .AddType<BookCategoryQuery>()
                 .AddProjections()
                 .AddFiltering(f => f.AddDefaults()
+                    .Provider(new HotChocolate.Data.Filters.Expressions.QueryableFilterProvider(p => p
+                        .AddFieldHandler(ctx => new BookActivity.Infrastructure.Data.Graphql.CaseInsensitiveContainsHandler(ctx.InputParser))
+                        .AddDefaultFieldHandlers()))
                     .BindRuntimeType<AppUser, BookActivity.Infrastructure.Data.Graphql.PublicUserFilter>()
                     .BindRuntimeType<BookNote, BookActivity.Infrastructure.Data.Graphql.BookNoteFilter>()
                     .BindRuntimeType<ActiveBook, BookActivity.Infrastructure.Data.Graphql.ActiveBookFilter>())

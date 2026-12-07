@@ -25,6 +25,14 @@ public sealed class QuoteItem
     {
         get; set;
     }
+    [GraphQLIgnore]
+    public byte[] BookImageData
+    {
+        get; set;
+    }
+
+    public string BookImageDataBase64 => BookImageData == null ? null : Convert.ToBase64String(BookImageData);
+
     public Guid UserId
     {
         get; set;

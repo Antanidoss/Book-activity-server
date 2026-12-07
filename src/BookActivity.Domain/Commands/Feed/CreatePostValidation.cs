@@ -31,7 +31,7 @@ public sealed class CreatePostValidation : AbstractValidator<CreatePost>
                 hasText |= !string.IsNullOrWhiteSpace(text.GetString());
                 foreach (var property in part.EnumerateObject())
                     if (property.Name != TextProperty &&
-                        ((property.Name != "bold" && property.Name != "italic") ||
+                        ((property.Name != "bold" && property.Name != "italic" && property.Name != "heading") ||
                          property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
                         return false;
             }

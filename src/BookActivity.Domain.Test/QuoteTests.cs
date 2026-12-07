@@ -97,16 +97,16 @@ public class QuoteTests : BaseTest
     {
         await WithServicesAsync(async (services, db) =>
         {
-            var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
+            var book = await DbDataCreator.CreateBookAsync(db, imageData: new byte[] { 3 });
+            var active = new ActiveBook(book.Id, _currentUser.Id);
             db.ActiveBooks.Add(active);
             db.BookNotes.Add(new BookNote("visible quote", active.Id) { IsQuote = true });
             db.BookNotes.Add(new BookNote("hidden note", active.Id));
             await db.SaveChangesAsync();
             var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
-            var response = await executor.ExecuteAsync($"{{ quotes(bookId: \"{book.Id}\", take: 10, skip: 0) {{ totalCount items {{ note likesCount hasLike userName }} }} }}");
+            var response = await executor.ExecuteAsync($"{{ quotes(bookId: \"{book.Id}\", take: 10, skip: 0) {{ totalCount items {{ note likesCount hasLike userName bookImageDataBase64 }} }} }}");
             var json = response.ToJson();
-            Assert.That(json, Does.Contain("visible quote").And.Not.Contain("hidden note").And.Not.Contain("errors"));
+            Assert.That(json, Does.Contain("visible quote").And.Contain("Aw==").And.Not.Contain("hidden note").And.Not.Contain("errors"));
         });
     }
 
