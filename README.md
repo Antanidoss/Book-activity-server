@@ -84,7 +84,7 @@ Each integration test creates a uniquely named `BookActivityTest_<id>` PostgreSQ
 
 ## Надёжность и обновление схемы
 
-Изменения прогресса и уведомления используют транзакционную очередь SQL. Схема создаётся при создании базы; при её изменении локальную базу необходимо пересоздать. Подробнее об [ограничениях доставки](docs/reliability.md).
+Изменения прогресса и уведомления используют транзакционную очередь SQL. Для PostgreSQL схема обновляется миграциями; порядок обновления, резервного копирования и настройки постоянных ключей сессий описан в [инструкции развёртывания](docs/deployment.md). Подробнее об [ограничениях доставки](docs/reliability.md).
 
 ## Отзывы, очередь и Docker
 
@@ -98,4 +98,4 @@ Reading history is stored in PostgreSQL. Existing MongoDB history is not migrate
 
 Published quotes are stored separately from ordinary notes using `BookNotes.IsQuote`. The book page orders quotes by likes and displays ten per page; profiles show the user's published quotes. Authenticated users can add or remove one like per quote. Ordinary notes are not included in public quote lists.
 
-The database schema is created on first startup. Recreate the local database after schema changes; PostgreSQL table names use `snake_case`. Post-to-book links are stored in `post_books`; existing post links are not migrated from `Posts.BookId`. Quote dislikes are not supported and their table is no longer created.
+PostgreSQL table names use `snake_case`. Post-to-book links are stored in `post_books`; existing post links are not migrated from `Posts.BookId`. Quote dislikes are not supported and their table is no longer created.

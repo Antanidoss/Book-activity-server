@@ -14,6 +14,7 @@ using BookActivity.Infrastructure.Data.Graphql.Extensions;
 using BookActivity.Infrastructure.Data.Graphql.Queries;
 using BookActivity.Infrastructure.Data.Graphql;
 using System.Collections.Generic;
+using System.Linq;
 using BookActivity.Domain.Interfaces;
 using System;
 using Serilog;
@@ -109,7 +110,12 @@ namespace BookActivity.Infrastructure.Data
         public void CreateDatabasesIfNotExist(IServiceScope serviceScope)
         {
             var context = serviceScope.ServiceProvider.GetRequiredService<IDbContext>() as DbContext;
-            var dbCreated = context.Database.EnsureCreated();
+            var dbCreated = context.Database.IsNpgsql()
+                ? !context.Database.GetAppliedMigrations().Any()
+                : context.Database.EnsureCreated();
+
+            if (context.Database.IsNpgsql())
+                context.Database.Migrate();
 
             if (dbCreated && context is BookActivityContext)
             {

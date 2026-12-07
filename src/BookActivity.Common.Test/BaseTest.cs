@@ -51,9 +51,10 @@ public class BaseTest
 
         using var scope = _serviceProvider.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<IDbContext>();
-        _postgresCreated = await dbContext.Database.EnsureCreatedAsync();
-        if (!_postgresCreated)
+        if (await dbContext.Database.CanConnectAsync())
             throw new InvalidOperationException("The generated test database already exists.");
+        await dbContext.Database.MigrateAsync();
+        _postgresCreated = true;
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         var user = new AppUser("Test", "test@example.com");
         var result = await userManager.CreateAsync(user);

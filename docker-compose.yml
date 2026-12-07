@@ -26,11 +26,12 @@ services:
       DbProvider: PostgresSQL
       ConnectionStrings__PostgresSQL: "Host=postgres_db;Port=5432;Database=BookActivity;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}"
       ClientAddress: ${CLIENT_ADDRESS:-http://localhost:3000}
+      DataProtectionKeyPath: /keys
     ports:
       - "127.0.0.1:5001:8443"
     volumes:
       - ./.certs:/https:ro
-      - dataprotection:/root/.aspnet/DataProtection-Keys
+      - dataprotection:/keys
     depends_on:
       postgres_db:
         condition: service_healthy
