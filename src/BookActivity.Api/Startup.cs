@@ -44,7 +44,11 @@ namespace BookActivity.Api
 
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly()));
             services.ConfigureModules(Configuration);
-            services.AddHttpClient();
+            services.AddHttpClient(nameof(OpenLibrarySearch))
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                {
+                    AutomaticDecompression = System.Net.DecompressionMethods.All
+                });
             services.AddHostedService<OpenLibraryWorker>();
             services.AddCors();
             services.AddSignalR();

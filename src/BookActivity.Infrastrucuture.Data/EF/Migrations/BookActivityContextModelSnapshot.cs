@@ -588,6 +588,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<int>("PendingCount")
                         .HasColumnType("integer");
 
+                    b.Property<int>("SearchOffset")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.ToTable("open_library_import_states");
@@ -608,6 +611,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<string>("EditionKey")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("LastCheckedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("SourceDescription")
                         .IsRequired()

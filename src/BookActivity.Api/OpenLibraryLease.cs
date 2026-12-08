@@ -5,11 +5,16 @@ namespace BookActivity.Api;
 
 internal static class OpenLibraryLease
 {
+    internal const int StateId = 1;
+    internal const string LockName = "open-library-import";
+    private static readonly TimeSpan LeaseGrace = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromSeconds(30);
+
     public static async Task<Guid?> AcquireAsync(BookActivityContext db, int days, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.AcquireLockAsync("open-library-import", ct);
-        var state = await db.OpenLibraryImportStates.SingleOrDefaultAsync(x => x.Id == 1, ct);
+        await db.AcquireLockAsync(LockName, ct);
+        var state = await db.OpenLibraryImportStates.SingleOrDefaultAsync(x => x.Id == StateId, ct);
         var now = DateTime.UtcNow;
         if (state != null && (state.LeaseUntil > now || state.NextAttempt > now || state.LastSuccess.AddDays(days) > now))
             return null;
@@ -17,24 +22,25 @@ internal static class OpenLibraryLease
         {
             state = new()
             {
-                Id = 1,
+                Id = StateId,
                 LastSuccess = DateTime.UnixEpoch
             };
             db.OpenLibraryImportStates.Add(state);
         }
 
         state.LeaseId = Guid.NewGuid();
-        state.LeaseUntil = now.AddHours(7);
+        state.LeaseUntil = now + OpenLibraryWorker.AttemptTimeout + LeaseGrace;
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return state.LeaseId;
     }
 
-    public static async Task ReleaseAsync(BookActivityContext db, Guid leaseId)
+    public static async Task ReleaseAsync(BookActivityContext db, Guid leaseId, DateTime? retryAt)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        await db.OpenLibraryImportStates.Where(x => x.Id == 1 && x.LeaseId == leaseId)
+        using var timeout = new CancellationTokenSource(ReleaseTimeout);
+        await db.OpenLibraryImportStates.Where(x => x.Id == StateId && x.LeaseId == leaseId)
             .ExecuteUpdateAsync(x => x.SetProperty(s => s.LeaseId, (Guid?)null)
-                .SetProperty(s => s.LeaseUntil, (DateTime?)null), timeout.Token);
+                .SetProperty(s => s.LeaseUntil, (DateTime?)null)
+                .SetProperty(s => s.NextAttempt, retryAt), timeout.Token);
     }
 }

@@ -1,104 +1,57 @@
-using System.Text.Json;
 using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Initialization;
 
-public sealed class OpenLibraryCatalogImporter
+public static class OpenLibraryCatalogImporter
 {
-    public async Task<int> ImportAsync(BookActivityContext db, IReadOnlyList<OpenLibraryEdition> editions,
-        IReadOnlyDictionary<string, JsonElement> works, IReadOnlyDictionary<string, JsonElement> authors,
-        byte[] placeholder, CancellationToken ct, int limit = int.MaxValue)
+    private const string MissingDescription = "Описание отсутствует.";
+
+    public static async Task<(int Added, int Consumed)> ImportPageAsync(BookActivityContext db,
+        IReadOnlyList<OpenLibraryBook?> page, byte[] placeholder, int newBookLimit, CancellationToken ct)
     {
-        var records = await db.OpenLibraryRecords.ToDictionaryAsync(x => x.WorkKey, ct);
-        var titles = (await db.Books.Select(x => x.Title).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var existingAuthors = await db.Authors.ToListAsync(ct);
-        var category = await db.Categories.FirstOrDefaultAsync(x => x.Title == "Книги", ct);
-        var count = 0;
-        foreach (var edition in editions)
+        var candidates = page.OfType<OpenLibraryBook>().ToList();
+        var workKeys = candidates.Select(b => b.WorkKey).ToArray();
+        var editionKeys = candidates.Select(b => b.EditionKey).ToArray();
+        var records = await db.OpenLibraryRecords
+            .Where(r => workKeys.Contains(r.WorkKey) || editionKeys.Contains(r.EditionKey))
+            .ToDictionaryAsync(r => r.WorkKey, ct);
+        var linkedEditions = records.Values.Select(r => r.EditionKey).ToHashSet();
+        var titles = (await db.Books.Select(b => b.Title).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var authors = await db.Authors.ToListAsync(ct);
+        var category = await db.Categories.FirstOrDefaultAsync(c => c.Title == "Книги", ct);
+
+        var consumed = 0;
+        var added = 0;
+        foreach (var candidate in page)
         {
-            if (!works.TryGetValue(edition.WorkKey, out var work) || work.ValueKind != JsonValueKind.Object)
-            {
-                if (!records.ContainsKey(edition.WorkKey))
-                    db.OpenLibrarySkippedWorks.Add(new()
-                    {
-                        WorkKey = edition.WorkKey,
-                        RetryAfter = DateTime.UtcNow.AddDays(1)
-                    });
+            consumed++;
+            if (candidate == null)
                 continue;
-            }
 
-            var description = Description(work);
-            if (records.TryGetValue(edition.WorkKey, out var record))
+            if (records.TryGetValue(candidate.WorkKey, out var record))
             {
-                var existing = await db.Books.FindAsync(new object[] { record.BookId }, ct);
-                if (existing == null)
-                    continue;
-                if (!existing.TitleEditedByAdmin && existing.Title == record.SourceTitle && edition.Title.Length <= 100 &&
-                    (existing.Title == edition.Title || !titles.Contains(edition.Title)))
+                if (record.EditionKey == candidate.EditionKey || (record.EditionKey == null && linkedEditions.Add(candidate.EditionKey)))
                 {
-                    titles.Remove(existing.Title);
-                    existing.Title = edition.Title;
-                    titles.Add(existing.Title);
-                    record.SourceTitle = edition.Title;
-                }
-
-                if (!existing.DescriptionEditedByAdmin)
-                    existing.Description = OpenLibraryDump.Reconcile(existing.Description, record.SourceDescription, description);
-                if (!string.IsNullOrWhiteSpace(description))
-                    record.SourceDescription = description;
-                if (edition.CoverId.HasValue)
-                {
-                    if (!existing.CoverEditedByAdmin)
-                        existing.OpenLibraryCoverId = edition.CoverId;
-                    record.CoverId = edition.CoverId;
+                    var book = await db.Books.FindAsync([record.BookId], ct);
+                    Update(book!, record, candidate, titles);
                 }
 
                 continue;
             }
 
-            if (count >= limit)
-                break;
-            if (edition.Title.Length > 100 || titles.Contains(edition.Title) ||
-                !work.TryGetProperty("authors", out var workAuthors) || workAuthors.ValueKind != JsonValueKind.Array)
-            {
-                db.OpenLibrarySkippedWorks.Add(new()
-                {
-                    WorkKey = edition.WorkKey,
-                    RetryAfter = DateTime.UtcNow.AddDays(1)
-                });
+            if (newBookLimit == 0 || linkedEditions.Contains(candidate.EditionKey) || titles.Contains(candidate.Title))
                 continue;
-            }
 
-            if (workAuthors.EnumerateArray().Any(item =>
-                item.ValueKind == JsonValueKind.Object && item.TryGetProperty("author", out var reference) &&
-                reference.ValueKind == JsonValueKind.Object && reference.TryGetProperty("key", out var key) &&
-                key.ValueKind == JsonValueKind.String && !authors.ContainsKey(key.GetString()!)))
-            {
-                db.OpenLibrarySkippedWorks.Add(new()
-                {
-                    WorkKey = edition.WorkKey,
-                    RetryAfter = DateTime.UtcNow.AddDays(1)
-                });
-                continue;
-            }
-
-            var bookAuthors = FindAuthors(workAuthors, authors, existingAuthors);
+            var bookAuthors = ResolveAuthors(candidate.Authors, authors);
             if (bookAuthors.Count == 0)
-            {
-                db.OpenLibrarySkippedWorks.Add(new()
-                {
-                    WorkKey = edition.WorkKey,
-                    RetryAfter = DateTime.UtcNow.AddDays(1)
-                });
                 continue;
-            }
 
             foreach (var author in bookAuthors.Where(a => db.Entry(a).State == EntityState.Detached))
             {
+                authors.Add(author);
                 db.Authors.Add(author);
-                existingAuthors.Add(author);
             }
 
             if (category == null)
@@ -107,73 +60,76 @@ public sealed class OpenLibraryCatalogImporter
                 db.Categories.Add(category);
             }
 
-            var text = description ?? "Описание отсутствует.";
-            var book = new Book(edition.Title, text, placeholder, bookAuthors.Select(a => new BookAuthor(a)), new BookCategory(category));
-            book.OpenLibraryCoverId = edition.CoverId;
-            db.Books.Add(book);
-            db.OpenLibraryRecords.Add(new OpenLibraryRecord
+            var description = candidate.Description ?? MissingDescription;
+            var imported = new Book(candidate.Title, description, placeholder,
+                bookAuthors.Select(a => new BookAuthor(a)), new BookCategory(category))
             {
-                WorkKey = edition.WorkKey,
-                EditionKey = edition.EditionKey,
-                BookId = book.Id,
-                SourceTitle = edition.Title,
-                SourceDescription = text,
-                CoverId = edition.CoverId
-            });
-            titles.Add(book.Title);
-            count++;
+                OpenLibraryCoverId = candidate.CoverId
+            };
+            var link = new OpenLibraryRecord
+            {
+                BookId = imported.Id,
+                WorkKey = candidate.WorkKey,
+                LastCheckedAt = DateTime.UtcNow,
+                EditionKey = candidate.EditionKey,
+                SourceTitle = candidate.Title,
+                SourceDescription = description,
+                CoverId = candidate.CoverId
+            };
+            db.Books.Add(imported);
+            db.OpenLibraryRecords.Add(link);
+            records.Add(link.WorkKey, link);
+            linkedEditions.Add(link.EditionKey);
+            titles.Add(candidate.Title);
+            added++;
+            if (added == newBookLimit)
+                break;
         }
 
-        await db.SaveChangesAsync(ct);
-        return count;
+        return (added, consumed);
     }
 
-    private static string? Description(JsonElement work)
-    {
-        if (!work.TryGetProperty("description", out var element))
-            return null;
-        if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty("value", out var value))
-            element = value;
-        var text = element.ValueKind == JsonValueKind.String ? element.GetString()?.Trim() : null;
-        return text is { Length: > 0 and <= 5000 } ? text : null;
-    }
-
-    private static List<Author> FindAuthors(JsonElement workAuthors, IReadOnlyDictionary<string, JsonElement> authors,
-        List<Author> existing)
+    private static List<Author> ResolveAuthors(IReadOnlyList<Author> incoming, List<Author> existing)
     {
         var result = new List<Author>();
-        foreach (var item in workAuthors.EnumerateArray())
+        foreach (var author in incoming.DistinctBy(a => a.OpenLibraryAuthorKey))
         {
-            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("author", out var reference) ||
-                reference.ValueKind != JsonValueKind.Object || !reference.TryGetProperty("key", out var key) ||
-                key.ValueKind != JsonValueKind.String || !authors.TryGetValue(key.GetString()!, out var data) ||
-                data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("name", out var name) ||
-                name.ValueKind != JsonValueKind.String)
-                return new List<Author>();
-            var parts = name.GetString()?.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts == null || parts.Length < 2)
-                return new List<Author>();
-            var firstName = string.Join(' ', parts[..^1]);
-            var surname = parts[^1];
-            if (firstName.Length > 50 || surname.Length > 50)
-                return new List<Author>();
-            var authorKey = key.GetString()!;
-            if (authorKey.Length > 64 || !authorKey.StartsWith("/authors/OL", StringComparison.Ordinal))
-                return new List<Author>();
-            var identified = existing.Concat(result).FirstOrDefault(a => a.OpenLibraryAuthorKey == authorKey);
-            if (identified != null)
-            {
-                if (!result.Contains(identified))
-                    result.Add(identified);
-                continue;
-            }
+            var linked = existing.FirstOrDefault(a => a.OpenLibraryAuthorKey == author.OpenLibraryAuthorKey);
+            if (linked == null && existing.Concat(result).Any(a =>
+                string.Equals(a.FirstName, author.FirstName, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(a.Surname, author.Surname, StringComparison.OrdinalIgnoreCase)))
+                return [];
 
-            if (existing.Concat(result).Any(a => string.Equals(a.FirstName, firstName, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(a.Surname, surname, StringComparison.OrdinalIgnoreCase)))
-                return new List<Author>();
-            result.Add(new Author(firstName, surname) { OpenLibraryAuthorKey = authorKey });
+            result.Add(linked ?? author);
         }
 
         return result;
+    }
+
+    private static void Update(Book book, OpenLibraryRecord record, OpenLibraryBook source, HashSet<string> titles)
+    {
+        record.EditionKey ??= source.EditionKey;
+        if (!book.TitleEditedByAdmin && book.Title == record.SourceTitle &&
+            (string.Equals(book.Title, source.Title, StringComparison.OrdinalIgnoreCase) || !titles.Contains(source.Title)))
+        {
+            titles.Remove(book.Title);
+            book.Title = source.Title;
+            record.SourceTitle = source.Title;
+            titles.Add(book.Title);
+        }
+
+        if (source.Description != null)
+        {
+            if (!book.DescriptionEditedByAdmin && book.Description == record.SourceDescription)
+                book.Description = source.Description;
+            record.SourceDescription = source.Description;
+        }
+
+        if (source.CoverId.HasValue)
+        {
+            record.CoverId = source.CoverId;
+            if (!book.CoverEditedByAdmin)
+                book.OpenLibraryCoverId = source.CoverId;
+        }
     }
 }

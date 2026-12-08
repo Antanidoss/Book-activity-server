@@ -4,6 +4,13 @@ namespace BookActivity.Domain.Models;
 
 public sealed class OpenLibraryRecord
 {
+    public const int MaxKeyLength = 64;
+
+    public DateTime? LastCheckedAt
+    {
+        get; set;
+    }
+
     public string WorkKey
     {
         get; set;

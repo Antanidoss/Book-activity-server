@@ -7,6 +7,9 @@ namespace BookActivity.Domain.Models
 {
     public sealed class Book : BaseEntity
     {
+        public const int MaxTitleLength = 100;
+        public const int MaxDescriptionLength = 5000;
+
         public string Title
         {
             get; set;

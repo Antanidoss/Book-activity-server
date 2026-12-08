@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Core;
+using BookActivity.Domain.Core;
 using System;
 using System.Collections.Generic;
 
@@ -6,6 +6,8 @@ namespace BookActivity.Domain.Models
 {
     public sealed class Author : BaseEntity
     {
+        public const int MaxNameLength = 50;
+
         public string FirstName
         {
             get; set;

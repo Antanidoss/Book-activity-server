@@ -20,6 +20,11 @@ public sealed class OpenLibraryImportState
     {
         get; set;
     }
+    public int SearchOffset
+    {
+        get; set;
+    }
+
     public int PendingCount
     {
         get; set;
