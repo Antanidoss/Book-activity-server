@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BookActivity.Api;
 
 public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguration configuration,
-    ILogger<OpenLibraryWorker> logger, IHttpClientFactory clients) : BackgroundService
+    ILogger<OpenLibraryWorker> logger, IHttpClientFactory clients, IHostEnvironment environment) : BackgroundService
 {
     private const int DefaultIntervalDays = 30;
     private const int DefaultBookLimit = 100;
@@ -15,6 +15,8 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
     private const int RefreshBatchSize = 50;
     private static readonly TimeSpan PollInterval = TimeSpan.FromHours(1);
     internal static readonly TimeSpan AttemptTimeout = TimeSpan.FromMinutes(10);
+    private readonly DateTime? developmentStartup = environment.IsDevelopment() ? DateTime.UtcNow : null;
+    private bool hasAcquiredLease;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -52,10 +54,16 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         var ct = deadline.Token;
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
-        var lease = await OpenLibraryLease.AcquireAsync(db, days, ct);
+        var completedSince = DateTime.UtcNow.AddDays(-days);
+        if (developmentStartup > completedSince)
+            completedSince = developmentStartup.Value;
+
+        var startNewBatch = developmentStartup.HasValue && !hasAcquiredLease;
+        var lease = await OpenLibraryLease.AcquireAsync(db, completedSince, startNewBatch, ct);
         if (lease == null)
             return;
 
+        hasAcquiredLease = true;
         DateTime? retryAt = null;
         try
         {

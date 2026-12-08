@@ -9,12 +9,66 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace BookActivity.Domain.Test;
 
 public class OpenLibraryWorkerTests : BaseTest
 {
+    [TestCase("Development", 2)]
+    [TestCase("Production", 1)]
+    [TestCase("Staging", 1)]
+    public async Task RestartStartsAnotherBatchOnlyInDevelopment(string environment, int expectedCount)
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var books = new[] { OpenLibraryImportTests.Document(1, "Первая"), OpenLibraryImportTests.Document(2, "Вторая") };
+            var api = new SearchHandler((q, offset) => q.Contains("edition_key:")
+                ? Page([books[0]], 0, 1)
+                : Page(books.Skip(offset), offset, books.Length));
+            await Worker(services, api, environment: environment).RunAsync(default);
+            var restarted = Worker(services, api, environment: environment);
+            await restarted.RunAsync(default);
+            var requestsAfterRestart = api.Requests;
+            await restarted.RunAsync(default);
+
+            Assert.That(await ((BookActivityContext)database).Books.CountAsync(), Is.EqualTo(expectedCount));
+            Assert.That(api.Requests, Is.EqualTo(requestsAfterRestart));
+        });
+    }
+
+    [Test]
+    public async Task DevelopmentRestartRespectsBackoffAndStartsFullBatchAtSavedOffset()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            db.OpenLibraryImportStates.Add(new()
+            {
+                Id = 1,
+                LastSuccess = DateTime.UtcNow,
+                NextAttempt = DateTime.UtcNow.AddHours(2),
+                PendingCount = 1,
+                SearchOffset = 7
+            });
+            await db.SaveChangesAsync();
+            var api = new SearchHandler((_, offset) =>
+            {
+                Assert.That(offset, Is.EqualTo(7));
+                return Page([OpenLibraryImportTests.Document(1, "Одна"), OpenLibraryImportTests.Document(2, "Другая")], offset, 12);
+            });
+            var worker = Worker(services, api, limit: 2, environment: Environments.Development);
+            await worker.RunAsync(default);
+            Assert.That(api.Requests, Is.Zero);
+            await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.NextAttempt, (DateTime?)null));
+            await worker.RunAsync(default);
+            Assert.That(await db.Books.CountAsync(), Is.EqualTo(2));
+            Assert.That((await db.OpenLibraryImportStates.AsNoTracking().SingleAsync()).SearchOffset, Is.EqualTo(9));
+        });
+    }
+
     [Test]
     public async Task ConcurrentWorkersImportOnlyOnceAndResumeAtFirstUnconsumedRowNextPeriod()
     {
@@ -122,13 +176,14 @@ public class OpenLibraryWorkerTests : BaseTest
             })
         };
 
-    private static OpenLibraryWorker Worker(IServiceProvider services, SearchHandler handler, int limit = 1)
+    private static OpenLibraryWorker Worker(IServiceProvider services, SearchHandler handler, int limit = 1, string environment = "Production")
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
         {
             ["OpenLibrary:BooksPerRun"] = limit.ToString()
         }).Build();
-        return new(services.GetRequiredService<IServiceScopeFactory>(), config, NullLogger<OpenLibraryWorker>.Instance, handler);
+        var host = Mock.Of<IHostEnvironment>(e => e.EnvironmentName == environment);
+        return new(services.GetRequiredService<IServiceScopeFactory>(), config, NullLogger<OpenLibraryWorker>.Instance, handler, host);
     }
 
     private sealed class SearchHandler(Func<string, int, HttpResponseMessage> respond) : HttpMessageHandler, IHttpClientFactory

@@ -10,13 +10,13 @@ internal static class OpenLibraryLease
     private static readonly TimeSpan LeaseGrace = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromSeconds(30);
 
-    public static async Task<Guid?> AcquireAsync(BookActivityContext db, int days, CancellationToken ct)
+    public static async Task<Guid?> AcquireAsync(BookActivityContext db, DateTime completedSince, bool startNewBatch, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.AcquireLockAsync(LockName, ct);
         var state = await db.OpenLibraryImportStates.SingleOrDefaultAsync(x => x.Id == StateId, ct);
         var now = DateTime.UtcNow;
-        if (state != null && (state.LeaseUntil > now || state.NextAttempt > now || state.LastSuccess.AddDays(days) > now))
+        if (state != null && (state.LeaseUntil > now || state.NextAttempt > now || state.LastSuccess > completedSince))
             return null;
         if (state == null)
         {
@@ -27,6 +27,9 @@ internal static class OpenLibraryLease
             };
             db.OpenLibraryImportStates.Add(state);
         }
+
+        if (startNewBatch)
+            state.PendingCount = 0;
 
         state.LeaseId = Guid.NewGuid();
         state.LeaseUntil = now + OpenLibraryWorker.AttemptTimeout + LeaseGrace;
