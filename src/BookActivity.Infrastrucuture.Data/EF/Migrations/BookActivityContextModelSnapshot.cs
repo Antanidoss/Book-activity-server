@@ -576,6 +576,18 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<DateTime>("LastSuccess")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("LeaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("NextAttempt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PendingCount")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.ToTable("open_library_import_states");
@@ -620,6 +632,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<string>("WorkKey")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("RetryAfter")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("WorkKey");
 

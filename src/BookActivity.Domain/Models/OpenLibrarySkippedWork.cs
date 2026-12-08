@@ -6,4 +6,8 @@ public sealed class OpenLibrarySkippedWork
     {
         get; set;
     }
+    public System.DateTime? RetryAfter
+    {
+        get; set;
+    }
 }

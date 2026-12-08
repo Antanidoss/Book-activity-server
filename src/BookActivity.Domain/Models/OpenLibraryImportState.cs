@@ -12,4 +12,20 @@ public sealed class OpenLibraryImportState
     {
         get; set;
     }
+    public Guid? LeaseId
+    {
+        get; set;
+    }
+    public DateTime? LeaseUntil
+    {
+        get; set;
+    }
+    public int PendingCount
+    {
+        get; set;
+    }
+    public DateTime? NextAttempt
+    {
+        get; set;
+    }
 }

@@ -14,8 +14,11 @@ public static class OpenLibraryDump
     {
         using var reader = new StreamReader(input, leaveOpen: true);
         var result = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        while (result.Count < keys.Count && await reader.ReadLineAsync(cancellationToken) is { } line)
+        while (result.Count < keys.Count)
         {
+            var line = await reader.ReadLineAsync(cancellationToken);
+            if (line == null)
+                break;
             var columns = line.Split('\t', 5);
             if (columns.Length != 5 || !keys.Contains(columns[1]))
                 continue;
@@ -36,8 +39,11 @@ public static class OpenLibraryDump
         var works = new HashSet<string>(StringComparer.Ordinal);
         var pending = knownEditions == null ? new Dictionary<string, string>() : new Dictionary<string, string>(knownEditions);
         var newCount = 0;
-        while ((newCount < limit || pending.Count > 0) && await reader.ReadLineAsync(cancellationToken) is { } line)
+        while (newCount < limit || pending.Count > 0)
         {
+            var line = await reader.ReadLineAsync(cancellationToken);
+            if (line == null)
+                break;
             var columns = line.Split('\t', 5);
             if (columns.Length != 5 || columns[0] != "/type/edition" ||
                 columns[1].Length > 64 || !columns[1].StartsWith("/books/OL", StringComparison.Ordinal))

@@ -9,6 +9,21 @@ namespace BookActivity.Domain.Test;
 public class OpenLibraryImportTests : BaseTest
 {
     [Test]
+    public async Task MissingWorkIsNotPermanentlySkipped()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            await new OpenLibraryCatalogImporter().ImportAsync(db,
+                new[] { new OpenLibraryEdition("/works/OL1W", "/books/OL1M", "Книга") },
+                new Dictionary<string, JsonElement>(), new Dictionary<string, JsonElement>(),
+                new byte[] { 1 }, CancellationToken.None);
+            var skipped = await db.OpenLibrarySkippedWorks.SingleAsync();
+            Assert.That(skipped.RetryAfter, Is.GreaterThan(DateTime.UtcNow));
+        });
+    }
+
+    [Test]
     public async Task ImportsAllAuthorsAndReusesTheirSourceIdentifiers()
     {
         await WithServicesAsync(async (_, database) =>

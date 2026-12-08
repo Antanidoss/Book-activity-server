@@ -23,7 +23,8 @@ public sealed class OpenLibraryCatalogImporter
                 if (!records.ContainsKey(edition.WorkKey))
                     db.OpenLibrarySkippedWorks.Add(new()
                     {
-                        WorkKey = edition.WorkKey
+                        WorkKey = edition.WorkKey,
+                        RetryAfter = DateTime.UtcNow.AddDays(1)
                     });
                 continue;
             }
@@ -64,7 +65,21 @@ public sealed class OpenLibraryCatalogImporter
             {
                 db.OpenLibrarySkippedWorks.Add(new()
                 {
-                    WorkKey = edition.WorkKey
+                    WorkKey = edition.WorkKey,
+                    RetryAfter = DateTime.UtcNow.AddDays(1)
+                });
+                continue;
+            }
+
+            if (workAuthors.EnumerateArray().Any(item =>
+                item.ValueKind == JsonValueKind.Object && item.TryGetProperty("author", out var reference) &&
+                reference.ValueKind == JsonValueKind.Object && reference.TryGetProperty("key", out var key) &&
+                key.ValueKind == JsonValueKind.String && !authors.ContainsKey(key.GetString()!)))
+            {
+                db.OpenLibrarySkippedWorks.Add(new()
+                {
+                    WorkKey = edition.WorkKey,
+                    RetryAfter = DateTime.UtcNow.AddDays(1)
                 });
                 continue;
             }
@@ -74,7 +89,8 @@ public sealed class OpenLibraryCatalogImporter
             {
                 db.OpenLibrarySkippedWorks.Add(new()
                 {
-                    WorkKey = edition.WorkKey
+                    WorkKey = edition.WorkKey,
+                    RetryAfter = DateTime.UtcNow.AddDays(1)
                 });
                 continue;
             }
