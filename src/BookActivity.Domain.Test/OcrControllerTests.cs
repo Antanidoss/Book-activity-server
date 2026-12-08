@@ -70,7 +70,7 @@ public class OcrControllerTests
             {
                 services.Replace(ServiceDescriptor.Singleton(mediator.Object));
                 foreach (var service in services.Where(s => s.ServiceType == typeof(IHostedService) &&
-                    (s.ImplementationType?.Name == "DatabaseInitializationService" || s.ImplementationType?.Name == "OutboxWorker")).ToArray())
+                    (s.ImplementationType?.Name == "DatabaseInitializationService" || s.ImplementationType?.Name == "OutboxWorker" || s.ImplementationType?.Name == "OpenLibraryWorker")).ToArray())
                     services.Remove(service);
             }).Build();
         await host.StartAsync();

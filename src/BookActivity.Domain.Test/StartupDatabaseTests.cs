@@ -22,6 +22,7 @@ public class StartupDatabaseTests
         };
         var settings = new Dictionary<string, string>
         {
+            ["OpenLibrary:Enabled"] = "false",
             ["ConnectionStrings:PostgresSQL"] = connection.ConnectionString,
             ["ProductionAccounts:Admin:Email"] = "admin@example.test",
             ["ProductionAccounts:Admin:Password"] = "admin-password-123",
@@ -64,6 +65,7 @@ public class StartupDatabaseTests
             .UseEnvironment("Development")
             .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string>
             {
+                ["OpenLibrary:Enabled"] = "false",
                 ["ConnectionStrings:PostgresSQL"] = connection.ConnectionString,
                 ["urls"] = "http://127.0.0.1:0"
             })).Build();
@@ -97,6 +99,7 @@ public class StartupDatabaseTests
             .UseEnvironment("Development")
             .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string>
             {
+                ["OpenLibrary:Enabled"] = "false",
                 ["ConnectionStrings:PostgresSQL"] = connection.ConnectionString,
                 ["SeedDemoUsers"] = "false",
                 ["DataProtectionKeyPath"] = keyPath,
@@ -124,6 +127,7 @@ public class StartupDatabaseTests
                 .UseEnvironment("Development")
                 .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string>
                 {
+                    ["OpenLibrary:Enabled"] = "false",
                     ["ConnectionStrings:PostgresSQL"] = connection.ConnectionString,
                     ["DataProtectionKeyPath"] = keyPath,
                     ["urls"] = "http://127.0.0.1:0"

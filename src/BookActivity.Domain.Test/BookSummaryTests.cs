@@ -17,6 +17,7 @@ public class BookSummaryTests : BaseTest
             var author = await DbDataCreator.CreateAuthorAsync(db);
             var category = await DbDataCreator.CreateCategoryAsync(db);
             var first = await DbDataCreator.CreateBookAsync(db, title: "First", authorIds: new[] { author.Id }, categoryIds: new[] { category.Id });
+            first.OpenLibraryCoverId = 123;
             var second = await DbDataCreator.CreateBookAsync(db, title: "Second", authorIds: new[] { author.Id }, categoryIds: new[] { category.Id });
             var other = new AppUser("other", "other@example.com");
             db.Users.Add(other);
@@ -25,7 +26,7 @@ public class BookSummaryTests : BaseTest
             db.BookOpinions.Add(new BookOpinion(5, "two", other.Id, first.Id));
             await db.SaveChangesAsync();
             var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
-            var response = await executor.ExecuteAsync($"{{ books(take: 10) {{ items {{ id averageRating bookOpinionsCount isActiveBook hasOpinion hasOther: hasOpinion(userId: \"{other.Id}\") }} }} }}");
+            var response = await executor.ExecuteAsync($"{{ books(take: 10) {{ items {{ id openLibraryCoverId averageRating bookOpinionsCount isActiveBook hasOpinion hasOther: hasOpinion(userId: \"{other.Id}\") }} }} }}");
             using var json = JsonDocument.Parse(response.ToJson());
             Assert.That(json.RootElement.TryGetProperty("errors", out _), Is.False, response.ToJson());
             var books = json.RootElement.GetProperty("data").GetProperty("books").GetProperty("items").EnumerateArray().ToArray();
@@ -33,6 +34,7 @@ public class BookSummaryTests : BaseTest
             var b = books.Single(b => b.GetProperty("id").GetGuid() == second.Id);
             Assert.Multiple(() =>
             {
+                Assert.That(a.GetProperty("openLibraryCoverId").GetInt32(), Is.EqualTo(123));
                 Assert.That(a.GetProperty("averageRating").GetSingle(), Is.EqualTo(4));
                 Assert.That(a.GetProperty("bookOpinionsCount").GetInt32(), Is.EqualTo(2));
                 Assert.That(a.GetProperty("isActiveBook").GetBoolean(), Is.True);

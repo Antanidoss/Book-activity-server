@@ -28,6 +28,22 @@ namespace BookActivity.Domain.Models
         {
             get; set;
         }
+        public int? OpenLibraryCoverId
+        {
+            get; set;
+        }
+        public bool CoverEditedByAdmin
+        {
+            get; set;
+        }
+        public bool TitleEditedByAdmin
+        {
+            get; set;
+        }
+        public bool DescriptionEditedByAdmin
+        {
+            get; set;
+        }
         public ICollection<ActiveBook> ActiveBooks
         {
             get; init;

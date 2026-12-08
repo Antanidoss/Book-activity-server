@@ -87,11 +87,25 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
             if (request.Isbn != null)
                 book.Isbn = string.IsNullOrWhiteSpace(request.Isbn) ? null : request.Isbn.Trim();
             if (!string.IsNullOrEmpty(request.Title))
+            {
+                if (request.Title != book.Title)
+                    book.TitleEditedByAdmin = true;
                 book.Title = request.Title;
+            }
+
             if (!string.IsNullOrEmpty(request.Description))
+            {
+                if (request.Description != book.Description)
+                    book.DescriptionEditedByAdmin = true;
                 book.Description = request.Description;
+            }
+
             if (request.ImageData != null && request.ImageData.Any())
+            {
                 book.ImageData = request.ImageData;
+                book.OpenLibraryCoverId = null;
+                book.CoverEditedByAdmin = true;
+            }
 
             book.AddDomainEvent(new UpdateBookEvent(book.Id, book.Title, book.Description, request.AuthorIds,
                 request.UserId));

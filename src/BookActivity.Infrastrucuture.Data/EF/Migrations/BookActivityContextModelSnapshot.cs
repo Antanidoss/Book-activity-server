@@ -184,6 +184,10 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<string>("OpenLibraryAuthorKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("Surname")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -197,6 +201,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OpenLibraryAuthorKey")
+                        .IsUnique();
+
                     b.ToTable("authors");
                 });
 
@@ -206,10 +213,16 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("CoverEditedByAdmin")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(5000)
                         .HasColumnType("character varying(5000)");
+
+                    b.Property<bool>("DescriptionEditedByAdmin")
+                        .HasColumnType("boolean");
 
                     b.Property<byte[]>("ImageData")
                         .IsRequired()
@@ -218,6 +231,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<string>("Isbn")
                         .HasMaxLength(17)
                         .HasColumnType("character varying(17)");
+
+                    b.Property<int?>("OpenLibraryCoverId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("TimeOfCreation")
                         .HasColumnType("timestamp with time zone");
@@ -229,6 +245,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("TitleEditedByAdmin")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -544,6 +563,67 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasIndex("ToUserId");
 
                     b.ToTable("notifications");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.OpenLibraryImportState", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("LastSuccess")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("open_library_import_states");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.OpenLibraryRecord", b =>
+                {
+                    b.Property<string>("WorkKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("BookId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("CoverId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EditionKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SourceDescription")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)");
+
+                    b.Property<string>("SourceTitle")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("WorkKey");
+
+                    b.HasIndex("BookId")
+                        .IsUnique();
+
+                    b.ToTable("open_library_records");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.OpenLibrarySkippedWork", b =>
+                {
+                    b.Property<string>("WorkKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("WorkKey");
+
+                    b.ToTable("open_library_skipped_works");
                 });
 
             modelBuilder.Entity("BookActivity.Domain.Models.OutboxMessage", b =>
@@ -1087,6 +1167,15 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Navigation("FromUser");
 
                     b.Navigation("ToUser");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.OpenLibraryRecord", b =>
+                {
+                    b.HasOne("BookActivity.Domain.Models.Book", null)
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BookActivity.Domain.Models.Post", b =>

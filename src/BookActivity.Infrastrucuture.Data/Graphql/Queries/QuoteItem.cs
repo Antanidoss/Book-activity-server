@@ -32,6 +32,10 @@ public sealed class QuoteItem
     }
 
     public string BookImageDataBase64 => BookImageData == null ? null : Convert.ToBase64String(BookImageData);
+    public int? BookOpenLibraryCoverId
+    {
+        get; set;
+    }
 
     public Guid UserId
     {

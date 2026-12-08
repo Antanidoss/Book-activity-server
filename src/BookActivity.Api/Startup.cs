@@ -44,6 +44,8 @@ namespace BookActivity.Api
 
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly()));
             services.ConfigureModules(Configuration);
+            services.AddHttpClient();
+            services.AddHostedService<OpenLibraryWorker>();
             services.AddCors();
             services.AddSignalR();
             services.AddLogging();

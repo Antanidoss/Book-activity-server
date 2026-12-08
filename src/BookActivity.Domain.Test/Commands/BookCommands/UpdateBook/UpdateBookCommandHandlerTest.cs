@@ -14,6 +14,34 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.UpdateBook
         const string _newDescription = "New description";
 
         [Test]
+        public async Task ReplacingCoverDisablesOpenLibraryCover()
+        {
+            await WithServicesAsync(async (services, db) =>
+            {
+                var book = await DbDataCreator.CreateBookAsync(db);
+                book.OpenLibraryCoverId = 123;
+                await db.SaveChangesAsync();
+                var handler = services.GetRequiredService<IRequestHandler<UpdateBookCommand, ValidationResult>>();
+                var result = await handler.Handle(new UpdateBookCommand
+                {
+                    BookId = book.Id,
+                    UserId = _currentUser.Id,
+                    Title = book.Title,
+                    Description = book.Description,
+                    ImageData = new byte[] { 1, 2, 3 }
+                }, default);
+                Assert.That(result.IsValid, Is.True);
+                db.ClearChangeTracker();
+                var saved = await db.Books.SingleAsync(b => b.Id == book.Id);
+                Assert.That(saved.OpenLibraryCoverId, Is.Null);
+                Assert.That(saved.CoverEditedByAdmin, Is.True);
+                Assert.That(saved.TitleEditedByAdmin, Is.False);
+                Assert.That(saved.DescriptionEditedByAdmin, Is.False);
+                Assert.That(saved.ImageData, Is.EqualTo(new byte[] { 1, 2, 3 }));
+            });
+        }
+
+        [Test]
         public async Task UpdateBook_ReplacesAuthorsAndCategories_AndRejectsInvalidIds()
         {
             await WithServicesAsync(async (services, db) =>

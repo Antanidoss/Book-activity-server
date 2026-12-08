@@ -22,8 +22,8 @@ internal static class FeedPresentation
             .Select(p => new { p.PostId, p.BookId }).ToListAsync(ct);
         var bookIds = links.Select(p => p.BookId).Concat(items.Where(i => i.BookId.HasValue).Select(i => i.BookId.Value)).Distinct().ToArray();
         var books = await db.Books.AsNoTracking().Where(b => bookIds.Contains(b.Id))
-            .Select(b => new { b.Id, b.Title, b.ImageData }).ToListAsync(ct);
-        var byId = books.ToDictionary(b => b.Id, b => new FeedBook(b.Id, b.Title, b.ImageData == null ? null : Convert.ToBase64String(b.ImageData)));
+            .Select(b => new { b.Id, b.Title, b.ImageData, b.OpenLibraryCoverId }).ToListAsync(ct);
+        var byId = books.ToDictionary(b => b.Id, b => new FeedBook(b.Id, b.Title, b.ImageData == null ? null : Convert.ToBase64String(b.ImageData), b.OpenLibraryCoverId));
         var byUser = avatars.ToDictionary(a => a.Id, a => a.AvatarImage == null ? null : Convert.ToBase64String(a.AvatarImage));
         foreach (var item in items)
         {

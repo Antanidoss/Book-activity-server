@@ -14,6 +14,10 @@ namespace BookActivity.Domain.Models
         {
             get; set;
         }
+        public string OpenLibraryAuthorKey
+        {
+            get; set;
+        }
         public ICollection<BookAuthor> BookAuthors
         {
             get; set;

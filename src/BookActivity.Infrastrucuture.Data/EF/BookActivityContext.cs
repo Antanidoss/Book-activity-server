@@ -68,6 +68,18 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             get; set;
         }
+        public DbSet<OpenLibraryRecord> OpenLibraryRecords
+        {
+            get; set;
+        }
+        public DbSet<OpenLibraryImportState> OpenLibraryImportStates
+        {
+            get; set;
+        }
+        public DbSet<OpenLibrarySkippedWork> OpenLibrarySkippedWorks
+        {
+            get; set;
+        }
         public DbSet<ReaderFile> ReaderFiles
         {
             get; set;
@@ -177,6 +189,17 @@ namespace BookActivity.Infrastructure.Data.EF
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            builder.Entity<OpenLibraryRecord>().HasKey(x => x.WorkKey);
+            builder.Entity<OpenLibraryRecord>().Property(x => x.WorkKey).HasMaxLength(64);
+            builder.Entity<OpenLibraryRecord>().Property(x => x.EditionKey).HasMaxLength(64);
+            builder.Entity<OpenLibraryRecord>().HasIndex(x => x.BookId).IsUnique();
+            builder.Entity<OpenLibraryRecord>().HasOne<Book>().WithMany().HasForeignKey(x => x.BookId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<OpenLibraryRecord>().Property(x => x.SourceTitle).HasMaxLength(100).IsRequired();
+            builder.Entity<OpenLibraryRecord>().Property(x => x.SourceDescription).HasMaxLength(5000).IsRequired();
+            builder.Entity<OpenLibraryImportState>().HasKey(x => x.Id);
+            builder.Entity<OpenLibrarySkippedWork>().HasKey(x => x.WorkKey);
+            builder.Entity<OpenLibrarySkippedWork>().Property(x => x.WorkKey).HasMaxLength(64);
             builder.Entity<PostCommentLike>().HasKey(l => new { l.CommentId, l.UserId });
             builder.Entity<PostCommentLike>().HasOne<PostComment>().WithMany().HasForeignKey(l => l.CommentId)
                 .OnDelete(DeleteBehavior.Cascade);

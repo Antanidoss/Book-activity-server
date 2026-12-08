@@ -72,6 +72,8 @@ API пишет события в stdout и в `logs/log-<дата>.txt`. На Re
 
 The initial catalog is stored as JSON and cover files in `src/BookActivity.Initialization/SeedData/` and is included in build/publish output. New databases load it automatically. To add records to an existing database, run `dotnet run --project src/BookActivity.Api --no-launch-profile -- --import-catalog ./src/BookActivity.Initialization/SeedData` with the usual database configuration. Existing records are preserved. See [catalog import instructions](docs/catalog-import.md) for the format, image storage and reconciliation of older databases.
 
+The background Open Library import is enabled in Production and Development. Configure its interval and batch size through `OpenLibrary__IntervalDays` and `OpenLibrary__BooksPerRun`; set `OpenLibrary__Enabled` to override the default. Details and data-use limitations are in the [catalog import instructions](docs/catalog-import.md).
+
 ## Test execution
 
 Run `dotnet test BookActivity.sln` with PostgreSQL running. The defaults are in `src/BookActivity.Common.Test/appsettings.json`; override them with the `ConnectionStrings__PostgresSQL` environment variable when needed. The PostgreSQL user needs permission to create and drop databases.
