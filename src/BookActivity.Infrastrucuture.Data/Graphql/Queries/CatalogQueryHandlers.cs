@@ -19,7 +19,18 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
     {
         var books = context.Books.AsQueryable();
         if (request.MinimumRating != BookOpinion.GradeMin || request.MaximumRating != BookOpinion.GradeMax)
+        {
             books = books.Where(new BookByRatingRange(request.MinimumRating, request.MaximumRating));
+        }
+
+        books = request.Sort switch
+        {
+            CatalogBookSort.Newest => books.OrderByDescending(b => b.TimeOfCreation).ThenBy(b => b.Id),
+            CatalogBookSort.Oldest => books.OrderBy(b => b.TimeOfCreation).ThenBy(b => b.Id),
+            CatalogBookSort.Popular => books.OrderByDescending(b => b.ActiveBooks.Select(a => a.UserId).Distinct().Count())
+                .ThenByDescending(b => b.TimeOfCreation).ThenBy(b => b.Id),
+            _ => books
+        };
 
         return Task.FromResult(books);
     }
