@@ -14,7 +14,9 @@ public sealed record OpenLibraryBook(string WorkKey, string EditionKey, string T
 
         var russianLetters = 0;
         var otherLetters = 0;
-        foreach (var letter in text)
+        // Open Library descriptions can contain long links to related works in any language.
+        var prose = Regex.Replace(text, @"https?://[^\s)\]]+", string.Empty, RegexOptions.IgnoreCase);
+        foreach (var letter in prose)
         {
             if (letter is >= 'А' and <= 'я' or 'Ё' or 'ё')
                 russianLetters++;
