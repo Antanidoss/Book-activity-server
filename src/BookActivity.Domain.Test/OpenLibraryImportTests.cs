@@ -38,7 +38,7 @@ public class OpenLibraryImportTests : BaseTest
     }
 
     [Test]
-    public async Task RefreshesSameEditionAndPreservesEditorialFields()
+    public async Task RefreshesSameEditionAndOverwritesEditorialTitle()
     {
         await WithServicesAsync(async (_, database) =>
         {
@@ -55,8 +55,6 @@ public class OpenLibraryImportTests : BaseTest
             await db.SaveChangesAsync();
             Assert.That(book.Title, Is.EqualTo("Новое название"));
             Assert.That(book.OpenLibraryCoverId, Is.EqualTo(22));
-            book.TitleEditedByAdmin = true;
-            book.CoverEditedByAdmin = true;
             book.OpenLibraryCoverId = null;
             book.Title = "Редакторское название";
             await db.SaveChangesAsync();
@@ -65,13 +63,47 @@ public class OpenLibraryImportTests : BaseTest
             db.ChangeTracker.Clear();
             var saved = await db.Books.SingleAsync();
             Assert.That(saved.Description, Is.EqualTo("Описание из предыдущего импорта"));
-            Assert.That(saved.Title, Is.EqualTo("Редакторское название"));
-            Assert.That(saved.OpenLibraryCoverId, Is.Null);
+            Assert.That(saved.Title, Is.EqualTo("Книга"));
+            Assert.That(saved.OpenLibraryCoverId, Is.EqualTo(11));
         });
     }
 
     [Test]
-    public async Task MapsSubjectsAndPreservesEditorialCategoriesDuringRefresh()
+    public async Task RefreshPreservesEditsUntilSourceChangesAndRetainsEditorId()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var source = Document(1, "Книга").ToBook()!;
+            source.Description = "Исходное описание";
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [source], [1], 1, default);
+            await db.SaveChangesAsync();
+            var book = await db.Books.SingleAsync();
+            var editorId = Guid.NewGuid();
+            book.Title = "Название редактора";
+            book.Description = "Описание редактора";
+            book.LastEditedByAdminId = editorId;
+            await db.SaveChangesAsync();
+
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [source], [1], 0, default);
+            await db.SaveChangesAsync();
+            Assert.That(book.Title, Is.EqualTo("Название редактора"));
+            Assert.That(book.Description, Is.EqualTo("Описание редактора"));
+
+            var changed = Document(1, "Новое название").ToBook()!;
+            changed.Description = "Новое описание";
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [changed], [1], 0, default);
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            book = await db.Books.SingleAsync();
+            Assert.That(book.Title, Is.EqualTo("Новое название"));
+            Assert.That(book.Description, Is.EqualTo("Новое описание"));
+            Assert.That(book.LastEditedByAdminId, Is.EqualTo(editorId));
+        });
+    }
+
+    [Test]
+    public async Task MapsSubjectsAndRefreshesEditorialCategoriesWhenSourceChanges()
     {
         await WithServicesAsync(async (_, database) =>
         {
@@ -125,6 +157,8 @@ public class OpenLibraryImportTests : BaseTest
             db.Add(new BookCategory(fantasy.Id) { BookId = book.Id });
             await db.SaveChangesAsync();
             db.ChangeTracker.Clear();
+            await Import(0, second);
+            Assert.That(await Titles("Вторая"), Is.EquivalentTo(new[] { "Fantasy", "Детективы" }));
             await Import(0, second with
             {
                 Subjects = ["Science fiction"]
@@ -132,7 +166,7 @@ public class OpenLibraryImportTests : BaseTest
             {
                 Subjects = ["Science fiction"]
             });
-            Assert.That(await Titles("Вторая"), Is.EquivalentTo(new[] { "Fantasy", "Детективы" }));
+            Assert.That(await Titles("Вторая"), Is.EqualTo(new[] { "Научная фантастика" }));
             Assert.That(await Titles("Первая"), Is.EqualTo(new[] { "Научная фантастика" }));
         });
     }
@@ -190,9 +224,15 @@ public class OpenLibraryImportTests : BaseTest
             await db.SaveChangesAsync();
             var book = await db.Books.SingleAsync();
             book.Description = "Описание отсутствует.";
-            book.CoverEditedByAdmin = editedCover;
             if (editedCover)
+            {
                 book.ImageData = [9];
+                book.OpenLibraryCoverId = null;
+                await db.SaveChangesAsync();
+                await OpenLibraryCatalogImporter.ImportPageAsync(db, [source], [1], 0, default);
+                Assert.That(book.ImageData, Is.EqualTo(new byte[] { 9 }));
+                Assert.That(book.OpenLibraryCoverId, Is.Null);
+            }
             await db.SaveChangesAsync();
 
             var refreshed = Document(1, "Книга").ToBook()!;
@@ -203,8 +243,8 @@ public class OpenLibraryImportTests : BaseTest
             var saved = await db.Books.SingleAsync();
             Assert.That((await db.OpenLibraryRecords.SingleAsync()).CoverId, Is.Null);
             Assert.That(saved.Description, Is.EqualTo(refreshed.Description));
-            Assert.That(saved.ImageData, Is.EqualTo(editedCover ? new byte[] { 9 } : new byte[] { 1 }));
-            Assert.That(saved.OpenLibraryCoverId, Is.EqualTo(editedCover ? 42 : (int?)null));
+            Assert.That(saved.ImageData, Is.EqualTo(new byte[] { 1 }));
+            Assert.That(saved.OpenLibraryCoverId, Is.Null);
         });
     }
 
@@ -230,18 +270,17 @@ public class OpenLibraryImportTests : BaseTest
             var record = await db.OpenLibraryRecords.SingleAsync();
             var book = await db.Books.SingleAsync();
             record.SourceDescription = previous;
-            book.Description = previous;
-            book.DescriptionEditedByAdmin = edited;
+            book.Description = edited ? "Редакторское описание" : previous;
             await db.SaveChangesAsync();
             await OpenLibraryCatalogImporter.ImportPageAsync(db, [source], [1], 0, default);
             await db.SaveChangesAsync();
-            Assert.That(book.Description, Is.EqualTo(expected));
+            Assert.That(book.Description, Is.EqualTo(edited ? "Редакторское описание" : expected));
             Assert.That(record.SourceDescription, Is.EqualTo(previous));
 
             source.Description = "Новая аннотация издания.";
             await OpenLibraryCatalogImporter.ImportPageAsync(db, [source], [1], 0, default);
             await db.SaveChangesAsync();
-            Assert.That(book.Description, Is.EqualTo(edited ? previous : source.Description));
+            Assert.That(book.Description, Is.EqualTo(source.Description));
         });
     }
 }

@@ -35,11 +35,19 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.UpdateBook
                 db.ClearChangeTracker();
                 var saved = await db.Books.SingleAsync(b => b.Id == book.Id);
                 Assert.That(saved.OpenLibraryCoverId, Is.Null);
-                Assert.That(saved.CoverEditedByAdmin, Is.True);
-                Assert.That(saved.TitleEditedByAdmin, Is.False);
-                Assert.That(saved.DescriptionEditedByAdmin, Is.False);
+                Assert.That(saved.LastEditedByAdminId, Is.EqualTo(_currentUser.Id));
                 Assert.That(saved.IsDescriptionMachineTranslated, Is.True);
                 Assert.That(saved.ImageData, Is.EqualTo(new byte[] { 1, 2, 3 }));
+                await handler.Handle(new UpdateBookCommand
+                {
+                    BookId = book.Id,
+                    UserId = Guid.NewGuid(),
+                    Title = saved.Title,
+                    Description = saved.Description
+                }, default);
+                db.ClearChangeTracker();
+                saved = await db.Books.SingleAsync(b => b.Id == book.Id);
+                Assert.That(saved.LastEditedByAdminId, Is.EqualTo(_currentUser.Id));
             });
         }
 

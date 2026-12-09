@@ -13,9 +13,6 @@ public static class OpenLibraryCatalogImporter
     public static bool IsMissingDescription(string text) =>
         text is MissingDescription or LegacyMissingDescription;
 
-    public static bool CanUpdateDescription(bool editedByAdmin, string current, string previous) =>
-        !editedByAdmin && (current == previous || IsMissingDescription(current));
-
     public static async Task<(int Added, int Consumed)> ImportPageAsync(BookActivityContext db,
         IReadOnlyList<OpenLibraryBook?> page, byte[] placeholder, int newBookLimit, CancellationToken ct)
     {
@@ -46,7 +43,7 @@ public static class OpenLibraryCatalogImporter
                 if (record.EditionKey == candidate.EditionKey || (record.EditionKey == null && linkedEditions.Add(candidate.EditionKey)))
                 {
                     var book = books[record.BookId];
-                    Update(book, record, candidate, titles);
+                    Update(book, record, candidate, titles, placeholder);
                     categories.Refresh(book, record, candidate.Categories);
                 }
 
@@ -155,10 +152,10 @@ public static class OpenLibraryCatalogImporter
         return result;
     }
 
-    private static void Update(Book book, OpenLibraryRecord record, OpenLibraryBook source, HashSet<string> titles)
+    private static void Update(Book book, OpenLibraryRecord record, OpenLibraryBook source, HashSet<string> titles, byte[] placeholder)
     {
         record.EditionKey ??= source.EditionKey;
-        if (!book.TitleEditedByAdmin && book.Title == record.SourceTitle &&
+        if (record.SourceTitle != source.Title &&
             (string.Equals(book.Title, source.Title, StringComparison.OrdinalIgnoreCase) || !titles.Contains(source.Title)))
         {
             titles.Remove(book.Title);
@@ -167,10 +164,9 @@ public static class OpenLibraryCatalogImporter
             titles.Add(book.Title);
         }
 
-        var canUpdateDescription = CanUpdateDescription(book.DescriptionEditedByAdmin, book.Description, record.SourceDescription);
         if (source.Description != null)
         {
-            if (canUpdateDescription)
+            if (record.SourceDescription != source.Description || record.TranslationOriginal != source.ForeignDescription)
             {
                 book.Description = source.Description;
                 book.IsDescriptionMachineTranslated = source.ForeignDescription != null;
@@ -179,15 +175,19 @@ public static class OpenLibraryCatalogImporter
             record.SourceDescription = source.Description;
             record.TranslationOriginal = source.ForeignDescription;
         }
-        else if (canUpdateDescription && (record.SourceDescription == LegacyMissingDescription ||
-            !OpenLibraryBook.HasRussianDescription(record.SourceDescription)))
+        else if ((book.Description == record.SourceDescription || IsMissingDescription(book.Description)) &&
+            (record.SourceDescription == LegacyMissingDescription ||
+             !OpenLibraryBook.HasRussianDescription(record.SourceDescription)))
         {
             book.Description = MissingDescription;
             book.IsDescriptionMachineTranslated = false;
         }
 
-        record.CoverId = source.CoverId;
-        if (!book.CoverEditedByAdmin)
+        if (record.CoverId != source.CoverId)
+        {
             book.OpenLibraryCoverId = source.CoverId;
+            book.ImageData = placeholder;
+            record.CoverId = source.CoverId;
+        }
     }
 }

@@ -213,16 +213,10 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<bool>("CoverEditedByAdmin")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(5000)
                         .HasColumnType("character varying(5000)");
-
-                    b.Property<bool>("DescriptionEditedByAdmin")
-                        .HasColumnType("boolean");
 
                     b.Property<byte[]>("ImageData")
                         .IsRequired()
@@ -234,6 +228,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<string>("Isbn")
                         .HasMaxLength(17)
                         .HasColumnType("character varying(17)");
+
+                    b.Property<Guid?>("LastEditedByAdminId")
+                        .HasColumnType("uuid");
 
                     b.Property<int?>("OpenLibraryCoverId")
                         .HasColumnType("integer");
@@ -248,9 +245,6 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
-
-                    b.Property<bool>("TitleEditedByAdmin")
-                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 

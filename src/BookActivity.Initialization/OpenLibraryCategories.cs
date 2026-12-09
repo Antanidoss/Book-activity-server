@@ -5,8 +5,6 @@ namespace BookActivity.Initialization;
 
 internal sealed class OpenLibraryCategories(BookActivityContext db, List<Category> categories)
 {
-    private const string LegacyCategory = "Книги";
-
     private Category Resolve(string title)
     {
         Category? Find(string? name) => categories.FirstOrDefault(c =>
@@ -27,16 +25,15 @@ internal sealed class OpenLibraryCategories(BookActivityContext db, List<Categor
 
     public void Refresh(Book book, OpenLibraryRecord record, IReadOnlyList<string> titles)
     {
-        var current = book.BookCategories;
-        // Old imports owned exactly one link to «Книги». Other legacy sets may be editorial.
-        var owned = record.SourceCategoryIds == null
-            ? current.Count == 1 && current.Single().Category.Title == LegacyCategory
-            : current.Select(c => c.CategoryId).ToHashSet().SetEquals(record.SourceCategoryIds);
-        if (!owned || (titles.Count == 0 && record.SourceCategoryIds is { Length: > 0 }))
+        if (titles.Count == 0 && record.SourceCategoryIds is { Length: > 0 })
             return;
 
         var desired = titles.Select(Resolve).DistinctBy(c => c.Id).ToArray();
         var ids = desired.Select(c => c.Id).Order().ToArray();
+        if (record.SourceCategoryIds != null && ids.SequenceEqual(record.SourceCategoryIds))
+            return;
+
+        var current = book.BookCategories;
         foreach (var link in current.Where(c => !ids.Contains(c.CategoryId)).ToArray())
         {
             current.Remove(link);

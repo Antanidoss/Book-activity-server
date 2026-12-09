@@ -17,7 +17,7 @@ public class DescriptionTranslationMigrationTests : BaseTest
         {
             var db = (BookActivityContext)database;
             var translated = new Book("Перевод", translation, [1], []) { IsDescriptionMachineTranslated = true };
-            var edited = new Book("Правка", "Свой текст", [1], []) { DescriptionEditedByAdmin = true };
+            var edited = new Book("Правка", "Свой текст", [1], []);
             var native = new Book("Оригинал", legacy, [1], []);
             var full = new Book("Длинный перевод", new string('я', Book.MaxDescriptionLength), [1], [])
             {

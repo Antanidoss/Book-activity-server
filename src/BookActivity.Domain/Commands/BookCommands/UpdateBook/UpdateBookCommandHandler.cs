@@ -65,6 +65,14 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
                 return ValidationResult;
             }
 
+            var changed = (authorIds != null && !book.BookAuthors.Select(a => a.AuthorId).ToHashSet().SetEquals(authorIds)) ||
+                (categoryIds != null && !book.BookCategories.Select(c => c.CategoryId).ToHashSet().SetEquals(categoryIds)) ||
+                (request.Title != null && request.Title != book.Title) ||
+                (request.Description != null && request.Description != book.Description) ||
+                (request.Isbn != null && (string.IsNullOrWhiteSpace(request.Isbn) ? null : request.Isbn.Trim()) != book.Isbn) ||
+                (request.ImageData != null && request.ImageData.Any() &&
+                    (book.OpenLibraryCoverId != null || book.ImageData == null || !request.ImageData.SequenceEqual(book.ImageData)));
+
             if (authorIds != null)
             {
                 foreach (var author in book.BookAuthors.Where(a => !authorIds.Contains(a.AuthorId)).ToArray())
@@ -88,8 +96,6 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
                 book.Isbn = string.IsNullOrWhiteSpace(request.Isbn) ? null : request.Isbn.Trim();
             if (!string.IsNullOrEmpty(request.Title))
             {
-                if (request.Title != book.Title)
-                    book.TitleEditedByAdmin = true;
                 book.Title = request.Title;
             }
 
@@ -97,7 +103,6 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
             {
                 if (request.Description != book.Description)
                 {
-                    book.DescriptionEditedByAdmin = true;
                     book.IsDescriptionMachineTranslated = false;
                 }
 
@@ -108,8 +113,10 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
             {
                 book.ImageData = request.ImageData;
                 book.OpenLibraryCoverId = null;
-                book.CoverEditedByAdmin = true;
             }
+
+            if (changed)
+                book.LastEditedByAdminId = request.UserId;
 
             book.AddDomainEvent(new UpdateBookEvent(book.Id, book.Title, book.Description, request.AuthorIds,
                 request.UserId));
@@ -118,3 +125,4 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
         }
     }
 }
+

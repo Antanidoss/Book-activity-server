@@ -43,9 +43,7 @@ internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, I
                                   record.WorkKey,
                                   record.EditionKey,
                                   record.SourceDescription,
-                                  record.TranslationOriginal,
-                                  book.Description,
-                                  book.DescriptionEditedByAdmin
+                                  record.TranslationOriginal
                               })
             .ToDictionaryAsync(r => r.WorkKey, ct);
 
@@ -54,8 +52,7 @@ internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, I
             var original = book.ForeignDescription;
             if (existing.TryGetValue(book.WorkKey, out var saved))
             {
-                if ((saved.EditionKey != null && saved.EditionKey != book.EditionKey) ||
-                    !OpenLibraryCatalogImporter.CanUpdateDescription(saved.DescriptionEditedByAdmin, saved.Description, saved.SourceDescription))
+                if (saved.EditionKey != null && saved.EditionKey != book.EditionKey)
                     continue;
                 if (saved.TranslationOriginal == original)
                 {
@@ -63,8 +60,8 @@ internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, I
                     continue;
                 }
 
-                if (saved.TranslationOriginal == null && !OpenLibraryCatalogImporter.IsMissingDescription(saved.Description)
-                    && OpenLibraryBook.HasRussianDescription(saved.Description))
+                if (saved.TranslationOriginal == null && !OpenLibraryCatalogImporter.IsMissingDescription(saved.SourceDescription)
+                    && OpenLibraryBook.HasRussianDescription(saved.SourceDescription))
                     continue;
             }
 
