@@ -96,7 +96,11 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
             if (!string.IsNullOrEmpty(request.Description))
             {
                 if (request.Description != book.Description)
+                {
                     book.DescriptionEditedByAdmin = true;
+                    book.IsDescriptionMachineTranslated = false;
+                }
+
                 book.Description = request.Description;
             }
 

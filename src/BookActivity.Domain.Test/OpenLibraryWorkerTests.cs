@@ -83,33 +83,34 @@ public class OpenLibraryWorkerTests : BaseTest
                     };
                 });
 
-            async Task<string> ImportOnStartup(string url = "http://translator/translate")
+            async Task<(string, bool)> ImportOnStartup(string url = "http://translator/translate")
             {
                 await Worker(services, api, environment: "Development", translationUrl: url)
                     .RunAsync(default);
-                return await db.Books.AsNoTracking().Select(b => b.Description).SingleAsync();
+                var book = await db.Books.AsNoTracking().SingleAsync();
+                return (book.Description, book.IsDescriptionMachineTranslated);
             }
 
-            Assert.That(await ImportOnStartup("/translate"), Is.EqualTo("Описание на русском пока отсутствует."));
+            Assert.That(await ImportOnStartup("/translate"), Is.EqualTo(("Описание на русском пока отсутствует.", false)));
             Assert.That(posts, Is.Zero);
-            Assert.That(await ImportOnStartup(), Is.EqualTo("Описание на русском пока отсутствует."));
+            Assert.That(await ImportOnStartup(), Is.EqualTo(("Описание на русском пока отсутствует.", false)));
             fail = false;
-            Assert.That(await ImportOnStartup(), Is.EqualTo("Машинный перевод\n\n" + translated));
-            Assert.That(await ImportOnStartup(), Is.EqualTo("Машинный перевод\n\n" + translated));
+            Assert.That(await ImportOnStartup(), Is.EqualTo((translated, true)));
+            Assert.That(await ImportOnStartup(), Is.EqualTo((translated, true)));
             Assert.That(posts, Is.EqualTo(2));
 
             original = "A revised English description.";
             fail = true;
-            Assert.That(await ImportOnStartup(), Is.EqualTo("Машинный перевод\n\n" + translated));
+            Assert.That(await ImportOnStartup(), Is.EqualTo((translated, true)));
             fail = false;
             translated = "Обновлённая аннотация.";
-            Assert.That(await ImportOnStartup(), Is.EqualTo("Машинный перевод\n\n" + translated));
+            Assert.That(await ImportOnStartup(), Is.EqualTo((translated, true)));
             Assert.That(posts, Is.EqualTo(4));
 
             original = "Готовая аннотация на русском.";
-            Assert.That(await ImportOnStartup(), Is.EqualTo(original));
+            Assert.That(await ImportOnStartup(), Is.EqualTo((original, false)));
             original = "The original is only available in English again.";
-            Assert.That(await ImportOnStartup(), Is.EqualTo("Готовая аннотация на русском."));
+            Assert.That(await ImportOnStartup(), Is.EqualTo(("Готовая аннотация на русском.", false)));
             Assert.That(posts, Is.EqualTo(4));
         });
     }

@@ -71,7 +71,8 @@ public static class OpenLibraryCatalogImporter
             var imported = new Book(candidate.Title, description, placeholder,
                 bookAuthors.Select(a => new BookAuthor(a)), categoryLinks)
             {
-                OpenLibraryCoverId = candidate.CoverId
+                OpenLibraryCoverId = candidate.CoverId,
+                IsDescriptionMachineTranslated = candidate.Description != null && candidate.ForeignDescription != null
             };
             var link = new OpenLibraryRecord
             {
@@ -170,13 +171,20 @@ public static class OpenLibraryCatalogImporter
         if (source.Description != null)
         {
             if (canUpdateDescription)
+            {
                 book.Description = source.Description;
+                book.IsDescriptionMachineTranslated = source.ForeignDescription != null;
+            }
+
             record.SourceDescription = source.Description;
             record.TranslationOriginal = source.ForeignDescription;
         }
         else if (canUpdateDescription && (record.SourceDescription == LegacyMissingDescription ||
             !OpenLibraryBook.HasRussianDescription(record.SourceDescription)))
+        {
             book.Description = MissingDescription;
+            book.IsDescriptionMachineTranslated = false;
+        }
 
         record.CoverId = source.CoverId;
         if (!book.CoverEditedByAdmin)

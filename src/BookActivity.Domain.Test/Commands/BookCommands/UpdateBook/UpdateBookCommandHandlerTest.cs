@@ -20,6 +20,7 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.UpdateBook
             {
                 var book = await DbDataCreator.CreateBookAsync(db);
                 book.OpenLibraryCoverId = 123;
+                book.IsDescriptionMachineTranslated = true;
                 await db.SaveChangesAsync();
                 var handler = services.GetRequiredService<IRequestHandler<UpdateBookCommand, ValidationResult>>();
                 var result = await handler.Handle(new UpdateBookCommand
@@ -37,6 +38,7 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.UpdateBook
                 Assert.That(saved.CoverEditedByAdmin, Is.True);
                 Assert.That(saved.TitleEditedByAdmin, Is.False);
                 Assert.That(saved.DescriptionEditedByAdmin, Is.False);
+                Assert.That(saved.IsDescriptionMachineTranslated, Is.True);
                 Assert.That(saved.ImageData, Is.EqualTo(new byte[] { 1, 2, 3 }));
             });
         }
@@ -82,6 +84,8 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.UpdateBook
             {
                 var book = await DbDataCreator.CreateBookAsync(dbContext);
 
+                book.IsDescriptionMachineTranslated = true;
+                await dbContext.SaveChangesAsync();
                 var updateBookCommandHandler = serviceProvider.GetRequiredService<IRequestHandler<UpdateBookCommand, ValidationResult>>();
 
                 UpdateBookCommand updateBookCommand = new()
@@ -100,6 +104,7 @@ namespace BookActivity.Domain.Test.Commands.BookCommands.UpdateBook
                 Assert.NotNull(book);
                 Assert.That(book.Title, Is.EqualTo(_newTitle));
                 Assert.That(book.Description, Is.EqualTo(_newDescription));
+                Assert.That(book.IsDescriptionMachineTranslated, Is.False);
             });
         }
 
