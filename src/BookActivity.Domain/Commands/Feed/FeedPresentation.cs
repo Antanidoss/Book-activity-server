@@ -14,6 +14,11 @@ internal static class FeedPresentation
     {
         var users = items.Select(i => i.UserId).Distinct().ToArray();
         var posts = items.Where(i => i.Type == "post").Select(i => i.Id).ToArray();
+        var itemIds = items.Select(i => i.Id).Distinct().ToArray();
+        var viewCounts = await db.FeedViews.Where(v => itemIds.Contains(v.ItemId))
+            .GroupBy(v => new { v.ItemType, v.ItemId })
+            .Select(g => new { g.Key.ItemType, g.Key.ItemId, Count = g.Count() })
+            .ToDictionaryAsync(v => (v.ItemType, v.ItemId), v => v.Count, ct);
         var commentCounts = await db.PostComments.AsNoTracking().Where(c => posts.Contains(c.PostId))
             .GroupBy(c => c.PostId).Select(g => new { PostId = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.PostId, g => g.Count, ct);
         var avatars = await db.Users.AsNoTracking().Where(u => users.Contains(u.Id))
@@ -28,6 +33,7 @@ internal static class FeedPresentation
         foreach (var item in items)
         {
             item.AvatarDataBase64 = byUser.GetValueOrDefault(item.UserId);
+            item.ViewCount = viewCounts.GetValueOrDefault((item.Type, item.Id));
             if (item.Type == "post")
                 item.CommentCount = commentCounts.GetValueOrDefault(item.Id);
             var ids = (item.BookId.HasValue ? new[] { item.BookId.Value } : Array.Empty<Guid>())

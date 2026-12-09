@@ -16,5 +16,11 @@ public sealed record FeedItem(
     {
         get; set;
     }
+
+    public int ViewCount
+    {
+        get; set;
+    }
+
     public IReadOnlyList<FeedBook> Books { get; set; } = Array.Empty<FeedBook>();
 }

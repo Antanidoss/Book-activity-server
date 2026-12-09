@@ -222,6 +222,7 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<PostBook>().HasOne(p => p.Book).WithMany().HasForeignKey(p => p.BookId)
                 .OnDelete(DeleteBehavior.Cascade);
             builder.Entity<FeedView>().HasKey(v => new { v.UserId, v.ItemType, v.ItemId });
+            builder.Entity<FeedView>().HasIndex(v => new { v.ItemId, v.ItemType });
             builder.Entity<FeedView>().Property(v => v.ItemType).HasMaxLength(10);
             builder.Entity<FeedView>().HasOne<AppUser>().WithMany().HasForeignKey(v => v.UserId)
                 .OnDelete(DeleteBehavior.Cascade);

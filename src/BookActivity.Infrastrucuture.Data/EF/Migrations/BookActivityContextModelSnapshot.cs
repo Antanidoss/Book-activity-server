@@ -529,6 +529,8 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     b.HasKey("UserId", "ItemType", "ItemId");
 
+                    b.HasIndex("ItemId", "ItemType");
+
                     b.ToTable("feed_views");
                 });
 
