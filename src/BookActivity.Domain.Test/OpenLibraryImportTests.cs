@@ -8,6 +8,34 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryImportTests : BaseTest
 {
+    [Test]
+    public async Task ImportsValidEditionIsbnAndFillsMissingValuesWithoutOverwriting()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var json = """{"key":"/works/OL1W","author_key":["OL1A"],"author_name":["Иван Иванов"],"editions":{"docs":[{"key":"/books/OL1M","title":"Книга","language":["rus"],"isbn":["bad", "9780306406157"]}]}}""";
+            var document = System.Text.Json.JsonSerializer.Deserialize<OpenLibrarySearchDocument>(json,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+            var invalid = System.Text.Json.JsonSerializer.Deserialize<OpenLibrarySearchDocument>(
+                json.Replace("9780306406157", "9780306406158"),
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+            Assert.That(invalid.ToBook()!.Isbn, Is.Null);
+            Assert.That(Document(2, "Другая").ToBook()!.Isbn, Is.Null);
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [document.ToBook()], [1], 1, default);
+            await db.SaveChangesAsync();
+            var book = await db.Books.SingleAsync();
+            Assert.That(book.Isbn, Is.EqualTo("9780306406157"));
+
+            book.Isbn = null;
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [document.ToBook()], [1], 0, default);
+            Assert.That(book.Isbn, Is.EqualTo("9780306406157"));
+            book.Isbn = "0306406152";
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [document.ToBook()], [1], 0, default);
+            Assert.That(book.Isbn, Is.EqualTo("0306406152"));
+        });
+    }
+
     internal static OpenLibrarySearchDocument Document(int id, string title, int? cover = null) =>
         new($"/works/OL{id}W", ["OL1A", "OL2A"], ["Иван Иванов", "Пётр Петров"],
             new([new($"/books/OL{id}M", title, ["rus"], cover)]));

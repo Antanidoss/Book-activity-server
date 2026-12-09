@@ -72,6 +72,7 @@ public static class OpenLibraryCatalogImporter
                 bookAuthors.Select(a => new BookAuthor(a)), categoryLinks)
             {
                 OpenLibraryCoverId = candidate.CoverId,
+                Isbn = candidate.Isbn,
                 IsDescriptionMachineTranslated = candidate.Description != null && candidate.ForeignDescription != null
             };
             var link = new OpenLibraryRecord
@@ -158,6 +159,8 @@ public static class OpenLibraryCatalogImporter
     private static void Update(Book book, OpenLibraryRecord record, OpenLibraryBook source, HashSet<string> titles)
     {
         record.EditionKey ??= source.EditionKey;
+        if (string.IsNullOrWhiteSpace(book.Isbn))
+            book.Isbn = source.Isbn;
         if (!book.TitleEditedByAdmin && book.Title == record.SourceTitle &&
             (string.Equals(book.Title, source.Title, StringComparison.OrdinalIgnoreCase) || !titles.Contains(source.Title)))
         {

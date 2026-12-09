@@ -316,6 +316,7 @@ public class OpenLibraryWorkerTests : BaseTest
             Assert.That(uri.AbsolutePath, Is.EqualTo("/search.json"));
             var query = QueryHelpers.ParseQuery(uri.Query);
             Assert.That(query["fields"].ToString().Split(','), Does.Contain("subject"));
+            Assert.That(query["fields"].ToString().Split(','), Does.Contain("editions.isbn"));
             Assert.That(query["q"].ToString(), Does.Contain("language:rus"));
             Interlocked.Increment(ref requests);
             return Task.FromResult(respond(query["q"].ToString(), int.Parse(query["offset"].ToString())));
