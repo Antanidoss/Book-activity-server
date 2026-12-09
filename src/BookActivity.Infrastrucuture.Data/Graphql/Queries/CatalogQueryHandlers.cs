@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Specifications.BookSpecs;
 using BookActivity.Infrastructure.Data.EF;
+using BookActivity.Shared.Constants;
 using MediatR;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries;
@@ -25,7 +26,9 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
 
     public Task<IQueryable<AppUser>> Handle(SearchUsers request, CancellationToken cancellationToken)
     {
-        var users = context.Users.AsQueryable();
+        var adminRoleIds = context.Roles.Where(r => r.NormalizedName == RoleNamesConstants.Admin.ToUpperInvariant())
+            .Select(r => r.Id);
+        var users = context.Users.Where(u => !context.UserRoles.Any(r => r.UserId == u.Id && adminRoleIds.Contains(r.RoleId)));
         if (!string.IsNullOrWhiteSpace(request.Name))
         {
             var search = request.Name.Trim().ToLower();
