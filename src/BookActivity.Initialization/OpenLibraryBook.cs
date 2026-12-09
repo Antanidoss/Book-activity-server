@@ -6,6 +6,8 @@ namespace BookActivity.Initialization;
 public sealed record OpenLibraryBook(string WorkKey, string EditionKey, string Title, int? CoverId,
     IReadOnlyList<Author> Authors)
 {
+    public string? Isbn { get; init; }
+
     public IReadOnlyList<string> Categories { get; init; } = [];
 
     public static bool HasRussianDescription(string? text)

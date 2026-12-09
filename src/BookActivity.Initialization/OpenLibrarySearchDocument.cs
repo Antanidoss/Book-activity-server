@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using BookActivity.Domain.Models;
+using BookActivity.Domain.Commands.BookCommands.Validations;
 
 namespace BookActivity.Initialization;
 
@@ -21,7 +22,8 @@ public sealed record OpenLibrarySearchDocument(
 
         return new(Key, edition.Key, edition.Title.Trim(), edition.CoverId is > 0 ? edition.CoverId : null, ReadAuthors())
         {
-            Categories = OpenLibraryGenres.Match(Subjects)
+            Categories = OpenLibraryGenres.Match(Subjects),
+            Isbn = edition.Isbn?.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value) && IsbnValidation.IsValid(value))?.Trim()
         };
     }
 
