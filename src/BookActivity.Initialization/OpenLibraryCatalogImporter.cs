@@ -24,7 +24,10 @@ public static class OpenLibraryCatalogImporter
         var linkedEditions = records.Values.Select(r => r.EditionKey).ToHashSet();
         var titles = (await db.Books.Select(b => b.Title).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var authors = await db.Authors.ToListAsync(ct);
-        var category = await db.Categories.FirstOrDefaultAsync(c => c.Title == "Книги", ct);
+        var categories = new OpenLibraryCategories(db, await db.Categories.OrderBy(c => c.Id).ToListAsync(ct));
+        var bookIds = records.Values.Select(r => r.BookId).ToArray();
+        var books = await db.Books.Where(b => bookIds.Contains(b.Id))
+            .Include(b => b.BookCategories).ThenInclude(c => c.Category).ToDictionaryAsync(b => b.Id, ct);
 
         var consumed = 0;
         var added = 0;
@@ -38,8 +41,9 @@ public static class OpenLibraryCatalogImporter
             {
                 if (record.EditionKey == candidate.EditionKey || (record.EditionKey == null && linkedEditions.Add(candidate.EditionKey)))
                 {
-                    var book = await db.Books.FindAsync([record.BookId], ct);
-                    Update(book!, record, candidate, titles);
+                    var book = books[record.BookId];
+                    Update(book, record, candidate, titles);
+                    categories.Apply(book, record, candidate.Categories);
                 }
 
                 continue;
@@ -58,15 +62,9 @@ public static class OpenLibraryCatalogImporter
                 db.Authors.Add(author);
             }
 
-            if (category == null)
-            {
-                category = new Category("Книги");
-                db.Categories.Add(category);
-            }
-
             var description = candidate.Description ?? MissingDescription;
             var imported = new Book(candidate.Title, description, placeholder,
-                bookAuthors.Select(a => new BookAuthor(a)), new BookCategory(category))
+                bookAuthors.Select(a => new BookAuthor(a)))
             {
                 OpenLibraryCoverId = candidate.CoverId
             };
@@ -81,6 +79,8 @@ public static class OpenLibraryCatalogImporter
                 TranslationOriginal = candidate.Description == null ? null : candidate.ForeignDescription,
                 CoverId = candidate.CoverId
             };
+            categories.Apply(imported, link, candidate.Categories, isNew: true);
+            books.Add(imported.Id, imported);
             db.Books.Add(imported);
             db.OpenLibraryRecords.Add(link);
             records.Add(link.WorkKey, link);

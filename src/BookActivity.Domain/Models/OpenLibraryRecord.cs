@@ -36,6 +36,11 @@ public sealed class OpenLibraryRecord
         get; set;
     }
 
+    public Guid[] SourceCategoryIds
+    {
+        get; set;
+    }
+
     public int? CoverId
     {
         get; set;

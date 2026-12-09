@@ -1,4 +1,5 @@
 using BookActivity.Common.Test;
+using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Initialization;
 using Microsoft.EntityFrameworkCore;
@@ -66,6 +67,73 @@ public class OpenLibraryImportTests : BaseTest
             Assert.That(saved.Description, Is.EqualTo("Описание из предыдущего импорта"));
             Assert.That(saved.Title, Is.EqualTo("Редакторское название"));
             Assert.That(saved.OpenLibraryCoverId, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task MapsSubjectsAndPreservesEditorialCategoriesDuringRefresh()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var fantasy = new Category("Fantasy");
+            db.Categories.Add(fantasy);
+            await db.SaveChangesAsync();
+            var document = Document(1, "Первая") with
+            {
+                Subjects = ["Fantasy fiction", " fantasy ", "Fiction", "London"]
+            };
+            var second = Document(2, "Вторая") with
+            {
+                Subjects = ["Sherlock Holmes", "Large type books"]
+            };
+
+            async Task Import(int limit, params OpenLibrarySearchDocument[] docs)
+            {
+                await OpenLibraryCatalogImporter.ImportPageAsync(db, docs.Select(d => d.ToBook()).ToArray(), [1], limit, default);
+                await db.SaveChangesAsync();
+                db.ChangeTracker.Clear();
+            }
+
+            async Task<string[]> Titles(string bookTitle) => await db.Books.Where(b => b.Title == bookTitle)
+                .SelectMany(b => b.BookCategories.Select(c => c.Category.Title)).OrderBy(t => t).ToArrayAsync();
+
+            await Import(2, document, second);
+            Assert.That(await Titles("Первая"), Is.EqualTo(new[] { "Fantasy" }));
+            Assert.That(await Titles("Вторая"), Is.Empty);
+            Assert.That(await db.Categories.CountAsync(), Is.EqualTo(1));
+
+            var legacy = new Category("Книги");
+            var book = await db.Books.SingleAsync(b => b.Title == "Вторая");
+            db.Add(new BookCategory(legacy) { BookId = book.Id });
+            var record = await db.OpenLibraryRecords.SingleAsync(r => r.BookId == book.Id);
+            record.SourceCategoryIds = null;
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+
+            second = second with
+            {
+                Subjects = ["Mystery fiction", "Detective and mystery fiction"]
+            };
+            await Import(0, document with
+            {
+                Subjects = null
+            }, second, second);
+            Assert.That(await Titles("Вторая"), Is.EqualTo(new[] { "Детективы" }));
+            Assert.That(await Titles("Первая"), Is.EqualTo(new[] { "Fantasy" }));
+
+            db.Add(new BookCategory(fantasy.Id) { BookId = book.Id });
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            await Import(0, second with
+            {
+                Subjects = ["Science fiction"]
+            }, document with
+            {
+                Subjects = ["Science fiction"]
+            });
+            Assert.That(await Titles("Вторая"), Is.EquivalentTo(new[] { "Fantasy", "Детективы" }));
+            Assert.That(await Titles("Первая"), Is.EqualTo(new[] { "Научная фантастика" }));
         });
     }
 

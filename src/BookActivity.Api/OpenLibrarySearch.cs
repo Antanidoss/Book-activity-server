@@ -9,7 +9,7 @@ namespace BookActivity.Api;
 internal sealed class OpenLibrarySearch(HttpClient http)
 {
     internal const int PageSize = 100;
-    private const string Fields = "key,author_key,author_name,editions,editions.key,editions.title,editions.language,editions.cover_i";
+    private const string Fields = "key,subject,author_key,author_name,editions,editions.key,editions.title,editions.language,editions.cover_i";
     private static readonly TimeSpan RequestSpacing = TimeSpan.FromSeconds(1);
     private DateTime nextRequest;
 

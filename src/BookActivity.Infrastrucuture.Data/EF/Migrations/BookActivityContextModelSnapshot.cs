@@ -615,6 +615,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<DateTime?>("LastCheckedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.PrimitiveCollection<Guid[]>("SourceCategoryIds")
+                        .HasColumnType("uuid[]");
+
                     b.Property<string>("SourceDescription")
                         .IsRequired()
                         .HasMaxLength(5000)
