@@ -21,17 +21,10 @@ public static class OpenLibraryCatalogImporter
             return (0, page.Count);
         }
 
-        var workKeys = candidates.Select(b => b.WorkKey).ToArray();
-        var editionKeys = candidates.Select(b => b.EditionKey).ToArray();
-        var records = await db.OpenLibraryRecords
-            .Where(r => workKeys.Contains(r.WorkKey) || editionKeys.Contains(r.EditionKey))
-            .ToDictionaryAsync(r => r.WorkKey, ct);
-        var linkedEditions = records.Values.Select(r => r.EditionKey).ToHashSet();
+        var linkedBooks = await LoadLinkedBooksAsync(db, candidates, ct);
+        var linkedEditions = linkedBooks.Values.Select(item => item.Record.EditionKey).ToHashSet();
         var lookup = await OpenLibraryCatalogLookup.LoadAsync(db, candidates, newBookLimit > 0, ct);
         var categories = new OpenLibraryCategories(db, await db.Categories.OrderBy(c => c.Id).ToListAsync(ct));
-        var bookIds = records.Values.Select(r => r.BookId).ToArray();
-        var books = await db.Books.Where(b => bookIds.Contains(b.Id))
-            .Include(b => b.BookCategories).ToDictionaryAsync(b => b.Id, ct);
 
         var consumed = 0;
         var added = 0;
@@ -39,40 +32,75 @@ public static class OpenLibraryCatalogImporter
         {
             consumed++;
             if (candidate == null)
-                continue;
-
-            if (records.TryGetValue(candidate.WorkKey, out var record))
             {
-                if (record.EditionKey == candidate.EditionKey || (record.EditionKey == null && linkedEditions.Add(candidate.EditionKey)))
+                continue;
+            }
+
+            if (linkedBooks.TryGetValue(candidate.WorkKey, out var existing))
+            {
+                if (TryLinkEdition(existing.Record, candidate.EditionKey, linkedEditions))
                 {
-                    var book = books[record.BookId];
-                    Update(book, record, candidate, lookup, placeholder);
-                    categories.Refresh(book, record, candidate.Categories);
+                    RefreshBook(existing.Book, existing.Record, candidate, lookup, placeholder);
+                    categories.Refresh(existing.Book, existing.Record, candidate.Categories);
                 }
 
                 continue;
             }
 
             if (newBookLimit == 0 || linkedEditions.Contains(candidate.EditionKey) || lookup.ContainsTitle(candidate.Title))
+            {
                 continue;
+            }
 
-            var bookAuthors = lookup.ResolveAuthors(candidate.Authors);
+            var bookAuthors = lookup.MatchOrAddAuthors(candidate.Authors);
             if (bookAuthors.Count == 0)
+            {
                 continue;
+            }
 
             var (imported, link) = CreateBook(candidate, bookAuthors, categories, placeholder);
-            books.Add(imported.Id, imported);
             db.Books.Add(imported);
             db.OpenLibraryRecords.Add(link);
-            records.Add(link.WorkKey, link);
+            linkedBooks.Add(link.WorkKey, (imported, link));
             linkedEditions.Add(link.EditionKey);
             lookup.AddTitle(candidate.Title);
             added++;
             if (added == newBookLimit)
+            {
                 break;
+            }
         }
 
         return (added, consumed);
+    }
+
+    private static Task<Dictionary<string, (Book Book, OpenLibraryRecord Record)>> LoadLinkedBooksAsync(
+        BookActivityContext db, List<OpenLibraryBook> candidates, CancellationToken ct)
+    {
+        var workKeys = candidates.Select(b => b.WorkKey).ToArray();
+        var editionKeys = candidates.Select(b => b.EditionKey).ToArray();
+        var matches = from record in db.OpenLibraryRecords
+                      join book in db.Books.Include(b => b.BookCategories) on record.BookId equals book.Id
+                      where workKeys.Contains(record.WorkKey) || editionKeys.Contains(record.EditionKey)
+                      select new { Book = book, Record = record };
+
+        return matches.ToDictionaryAsync(item => item.Record.WorkKey, item => (item.Book, item.Record), ct);
+    }
+
+    private static bool TryLinkEdition(OpenLibraryRecord record, string editionKey, HashSet<string> linkedEditions)
+    {
+        if (record.EditionKey != null)
+        {
+            return record.EditionKey == editionKey;
+        }
+
+        if (!linkedEditions.Add(editionKey))
+        {
+            return false;
+        }
+
+        record.EditionKey = editionKey;
+        return true;
     }
 
     private static (Book Book, OpenLibraryRecord Record) CreateBook(OpenLibraryBook candidate, List<Author> bookAuthors,
@@ -102,42 +130,51 @@ public static class OpenLibraryCatalogImporter
         return (imported, link);
     }
 
-    private static void Update(Book book, OpenLibraryRecord record, OpenLibraryBook source,
+    private static void RefreshBook(Book book, OpenLibraryRecord record, OpenLibraryBook source,
         OpenLibraryCatalogLookup lookup, byte[] placeholder)
     {
-        record.EditionKey ??= source.EditionKey;
         if (string.IsNullOrWhiteSpace(book.Isbn))
+        {
             book.Isbn = source.Isbn;
+        }
 
         if (record.SourceTitle != source.Title && lookup.TryRename(book, source.Title))
         {
             record.SourceTitle = source.Title;
         }
 
-        if (source.Description != null)
-        {
-            if (record.SourceDescription != source.Description || record.TranslationOriginal != source.ForeignDescription)
-            {
-                book.Description = source.Description;
-                book.IsDescriptionMachineTranslated = source.ForeignDescription != null;
-            }
-
-            record.SourceDescription = source.Description;
-            record.TranslationOriginal = source.ForeignDescription;
-        }
-        else if ((book.Description == record.SourceDescription || IsMissingDescription(book.Description)) &&
-            (record.SourceDescription == LegacyMissingDescription ||
-             !OpenLibraryBook.HasRussianDescription(record.SourceDescription)))
-        {
-            book.Description = MissingDescription;
-            book.IsDescriptionMachineTranslated = false;
-        }
+        RefreshDescription(book, record, source);
 
         if (record.CoverId != source.CoverId)
         {
             book.OpenLibraryCoverId = source.CoverId;
             book.ImageData = placeholder;
             record.CoverId = source.CoverId;
+        }
+    }
+
+    private static void RefreshDescription(Book book, OpenLibraryRecord record, OpenLibraryBook source)
+    {
+        if (source.Description != null)
+        {
+            if (record.SourceDescription == source.Description && record.TranslationOriginal == source.ForeignDescription)
+            {
+                return;
+            }
+
+            book.Description = source.Description;
+            book.IsDescriptionMachineTranslated = source.ForeignDescription != null;
+            record.SourceDescription = source.Description;
+            record.TranslationOriginal = source.ForeignDescription;
+            return;
+        }
+
+        var canReplace = book.Description == record.SourceDescription || IsMissingDescription(book.Description);
+        if (canReplace && (record.SourceDescription == LegacyMissingDescription ||
+                           !OpenLibraryBook.HasRussianDescription(record.SourceDescription)))
+        {
+            book.Description = MissingDescription;
+            book.IsDescriptionMachineTranslated = false;
         }
     }
 }

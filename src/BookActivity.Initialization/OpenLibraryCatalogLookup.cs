@@ -5,14 +5,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Initialization;
 
-internal sealed class OpenLibraryCatalogLookup(BookActivityContext db, Dictionary<string, int> titleCounts, List<Author> authors)
+internal sealed class OpenLibraryCatalogLookup(Dictionary<string, int> titleCounts, List<Author> authors)
 {
     public static async Task<OpenLibraryCatalogLookup> LoadAsync(BookActivityContext db, List<OpenLibraryBook> candidates,
         bool includeAuthors, CancellationToken ct)
     {
         var titles = await LoadTitlesAsync(db, candidates, ct);
         var authors = includeAuthors ? await LoadAuthorsAsync(db, candidates, ct) : [];
-        return new OpenLibraryCatalogLookup(db, titles, authors);
+        return new OpenLibraryCatalogLookup(titles, authors);
     }
 
     public bool ContainsTitle(string title) => titleCounts.GetValueOrDefault(title) > 0;
@@ -88,28 +88,31 @@ internal sealed class OpenLibraryCatalogLookup(BookActivityContext db, Dictionar
         return await db.Authors.Where(a => keys.Contains(a.OpenLibraryAuthorKey) || ids.Contains(a.Id)).ToListAsync(ct);
     }
 
-    public List<Author> ResolveAuthors(IReadOnlyList<Author> incoming)
+    public List<Author> MatchOrAddAuthors(IReadOnlyList<Author> incoming)
     {
-        var result = new List<Author>();
+        var matched = new List<Author>();
+        var newAuthors = new List<Author>();
         foreach (var author in incoming.DistinctBy(a => a.OpenLibraryAuthorKey))
         {
             var linked = authors.FirstOrDefault(a => a.OpenLibraryAuthorKey == author.OpenLibraryAuthorKey);
-            if (linked == null && authors.Concat(result).Any(a =>
+            if (linked != null)
+            {
+                matched.Add(linked);
+                continue;
+            }
+
+            if (authors.Concat(newAuthors).Any(a =>
                 string.Equals(a.FirstName, author.FirstName, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(a.Surname, author.Surname, StringComparison.OrdinalIgnoreCase)))
             {
                 return [];
             }
 
-            result.Add(linked ?? author);
+            matched.Add(author);
+            newAuthors.Add(author);
         }
 
-        foreach (var author in result.Where(a => db.Entry(a).State == EntityState.Detached))
-        {
-            authors.Add(author);
-            db.Authors.Add(author);
-        }
-
-        return result;
+        authors.AddRange(newAuthors);
+        return matched;
     }
 }

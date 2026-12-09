@@ -57,11 +57,11 @@ internal sealed class OpenLibrarySearch(HttpClient http)
 
     private async Task LoadDescriptionsAsync(List<OpenLibraryBook> books, CancellationToken ct)
     {
-        await FillRussianDescriptionsAsync(books, "/type/edition", b => b.EditionKey, ct);
-        await FillRussianDescriptionsAsync(books.Where(b => b.Description == null).ToList(), "/type/work", b => b.WorkKey, ct);
+        await FillDescriptionsAsync(books, "/type/edition", b => b.EditionKey, ct);
+        await FillDescriptionsAsync(books.Where(b => b.Description == null).ToList(), "/type/work", b => b.WorkKey, ct);
     }
 
-    private async Task FillRussianDescriptionsAsync(List<OpenLibraryBook> books, string recordType,
+    private async Task FillDescriptionsAsync(List<OpenLibraryBook> books, string recordType,
         Func<OpenLibraryBook, string> keyOf, CancellationToken ct)
     {
         if (books.Count == 0)
@@ -76,15 +76,14 @@ internal sealed class OpenLibrarySearch(HttpClient http)
             limit = keys.Length
         });
         var records = await GetAsync<OpenLibraryDescription[]>("https://openlibrary.org/query.json?query=" + Uri.EscapeDataString(query), ct);
-        var descriptions = records.Where(r => r?.Key != null).ToLookup(r => r.Key, r => r.Description);
+        var descriptions = records.Where(r => r?.Key != null).ToLookup(r => r.Key, r => r.ReadText());
         foreach (var book in books)
         {
-            var value = descriptions[keyOf(book)].FirstOrDefault();
-            if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("value", out var text))
-                value = text;
-            var description = value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() : null;
-            if (description is not { Length: > 0 and <= Book.MaxDescriptionLength } || description.Contains('\0'))
+            var description = descriptions[keyOf(book)].FirstOrDefault();
+            if (description == null)
+            {
                 continue;
+            }
 
             if (OpenLibraryBook.HasRussianDescription(description))
             {
@@ -92,7 +91,9 @@ internal sealed class OpenLibrarySearch(HttpClient http)
                 book.ForeignDescription = null;
             }
             else
+            {
                 book.ForeignDescription = description;
+            }
         }
     }
 

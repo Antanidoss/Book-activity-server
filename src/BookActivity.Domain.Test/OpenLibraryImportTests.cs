@@ -216,15 +216,23 @@ public class OpenLibraryImportTests : BaseTest
             var duplicateTitle = Document(1, "КНИГА 📖").ToBook();
             var ambiguousAuthor = Document(2, "Другая") with
             {
-                AuthorKeys = ["OL9A"],
-                AuthorNames = ["ёЛКа чЁРНЫЙ"]
+                AuthorKeys = ["OL8A", "OL9A"],
+                AuthorNames = ["Новый Автор", "ёЛКа чЁРНЫЙ"]
             };
+            var valid = Document(3, "Принятая книга") with
+            {
+                AuthorKeys = ["OL3A"],
+                AuthorNames = ["Новый Автор"]
+            };
+
             var (added, _) = await OpenLibraryCatalogImporter.ImportPageAsync(db,
-                [duplicateTitle, ambiguousAuthor.ToBook()], [1], 2, default);
+                [duplicateTitle, ambiguousAuthor.ToBook(), valid.ToBook()], [1], 2, default);
             await db.SaveChangesAsync();
-            Assert.That(added, Is.Zero);
-            Assert.That(await db.Books.CountAsync(), Is.EqualTo(1));
-            Assert.That(await db.Authors.CountAsync(), Is.EqualTo(1));
+            Assert.That(added, Is.EqualTo(1));
+            Assert.That(await db.Books.Select(b => b.Title).ToListAsync(),
+                Is.EquivalentTo(new[] { "КнИга 📖", "Принятая книга" }));
+            Assert.That(await db.Authors.Select(a => a.OpenLibraryAuthorKey).ToListAsync(),
+                Is.EquivalentTo(new string[] { null, "/authors/OL3A" }));
         });
     }
 
