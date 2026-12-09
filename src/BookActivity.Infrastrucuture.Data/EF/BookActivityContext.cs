@@ -32,6 +32,8 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             get; set;
         }
+        public DbSet<PostImage> PostImages { get; set; }
+
         public DbSet<PostBook> PostBooks
         {
             get; set;
@@ -213,6 +215,13 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<PostComment>().HasOne(c => c.Post).WithMany().HasForeignKey(c => c.PostId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<PostComment>().HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<PostComment>().HasOne(c => c.Parent).WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.NoAction);
+            builder.Entity<Post>().Property(p => p.Title).HasMaxLength(Post.MaxTitleLength);
+            builder.Entity<Post>().Property(p => p.Preview).HasMaxLength(Post.MaxPreviewLength);
+            builder.Entity<PostImage>().HasKey(i => new { i.PostId, i.Position });
+            builder.Entity<PostImage>().HasOne<Post>().WithMany(p => p.Images).HasForeignKey(i => i.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<PostImage>().Property(i => i.ContentType).HasMaxLength(10).IsRequired();
+            builder.Entity<PostImage>().Property(i => i.Data).IsRequired();
             builder.Entity<Post>().Property(p => p.Content).HasMaxLength(30000).IsRequired();
             builder.Entity<Post>().HasOne(p => p.User).WithMany().HasForeignKey(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade);

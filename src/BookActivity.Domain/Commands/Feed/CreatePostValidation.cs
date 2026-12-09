@@ -1,4 +1,6 @@
+using System.Linq;
 using System.Text.Json;
+using BookActivity.Domain.Models;
 using FluentValidation;
 
 namespace BookActivity.Domain.Commands.Feed;
@@ -9,6 +11,15 @@ public sealed class CreatePostValidation : AbstractValidator<CreatePost>
 
     public CreatePostValidation()
     {
+        RuleFor(request => request.Title).NotEmpty().MaximumLength(Post.MaxTitleLength)
+            .Must(title => title == null || title.IndexOfAny(['\r', '\n', '\0']) < 0);
+        RuleFor(request => request.Preview).NotEmpty().MaximumLength(Post.MaxPreviewLength)
+            .Must(preview => preview == null || !preview.Contains('\0'));
+        RuleFor(request => request.Images).Must(images => images == null ||
+            (images.Length <= CreatePost.MaxImages && images.All(image => image is { Length: > 0 and <= CreatePost.MaxImageBytes })));
+        RuleFor(request => request.CoverIndex).Must((post, index) => post.Images is { Length: > 0 }
+            ? index >= 0 && index < post.Images.Length
+            : index == null);
         RuleFor(request => request.Content)
             .Must(content => !string.IsNullOrWhiteSpace(content) && content.Length <= 30000 && ValidContent(content));
     }

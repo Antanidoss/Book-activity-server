@@ -124,16 +124,16 @@ public static class DemoActivitySeeder
                         IsQuote = true,
                         TimeOfCreation = date.AddMinutes(1)
                     });
-                var content = JsonSerializer.Serialize(new[]
-                {
-                    new { text = string.Format(posts[(i * 7 + j) % posts.Length], book.Title) }
-                });
+                var text = string.Format(posts[(i * 7 + j) % posts.Length], book.Title);
+                var content = JsonSerializer.Serialize(new[] { new { text } });
                 if (!await context.Posts.AnyAsync(p =>
                     p.UserId == user.Id && p.Books.Any(b => b.BookId == book.Id) && p.Content == content))
                     context.Posts.Add(new Post
                     {
                         UserId = user.Id,
                         Books = new List<PostBook> { new() { BookId = book.Id } },
+                        Title = $"О книге «{book.Title}»",
+                        Preview = text,
                         Content = content,
                         TimeOfCreation = date.AddMinutes(2)
                     });

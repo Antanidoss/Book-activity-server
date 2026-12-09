@@ -24,6 +24,8 @@ namespace BookActivity.Domain.Interfaces
         {
             get; set;
         }
+        DbSet<PostImage> PostImages { get; set; }
+
         DbSet<PostBook> PostBooks
         {
             get; set;

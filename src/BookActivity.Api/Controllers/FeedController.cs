@@ -60,8 +60,28 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     }
 
     [HttpPost("posts")]
-    public async Task<IActionResult> Create(PostInput input, [FromServices] CurrentUser user, CancellationToken ct) =>
-        await mediator.Send(new CreatePost(user.Id, input.Content, input.BookIds), ct) ? NoContent() : BadRequest();
+    [RequestSizeLimit(CreatePost.MaxImages * CreatePost.MaxImageBytes + 256 * 1024)]
+    public async Task<IActionResult> Create([FromForm] PostInput input, [FromServices] CurrentUser user, CancellationToken ct)
+    {
+        var command = new CreatePost(user.Id, input.Title, input.Preview, input.Content, input.BookIds,
+            input.Images, input.CoverIndex);
+        return await mediator.Send(command, ct)
+            ? NoContent()
+            : BadRequest(new { errorCode = CreatePost.InvalidPostErrorCode });
+    }
+
+    [HttpGet("posts/{id:guid}/images/{position:int}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Image(Guid id, int position, CancellationToken ct)
+    {
+        var image = await mediator.Send(new GetPostImage(id, position), ct);
+        if (image == null)
+            return NotFound();
+
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+        return File(image.Data, image.ContentType);
+    }
 
     [HttpDelete("posts/{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, [FromServices] CurrentUser user, CancellationToken ct) =>

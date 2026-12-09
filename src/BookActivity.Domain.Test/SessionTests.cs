@@ -26,6 +26,57 @@ namespace BookActivity.Domain.Test;
 public class SessionTests : BaseTest
 {
     [Test]
+    public async Task PostPublishesAnExcerptAndFetchesImagesSeparately()
+    {
+        await WithApi(async (client, _) =>
+        {
+            await Login(client);
+            using var form = new MultipartFormDataContent();
+            form.Add(new StringContent("  Reading  "), "title");
+            form.Add(new StringContent("My introduction"), "preview");
+            form.Add(new StringContent("""[{"text":"Full text"}]"""), "content");
+            form.Add(new StringContent("1"), "coverIndex");
+            var pixel = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
+            form.Add(new ByteArrayContent(pixel), "images", "first.png");
+            var jpeg = await File.ReadAllBytesAsync(
+                Path.Combine(AppContext.BaseDirectory, "SeedData", "covers", "The Wager.jpg"));
+            form.Add(new ByteArrayContent(jpeg), "images", "second.jpg");
+
+            using var created = await client.PostAsync("/api/feed/posts", form);
+            Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.NoContent), await created.Content.ReadAsStringAsync());
+            var feed = await client.GetFromJsonAsync<System.Text.Json.JsonElement[]>("/api/feed/guest");
+            var card = feed.Single(item => item.GetProperty("title").GetString() == "Reading");
+            Assert.That(card.GetProperty("preview").GetString(), Is.EqualTo("My introduction"));
+            Assert.That(card.GetProperty("coverIndex").GetInt32(), Is.EqualTo(1));
+            Assert.That(card.GetProperty("imageCount").GetInt32(), Is.EqualTo(2));
+            var id = card.GetProperty("id").GetGuid();
+            var imageUrl = $"/api/feed/posts/{id}/images/1";
+            using var image = await client.GetAsync(imageUrl);
+            Assert.That(image.Content.Headers.ContentType.MediaType, Is.EqualTo("image/jpeg"));
+            Assert.That(await image.Content.ReadAsByteArrayAsync(), Is.EqualTo(jpeg));
+            Assert.That(await client.GetByteArrayAsync($"/api/feed/posts/{id}/images/0"), Is.EqualTo(pixel));
+            var page = await client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/feed/post/{id}");
+            Assert.That(page.GetProperty("content").GetString(), Does.Contain("Full text"));
+
+            using var deleted = await client.DeleteAsync($"/api/feed/posts/{id}");
+            Assert.That(deleted.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That((await client.GetAsync(imageUrl)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+            using var invalid = new MultipartFormDataContent
+            {
+                { new StringContent("Reading"), "title" },
+                { new StringContent("Preview"), "preview" },
+                { new StringContent("""[{"text":"Body"}]"""), "content" },
+                { new StringContent("0"), "coverIndex" },
+                { new ByteArrayContent([0xff, 0xd8, 0xff, 0xff, 0xd9]), "images", "invalid.jpg" }
+            };
+            using var rejected = await client.PostAsync("/api/feed/posts", invalid);
+            Assert.That(rejected.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(await rejected.Content.ReadAsStringAsync(), Does.Contain("\"errorCode\":4007"));
+        });
+    }
+
+    [Test]
     public async Task CategoryWithNullCharacterReturnsStableClientError()
     {
         await WithApi(async (client, services) =>

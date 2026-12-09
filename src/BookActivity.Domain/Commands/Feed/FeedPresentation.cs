@@ -14,6 +14,9 @@ internal static class FeedPresentation
     {
         var users = items.Select(i => i.UserId).Distinct().ToArray();
         var posts = items.Where(i => i.Type == "post").Select(i => i.Id).ToArray();
+        var summaries = await db.Posts.AsNoTracking().Where(p => posts.Contains(p.Id))
+            .Select(p => new { p.Id, p.Title, p.Preview, p.CoverIndex, ImageCount = p.Images.Count })
+            .ToDictionaryAsync(p => p.Id, ct);
         var itemIds = items.Select(i => i.Id).Distinct().ToArray();
         var viewCounts = await db.FeedViews.Where(v => itemIds.Contains(v.ItemId))
             .GroupBy(v => new { v.ItemType, v.ItemId })
@@ -34,8 +37,15 @@ internal static class FeedPresentation
         {
             item.AvatarDataBase64 = byUser.GetValueOrDefault(item.UserId);
             item.ViewCount = viewCounts.GetValueOrDefault((item.Type, item.Id));
-            if (item.Type == "post")
+            if (item.Type == "post" && summaries.TryGetValue(item.Id, out var summary))
+            {
                 item.CommentCount = commentCounts.GetValueOrDefault(item.Id);
+                item.Title = summary.Title;
+                item.Preview = summary.Preview;
+                item.CoverIndex = summary.CoverIndex;
+                item.ImageCount = summary.ImageCount;
+            }
+
             var ids = (item.BookId.HasValue ? new[] { item.BookId.Value } : Array.Empty<Guid>())
                 .Concat(links.Where(p => p.PostId == item.Id).Select(p => p.BookId)).Distinct();
             item.Books = ids.Where(byId.ContainsKey).Select(id => byId[id]).ToArray();

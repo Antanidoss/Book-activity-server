@@ -703,11 +703,22 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .HasMaxLength(30000)
                         .HasColumnType("character varying(30000)");
 
+                    b.Property<int?>("CoverIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Preview")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<DateTime>("TimeOfCreation")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("TimeOfUpdate")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
@@ -784,6 +795,28 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("post_comment_likes");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.PostImage", b =>
+                {
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("PostId", "Position");
+
+                    b.ToTable("post_images");
                 });
 
             modelBuilder.Entity("BookActivity.Domain.Models.PostLike", b =>
@@ -1276,6 +1309,15 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BookActivity.Domain.Models.PostImage", b =>
+                {
+                    b.HasOne("BookActivity.Domain.Models.Post", null)
+                        .WithMany("Images")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BookActivity.Domain.Models.PostLike", b =>
                 {
                     b.HasOne("BookActivity.Domain.Models.Post", null)
@@ -1447,6 +1489,8 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
             modelBuilder.Entity("BookActivity.Domain.Models.Post", b =>
                 {
                     b.Navigation("Books");
+
+                    b.Navigation("Images");
                 });
 #pragma warning restore 612, 618
         }
