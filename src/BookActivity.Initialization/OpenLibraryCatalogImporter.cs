@@ -6,7 +6,8 @@ namespace BookActivity.Initialization;
 
 public static class OpenLibraryCatalogImporter
 {
-    private const string MissingDescription = "Описание отсутствует.";
+    private const string LegacyMissingDescription = "Описание отсутствует.";
+    private const string MissingDescription = "Описание на русском пока отсутствует.";
 
     public static async Task<(int Added, int Consumed)> ImportPageAsync(BookActivityContext db,
         IReadOnlyList<OpenLibraryBook?> page, byte[] placeholder, int newBookLimit, CancellationToken ct)
@@ -118,12 +119,17 @@ public static class OpenLibraryCatalogImporter
             titles.Add(book.Title);
         }
 
+        var canUpdateDescription = !book.DescriptionEditedByAdmin &&
+            (book.Description == record.SourceDescription || book.Description == MissingDescription);
         if (source.Description != null)
         {
-            if (!book.DescriptionEditedByAdmin && book.Description == record.SourceDescription)
+            if (canUpdateDescription)
                 book.Description = source.Description;
             record.SourceDescription = source.Description;
         }
+        else if (canUpdateDescription && (record.SourceDescription == LegacyMissingDescription ||
+            !OpenLibraryBook.HasRussianDescription(record.SourceDescription)))
+            book.Description = MissingDescription;
 
         if (source.CoverId.HasValue)
         {

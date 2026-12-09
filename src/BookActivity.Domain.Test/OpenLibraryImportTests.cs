@@ -68,4 +68,34 @@ public class OpenLibraryImportTests : BaseTest
             Assert.That(saved.OpenLibraryCoverId, Is.Null);
         });
     }
+
+    [TestCase("Original English description", false, "Описание на русском пока отсутствует.")]
+    [TestCase("Описание отсутствует.", false, "Описание на русском пока отсутствует.")]
+    [TestCase("Описание старого издания", false, "Описание старого издания")]
+    [TestCase("Original English description", true, "Original English description")]
+    public async Task MissingTranslationReplacesOnlyUneditedForeignSourceText(string previous, bool edited, string expected)
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var source = Document(1, "Книга").ToBook()!;
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [source], [1], 1, default);
+            await db.SaveChangesAsync();
+            var record = await db.OpenLibraryRecords.SingleAsync();
+            var book = await db.Books.SingleAsync();
+            record.SourceDescription = previous;
+            book.Description = previous;
+            book.DescriptionEditedByAdmin = edited;
+            await db.SaveChangesAsync();
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [source], [1], 0, default);
+            await db.SaveChangesAsync();
+            Assert.That(book.Description, Is.EqualTo(expected));
+            Assert.That(record.SourceDescription, Is.EqualTo(previous));
+
+            source.Description = "Новая аннотация издания.";
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [source], [1], 0, default);
+            await db.SaveChangesAsync();
+            Assert.That(book.Description, Is.EqualTo(edited ? previous : source.Description));
+        });
+    }
 }

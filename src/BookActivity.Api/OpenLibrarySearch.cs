@@ -50,31 +50,36 @@ internal sealed class OpenLibrarySearch(HttpClient http)
 
     private async Task LoadDescriptionsAsync(List<OpenLibraryBook> books, CancellationToken ct)
     {
-        var keys = books.Select(b => b.WorkKey).Distinct().ToArray();
-        if (keys.Length == 0)
+        await FillRussianDescriptionsAsync(books, "/type/edition", b => b.EditionKey, ct);
+        await FillRussianDescriptionsAsync(books.Where(b => b.Description == null).ToList(), "/type/work", b => b.WorkKey, ct);
+    }
+
+    private async Task FillRussianDescriptionsAsync(List<OpenLibraryBook> books, string recordType,
+        Func<OpenLibraryBook, string> keyOf, CancellationToken ct)
+    {
+        if (books.Count == 0)
             return;
 
+        var keys = books.Select(keyOf).Distinct().ToArray();
         var query = JsonSerializer.Serialize(new
         {
-            type = "/type/work",
+            type = recordType,
             key = keys,
             description = (string)null,
             limit = keys.Length
         });
-        var records = await GetAsync<WorkDescription[]>("https://openlibrary.org/query.json?query=" + Uri.EscapeDataString(query), ct);
+        var records = await GetAsync<OpenLibraryDescription[]>("https://openlibrary.org/query.json?query=" + Uri.EscapeDataString(query), ct);
         var descriptions = records.Where(r => r?.Key != null).ToLookup(r => r.Key, r => r.Description);
         foreach (var book in books)
         {
-            var value = descriptions[book.WorkKey].FirstOrDefault();
+            var value = descriptions[keyOf(book)].FirstOrDefault();
             if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("value", out var text))
                 value = text;
             var description = value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() : null;
-            if (description is { Length: > 0 and <= Book.MaxDescriptionLength } && !description.Contains('\0'))
+            if (OpenLibraryBook.HasRussianDescription(description))
                 book.Description = description;
         }
     }
-
-    private sealed record WorkDescription(string Key, JsonElement Description);
 
     private async Task<T> GetAsync<T>(string url, CancellationToken ct) where T : class
     {

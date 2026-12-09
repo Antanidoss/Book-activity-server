@@ -7,6 +7,28 @@ namespace BookActivity.Initialization;
 public sealed record OpenLibraryBook(string WorkKey, string EditionKey, string Title, int? CoverId,
     IReadOnlyList<Author> Authors)
 {
+    public static bool HasRussianDescription(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Length > Book.MaxDescriptionLength || text.Contains('\0'))
+            return false;
+
+        var russianLetters = 0;
+        var otherLetters = 0;
+        foreach (var letter in text)
+        {
+            if (letter is >= 'А' and <= 'я' or 'Ё' or 'ё')
+                russianLetters++;
+            else if (char.IsLetter(letter))
+            {
+                if (letter is >= '\u0400' and <= '\u052f')
+                    return false;
+                otherLetters++;
+            }
+        }
+
+        return russianLetters > otherLetters;
+    }
+
     public string? Description
     {
         get; set;

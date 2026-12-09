@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using BookActivity.Api;
 using BookActivity.Common.Test;
 using BookActivity.Infrastructure.Data.EF;
@@ -17,6 +18,39 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryWorkerTests : BaseTest
 {
+    [Test]
+    public async Task PrefersRussianEditionDescriptionAndFallsBackToRussianWorkText()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var documents = new[] { OpenLibraryImportTests.Document(1, "Первая"), OpenLibraryImportTests.Document(2, "Вторая") };
+            var api = new SearchHandler((_, offset) => Page(documents, offset, documents.Length), query =>
+            {
+                using var json = JsonDocument.Parse(query);
+                var root = json.RootElement;
+                if (root.GetProperty("type").GetString() == "/type/edition")
+                    return new(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(new[] {
+                            new { key = "/books/OL1M", description = "Русская аннотация издания." },
+                            new { key = "/books/OL2M", description = "This description mentions «Москва» but is in English." }
+                        })
+                    };
+
+                Assert.That(root.GetProperty("key").EnumerateArray().Select(k => k.GetString()), Is.EqualTo(new[] { "/works/OL2W" }));
+                return new(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new[] { new { key = "/works/OL2W", description = new { value = "Описание произведения." } } })
+                };
+            });
+
+            await Worker(services, api, limit: 2).RunAsync(default);
+            var descriptions = await ((BookActivityContext)database).Books.ToDictionaryAsync(b => b.Title, b => b.Description);
+            Assert.That(descriptions["Первая"], Is.EqualTo("Русская аннотация издания."));
+            Assert.That(descriptions["Вторая"], Is.EqualTo("Описание произведения."));
+        });
+    }
+
     [TestCase("Development", 2)]
     [TestCase("Production", 1)]
     [TestCase("Staging", 1)]
@@ -186,7 +220,8 @@ public class OpenLibraryWorkerTests : BaseTest
         return new(services.GetRequiredService<IServiceScopeFactory>(), config, NullLogger<OpenLibraryWorker>.Instance, handler, host);
     }
 
-    private sealed class SearchHandler(Func<string, int, HttpResponseMessage> respond) : HttpMessageHandler, IHttpClientFactory
+    private sealed class SearchHandler(Func<string, int, HttpResponseMessage> respond,
+        Func<string, HttpResponseMessage> describe = null) : HttpMessageHandler, IHttpClientFactory
     {
         private int requests;
         public int Requests => requests;
@@ -197,10 +232,15 @@ public class OpenLibraryWorkerTests : BaseTest
         {
             var uri = request.RequestUri!;
             if (uri.AbsolutePath == "/query.json")
+            {
+                if (describe != null)
+                    return Task.FromResult(describe(QueryHelpers.ParseQuery(uri.Query)["query"].ToString()));
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = JsonContent.Create(new[] { new { key = "/works/OL1W", description = new { value = "Аннотация" } } })
                 });
+            }
+
             Assert.That(uri.AbsolutePath, Is.EqualTo("/search.json"));
             var query = QueryHelpers.ParseQuery(uri.Query);
             Assert.That(query["q"].ToString(), Does.Contain("language:rus"));
