@@ -261,6 +261,7 @@ public class OpenLibraryImportTests : BaseTest
                 Assert.That(book.ImageData, Is.EqualTo(new byte[] { 9 }));
                 Assert.That(book.OpenLibraryCoverId, Is.Null);
             }
+
             await db.SaveChangesAsync();
 
             var refreshed = Document(1, "Книга").ToBook()!;
