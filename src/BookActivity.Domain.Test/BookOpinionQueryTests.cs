@@ -1,5 +1,7 @@
 using BookActivity.Common.Test;
 using BookActivity.Domain.Models;
+using BookActivity.Shared.Constants;
+using Microsoft.AspNetCore.Identity;
 using HotChocolate;
 using HotChocolate.Execution;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +41,32 @@ public class BookOpinionQueryTests : BaseTest
             }
         });
     }
+    [Test]
+    public async Task ReadersExcludeAdminsBeforeFilteringAndPaging()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var users = services.GetRequiredService<UserManager<AppUser>>();
+            var roles = services.GetRequiredService<RoleManager<AppRole>>();
+            var admin = new AppUser("AdminReader", "admin@example.com");
+            Assert.That((await users.CreateAsync(admin)).Succeeded, Is.True);
+            Assert.That((await roles.CreateAsync(new AppRole { Name = RoleNamesConstants.Admin })).Succeeded, Is.True);
+            Assert.That((await users.AddToRoleAsync(admin, RoleNamesConstants.Admin)).Succeeded, Is.True);
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            foreach (var (name, expected) in new[] { ("", 1), ("Admin", 0) })
+            {
+                var response = await executor.ExecuteAsync($"{{ users(name: \"{name}\", skip: 0, take: 1) {{ totalCount items {{ id }} }} }}");
+                using var json = JsonDocument.Parse(response.ToJson());
+                Assert.That(json.RootElement.TryGetProperty("errors", out _), Is.False, response.ToJson());
+                var result = json.RootElement.GetProperty("data").GetProperty("users");
+                Assert.That(result.GetProperty("totalCount").GetInt32(), Is.EqualTo(expected));
+                Assert.That(result.GetProperty("items").GetArrayLength(), Is.EqualTo(expected));
+                if (expected == 1)
+                    Assert.That(result.GetProperty("items")[0].GetProperty("id").GetGuid(), Is.EqualTo(_currentUser.Id));
+            }
+        });
+    }
+
     [TestCase(false, false)]
     [TestCase(true, false)]
     [TestCase(true, true)]
