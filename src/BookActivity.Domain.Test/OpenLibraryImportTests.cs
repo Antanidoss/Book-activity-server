@@ -137,6 +137,32 @@ public class OpenLibraryImportTests : BaseTest
         });
     }
 
+    [Test]
+    public async Task DetectsUnlinkedCyrillicTitleAndAuthorAcrossPagesRegardlessOfDatabaseCollation()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var author = new Author("Ёлка", "Чёрный");
+            db.Add(new Book("КнИга 📖", "Описание", [1], [new BookAuthor(author)]));
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+
+            var duplicateTitle = Document(1, "КНИГА 📖").ToBook();
+            var ambiguousAuthor = Document(2, "Другая") with
+            {
+                AuthorKeys = ["OL9A"],
+                AuthorNames = ["ёЛКа чЁРНЫЙ"]
+            };
+            var (added, _) = await OpenLibraryCatalogImporter.ImportPageAsync(db,
+                [duplicateTitle, ambiguousAuthor.ToBook()], [1], 2, default);
+            await db.SaveChangesAsync();
+            Assert.That(added, Is.Zero);
+            Assert.That(await db.Books.CountAsync(), Is.EqualTo(1));
+            Assert.That(await db.Authors.CountAsync(), Is.EqualTo(1));
+        });
+    }
+
     [TestCase("Drama", "Fiction", "Художественная литература")]
     [TestCase("Biography", "Adventure stories", "Приключения")]
     [TestCase("Poetry", "Adventure fiction", "Приключения")]
