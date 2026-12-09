@@ -72,7 +72,7 @@ API пишет события в stdout и в `logs/log-<дата>.txt`. На Re
 
 The initial catalog is stored as JSON and cover files in `src/BookActivity.Initialization/SeedData/` and is included in build/publish output. New databases load it automatically. To add records to an existing database, run `dotnet run --project src/BookActivity.Api --no-launch-profile -- --import-catalog ./src/BookActivity.Initialization/SeedData` with the usual database configuration. Existing records are preserved. See [catalog import instructions](docs/catalog-import.md) for the format, image storage and reconciliation of older databases.
 
-For machine-translated Russian book descriptions in Development, start the local translator with `docker compose up -d translator`. Its first startup downloads the English and Russian models. Override the translation endpoint with `OpenLibrary__TranslationUrl`.
+For machine-translated Russian book descriptions in Development, start the local translator with `docker compose up -d translator`. Its first startup downloads the configured language models into a persistent Docker volume. Override the translation endpoint with `OpenLibrary__TranslationUrl`.
 
 The background Open Library import is enabled in Production and Development. Configure its interval and batch size through `OpenLibrary__IntervalDays` and `OpenLibrary__BooksPerRun`; set `OpenLibrary__Enabled` to override the default. Details and data-use limitations are in the [catalog import instructions](docs/catalog-import.md).
 

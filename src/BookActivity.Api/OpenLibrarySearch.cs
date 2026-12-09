@@ -85,7 +85,7 @@ internal sealed class OpenLibrarySearch(HttpClient http)
                 book.ForeignDescription = null;
             }
             else
-                book.ForeignDescription ??= description;
+                book.ForeignDescription = description;
         }
     }
 

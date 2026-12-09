@@ -64,7 +64,10 @@ public class OpenLibraryWorkerTests : BaseTest
             var api = new SearchHandler((_, _) => Page([OpenLibraryImportTests.Document(1, "Книга")], 0, 1),
                 _ => new(HttpStatusCode.OK)
                 {
-                    Content = JsonContent.Create(new[] { new { key = "/works/OL1W", description = original } })
+                    Content = JsonContent.Create(new[] {
+                        new { key = "/books/OL1M", description = "458 pages; 21 cm" },
+                        new { key = "/works/OL1W", description = original }
+                    })
                 }, async request =>
                 {
                     posts++;

@@ -18,7 +18,8 @@ services:
     profiles: ["translation"]
     image: libretranslate/libretranslate:v1.10.0
     environment:
-      LT_LOAD_ONLY: en,ru
+      LT_UPDATE_MODELS: "true"
+      LT_LOAD_ONLY: ${OPENLIBRARY_TRANSLATION_LANGUAGES:-en,ru,fr,es,sv}
     ports:
       - "127.0.0.1:5055:5000"
     volumes:
