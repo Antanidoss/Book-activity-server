@@ -7,7 +7,6 @@ namespace BookActivity.Api;
 
 internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, ILogger logger)
 {
-
     private readonly Uri address = GetAddress(endpoint, logger);
     private readonly Dictionary<string, string> translated = new(StringComparer.Ordinal);
     // Leave the rest of the import lease available to save books and advance the search cursor.
