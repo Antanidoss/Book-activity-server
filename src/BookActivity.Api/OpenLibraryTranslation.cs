@@ -1,5 +1,4 @@
 using System.Text.Json;
-using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Initialization;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +7,7 @@ namespace BookActivity.Api;
 
 internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, ILogger logger)
 {
-    private const string Label = "Машинный перевод\n\n";
+
     private readonly Uri address = GetAddress(endpoint, logger);
     private readonly Dictionary<string, string> translated = new(StringComparer.Ordinal);
     // Leave the rest of the import lease available to save books and advance the search cursor.
@@ -110,10 +109,7 @@ internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, I
                 return null;
 
             var text = value.GetString()?.Trim();
-            if (!OpenLibraryBook.HasRussianDescription(text) || text.Length + Label.Length > Book.MaxDescriptionLength)
-                return null;
-
-            return Label + text;
+            return OpenLibraryBook.HasRussianDescription(text) ? text : null;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException ||
                                    (ex is OperationCanceledException && !ct.IsCancellationRequested))

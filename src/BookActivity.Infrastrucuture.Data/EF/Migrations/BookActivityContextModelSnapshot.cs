@@ -228,6 +228,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .IsRequired()
                         .HasColumnType("bytea");
 
+                    b.Property<bool>("IsDescriptionMachineTranslated")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Isbn")
                         .HasMaxLength(17)
                         .HasColumnType("character varying(17)");

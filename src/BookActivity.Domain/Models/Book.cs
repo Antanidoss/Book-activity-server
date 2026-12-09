@@ -43,6 +43,11 @@ namespace BookActivity.Domain.Models
         {
             get; set;
         }
+        public bool IsDescriptionMachineTranslated
+        {
+            get; set;
+        }
+
         public bool DescriptionEditedByAdmin
         {
             get; set;
