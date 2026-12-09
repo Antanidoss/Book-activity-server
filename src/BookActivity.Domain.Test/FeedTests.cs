@@ -86,9 +86,14 @@ public class FeedTests : BaseTest
             Assert.That(await mediator.Send(new MarkFeedViews(_currentUser.Id, new[] { viewed, viewed })), Is.True);
             Assert.That(await mediator.Send(new MarkFeedViews(_currentUser.Id, new[] { viewed })), Is.True);
             Assert.That(await db.FeedViews.CountAsync(), Is.EqualTo(1));
+            Assert.That(await mediator.Send(new MarkFeedViews(other.Id, new[] { viewed })), Is.True);
+            var guestPage = await mediator.Send(new GetGuestFeed(null, null, null));
+            Assert.That(guestPage.Single(x => x.Id == viewed.Id).ViewCount, Is.EqualTo(2));
+            Assert.That(guestPage.Where(x => x.Id != viewed.Id).Select(x => x.ViewCount), Is.All.Zero);
             var next = await mediator.Send(new GetFeed(_currentUser.Id, false, Array.Empty<ViewInput>()));
             Assert.That(next.Any(x => x.Id == viewed.Id), Is.False);
-            Assert.That((await mediator.Send(new GetFeed(_currentUser.Id, true, Array.Empty<ViewInput>()))).Any(x => x.Id == viewed.Id), Is.True);
+            var seen = await mediator.Send(new GetFeed(_currentUser.Id, true, Array.Empty<ViewInput>()));
+            Assert.That(seen.Single(x => x.Id == viewed.Id).ViewCount, Is.EqualTo(2));
         });
     }
 
