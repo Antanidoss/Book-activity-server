@@ -22,18 +22,18 @@ internal sealed class OpenLibraryCategories(BookActivityContext db, List<Categor
         return category;
     }
 
-    public void Apply(Book book, OpenLibraryRecord record, IReadOnlyList<string> titles, bool isNew = false)
+    public BookCategory[] CreateLinks(IReadOnlyList<string> titles) => titles.Select(Resolve).DistinctBy(c => c.Id)
+        .Select(c => new BookCategory(c) { CategoryId = c.Id }).ToArray();
+
+    public void Refresh(Book book, OpenLibraryRecord record, IReadOnlyList<string> titles)
     {
         var current = book.BookCategories;
-        if (!isNew)
-        {
-            // Old imports owned exactly one link to «Книги». Other legacy sets may be editorial.
-            var owned = record.SourceCategoryIds == null
-                ? current.Count == 1 && current.Single().Category.Title == LegacyCategory
-                : current.Select(c => c.CategoryId).ToHashSet().SetEquals(record.SourceCategoryIds);
-            if (!owned || (titles.Count == 0 && record.SourceCategoryIds is { Length: > 0 }))
-                return;
-        }
+        // Old imports owned exactly one link to «Книги». Other legacy sets may be editorial.
+        var owned = record.SourceCategoryIds == null
+            ? current.Count == 1 && current.Single().Category.Title == LegacyCategory
+            : current.Select(c => c.CategoryId).ToHashSet().SetEquals(record.SourceCategoryIds);
+        if (!owned || (titles.Count == 0 && record.SourceCategoryIds is { Length: > 0 }))
+            return;
 
         var desired = titles.Select(Resolve).DistinctBy(c => c.Id).ToArray();
         var ids = desired.Select(c => c.Id).Order().ToArray();
@@ -47,8 +47,7 @@ internal sealed class OpenLibraryCategories(BookActivityContext db, List<Categor
         {
             var link = new BookCategory(category) { BookId = book.Id, CategoryId = category.Id };
             current.Add(link);
-            if (!isNew)
-                db.Add(link);
+            db.Add(link);
         }
 
         record.SourceCategoryIds = ids;

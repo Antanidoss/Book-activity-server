@@ -105,6 +105,7 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
             await db.AcquireLockAsync(OpenLibraryLease.LockName, ct);
+            await db.AcquireLockAsync(Category.CreationLock, ct);
             state = await db.OpenLibraryImportStates.SingleAsync(s => s.Id == OpenLibraryLease.StateId, ct);
             if (state.LeaseId != lease || state.LeaseUntil <= DateTime.UtcNow)
                 throw new InvalidOperationException("Open Library import lease expired.");

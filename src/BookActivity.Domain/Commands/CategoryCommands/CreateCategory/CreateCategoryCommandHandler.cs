@@ -17,7 +17,7 @@ internal sealed class CreateCategoryCommandHandler(IDbContext db) : IRequestHand
 
         var title = request.Title.Trim();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.AcquireLockAsync("category:create", cancellationToken);
+        await db.AcquireLockAsync(Category.CreationLock, cancellationToken);
         var category = await db.Categories.FirstOrDefaultAsync(c => c.Title.ToLower() == title.ToLower(),
             cancellationToken);
 

@@ -1,10 +1,12 @@
-﻿using BookActivity.Domain.Core;
+using BookActivity.Domain.Core;
 using System.Collections.Generic;
 
 namespace BookActivity.Domain.Models
 {
     public class Category : BaseEntity
     {
+        public const string CreationLock = "category:create";
+
         public string Title
         {
             get; set;

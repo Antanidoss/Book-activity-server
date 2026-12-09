@@ -13,7 +13,7 @@ internal sealed class OpenLibrarySearch(HttpClient http)
     private static readonly TimeSpan RequestSpacing = TimeSpan.FromSeconds(1);
     private DateTime nextRequest;
 
-    public Task<SearchPage> DiscoverAsync(int offset, CancellationToken ct) =>
+    public Task<OpenLibrarySearchPage> DiscoverAsync(int offset, CancellationToken ct) =>
         QueryAsync("language:rus", offset, PageSize, ct);
 
     public async Task<OpenLibraryBook[]> RefreshAsync(List<OpenLibraryRecord> records, CancellationToken ct)
@@ -35,17 +35,18 @@ internal sealed class OpenLibrarySearch(HttpClient http)
         return page.Books.OfType<OpenLibraryBook>().Where(b => requested.Contains(b.WorkKey)).ToArray();
     }
 
-    private async Task<SearchPage> QueryAsync(string query, int offset, int limit, CancellationToken ct)
+    private async Task<OpenLibrarySearchPage> QueryAsync(string query, int offset, int limit, CancellationToken ct)
     {
         var url = $"https://openlibrary.org/search.json?q={Uri.EscapeDataString(query)}&lang=ru" +
             $"&offset={offset}&limit={limit}&fields={Fields}";
-        var page = await GetAsync<SearchResponse>(url, ct);
-        if (page.Docs == null || page.Start != offset || page.NumFound == null || page.NumFound < 0 || page.Docs.Length > limit)
+        var page = await GetAsync<OpenLibrarySearchResponse>(url, ct);
+        if (page.Docs == null || page.Start != offset || page.NumFound == null || page.NumFound < 0 || page.Docs.Length > limit ||
+            (page.Docs.Length == 0 && offset < page.NumFound))
             throw new InvalidDataException("Incomplete or unexpected Open Library search page.");
 
         var books = page.Docs.Select(d => d?.ToBook()).ToArray();
         await LoadDescriptionsAsync(books.OfType<OpenLibraryBook>().ToList(), ct);
-        return new SearchPage(page.NumFound.Value, books);
+        return new OpenLibrarySearchPage(page.NumFound.Value, books);
     }
 
     private async Task LoadDescriptionsAsync(List<OpenLibraryBook> books, CancellationToken ct)
@@ -104,13 +105,4 @@ internal sealed class OpenLibrarySearch(HttpClient http)
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<T>(ct) ?? throw new InvalidDataException("Empty Open Library response.");
     }
-
-    private sealed record SearchResponse(int? Start, int? NumFound, OpenLibrarySearchDocument[] Docs);
-
-    internal sealed record SearchPage(int NumFound, OpenLibraryBook[] Books);
-}
-
-internal sealed class OpenLibraryRetryException(DateTime retryAt) : HttpRequestException("Open Library requested a later retry.")
-{
-    public DateTime RetryAt { get; } = retryAt;
 }

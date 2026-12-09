@@ -250,12 +250,14 @@ public class OpenLibraryWorkerTests : BaseTest
         });
     }
 
-    [Test]
-    public async Task InvalidEnvelopeDoesNotFinishAnEmptyMonth()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task InvalidEnvelopeDoesNotFinishAnEmptyMonth(bool prematureEmptyPage)
     {
         await WithServicesAsync(async (services, database) =>
         {
-            var api = new SearchHandler((_, _) => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { }) });
+            var api = new SearchHandler((_, _) => prematureEmptyPage ? Page([], 0, 100) :
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { }) });
             Assert.ThrowsAsync<InvalidDataException>(() => Worker(services, api).RunAsync(default));
             var state = await ((BookActivityContext)database).OpenLibraryImportStates.SingleAsync();
             Assert.That(state.LastSuccess, Is.EqualTo(DateTime.UnixEpoch));
@@ -312,6 +314,7 @@ public class OpenLibraryWorkerTests : BaseTest
 
             Assert.That(uri.AbsolutePath, Is.EqualTo("/search.json"));
             var query = QueryHelpers.ParseQuery(uri.Query);
+            Assert.That(query["fields"].ToString().Split(','), Does.Contain("subject"));
             Assert.That(query["q"].ToString(), Does.Contain("language:rus"));
             Interlocked.Increment(ref requests);
             return Task.FromResult(respond(query["q"].ToString(), int.Parse(query["offset"].ToString())));

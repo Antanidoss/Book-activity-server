@@ -137,6 +137,51 @@ public class OpenLibraryImportTests : BaseTest
         });
     }
 
+    [TestCase("Drama", "Fiction", "Художественная литература")]
+    [TestCase("Biography", "Adventure stories", "Приключения")]
+    [TestCase("Poetry", "Adventure fiction", "Приключения")]
+    [TestCase("English drama (Tragedy)", "Historical fiction", "Пьесы")]
+    [TestCase("Literary memoir", "Science fiction", "Биографии и мемуары")]
+    public void InterpretsOnlyExplicitGenreHeadings(string subject, string other, string expected)
+    {
+        var source = Document(1, "Книга") with
+        {
+            Subjects = [subject, other]
+        };
+        Assert.That(source.ToBook()!.Categories, Is.EqualTo(new[] { expected }));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task RefreshRemovesWithdrawnSourceCoverAndRecognizesLegacyPlaceholder(bool editedCover)
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var source = Document(1, "Книга", 42).ToBook()!;
+            source.Description = "Первоначальная аннотация";
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [source], [1], 1, default);
+            await db.SaveChangesAsync();
+            var book = await db.Books.SingleAsync();
+            book.Description = "Описание отсутствует.";
+            book.CoverEditedByAdmin = editedCover;
+            if (editedCover)
+                book.ImageData = [9];
+            await db.SaveChangesAsync();
+
+            var refreshed = Document(1, "Книга").ToBook()!;
+            refreshed.Description = "Доступная русская аннотация";
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [refreshed], [1], 0, default);
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            var saved = await db.Books.SingleAsync();
+            Assert.That((await db.OpenLibraryRecords.SingleAsync()).CoverId, Is.Null);
+            Assert.That(saved.Description, Is.EqualTo(refreshed.Description));
+            Assert.That(saved.ImageData, Is.EqualTo(editedCover ? new byte[] { 9 } : new byte[] { 1 }));
+            Assert.That(saved.OpenLibraryCoverId, Is.EqualTo(editedCover ? 42 : (int?)null));
+        });
+    }
+
     [TestCase("Роман [книга](https://openlibrary.org/works/OL262438W)", true)]
     [TestCase("English [book](https://example.org/русская-длинная-ссылка-на-книгу)", false)]
     public void DetectsLanguageFromProseOutsideWebAddresses(string description, bool russian)

@@ -56,10 +56,8 @@ internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, I
             var original = book.ForeignDescription;
             if (existing.TryGetValue(book.WorkKey, out var saved))
             {
-                if (saved.DescriptionEditedByAdmin || (saved.EditionKey != null && saved.EditionKey != book.EditionKey))
-                    continue;
-                if (saved.Description != saved.SourceDescription &&
-                    !OpenLibraryCatalogImporter.IsMissingDescription(saved.Description))
+                if ((saved.EditionKey != null && saved.EditionKey != book.EditionKey) ||
+                    !OpenLibraryCatalogImporter.CanUpdateDescription(saved.DescriptionEditedByAdmin, saved.Description, saved.SourceDescription))
                     continue;
                 if (saved.TranslationOriginal == original)
                 {

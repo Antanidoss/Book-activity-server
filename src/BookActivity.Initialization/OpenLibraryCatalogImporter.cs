@@ -12,6 +12,9 @@ public static class OpenLibraryCatalogImporter
     public static bool IsMissingDescription(string text) =>
         text is MissingDescription or LegacyMissingDescription;
 
+    public static bool CanUpdateDescription(bool editedByAdmin, string current, string previous) =>
+        !editedByAdmin && (current == previous || IsMissingDescription(current));
+
     public static async Task<(int Added, int Consumed)> ImportPageAsync(BookActivityContext db,
         IReadOnlyList<OpenLibraryBook?> page, byte[] placeholder, int newBookLimit, CancellationToken ct)
     {
@@ -22,8 +25,10 @@ public static class OpenLibraryCatalogImporter
             .Where(r => workKeys.Contains(r.WorkKey) || editionKeys.Contains(r.EditionKey))
             .ToDictionaryAsync(r => r.WorkKey, ct);
         var linkedEditions = records.Values.Select(r => r.EditionKey).ToHashSet();
-        var titles = (await db.Books.Select(b => b.Title).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var authors = await db.Authors.ToListAsync(ct);
+        var pageTitles = candidates.Select(b => b.Title.ToUpperInvariant()).Distinct().ToArray();
+        var matchingTitles = await db.Books.Where(b => pageTitles.Contains(b.Title.ToUpper())).Select(b => b.Title).ToListAsync(ct);
+        var titles = matchingTitles.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var authors = newBookLimit > 0 ? await LoadAuthorsAsync(db, candidates, ct) : [];
         var categories = new OpenLibraryCategories(db, await db.Categories.OrderBy(c => c.Id).ToListAsync(ct));
         var bookIds = records.Values.Select(r => r.BookId).ToArray();
         var books = await db.Books.Where(b => bookIds.Contains(b.Id))
@@ -43,7 +48,7 @@ public static class OpenLibraryCatalogImporter
                 {
                     var book = books[record.BookId];
                     Update(book, record, candidate, titles);
-                    categories.Apply(book, record, candidate.Categories);
+                    categories.Refresh(book, record, candidate.Categories);
                 }
 
                 continue;
@@ -63,8 +68,9 @@ public static class OpenLibraryCatalogImporter
             }
 
             var description = candidate.Description ?? MissingDescription;
+            var categoryLinks = categories.CreateLinks(candidate.Categories);
             var imported = new Book(candidate.Title, description, placeholder,
-                bookAuthors.Select(a => new BookAuthor(a)))
+                bookAuthors.Select(a => new BookAuthor(a)), categoryLinks)
             {
                 OpenLibraryCoverId = candidate.CoverId
             };
@@ -75,11 +81,11 @@ public static class OpenLibraryCatalogImporter
                 LastCheckedAt = DateTime.UtcNow,
                 EditionKey = candidate.EditionKey,
                 SourceTitle = candidate.Title,
+                SourceCategoryIds = categoryLinks.Select(c => c.CategoryId).Order().ToArray(),
                 SourceDescription = description,
                 TranslationOriginal = candidate.Description == null ? null : candidate.ForeignDescription,
                 CoverId = candidate.CoverId
             };
-            categories.Apply(imported, link, candidate.Categories, isNew: true);
             books.Add(imported.Id, imported);
             db.Books.Add(imported);
             db.OpenLibraryRecords.Add(link);
@@ -92,6 +98,16 @@ public static class OpenLibraryCatalogImporter
         }
 
         return (added, consumed);
+    }
+
+    private static Task<List<Author>> LoadAuthorsAsync(BookActivityContext db, List<OpenLibraryBook> candidates,
+        CancellationToken ct)
+    {
+        var incoming = candidates.SelectMany(b => b.Authors).ToList();
+        var keys = incoming.Select(a => a.OpenLibraryAuthorKey).Distinct().ToArray();
+        var surnames = incoming.Select(a => a.Surname.ToUpperInvariant()).Distinct().ToArray();
+        return db.Authors.Where(a => keys.Contains(a.OpenLibraryAuthorKey) || surnames.Contains(a.Surname.ToUpper()))
+            .ToListAsync(ct);
     }
 
     private static List<Author> ResolveAuthors(IReadOnlyList<Author> incoming, List<Author> existing)
@@ -123,8 +139,7 @@ public static class OpenLibraryCatalogImporter
             titles.Add(book.Title);
         }
 
-        var canUpdateDescription = !book.DescriptionEditedByAdmin &&
-            (book.Description == record.SourceDescription || book.Description == MissingDescription);
+        var canUpdateDescription = CanUpdateDescription(book.DescriptionEditedByAdmin, book.Description, record.SourceDescription);
         if (source.Description != null)
         {
             if (canUpdateDescription)
@@ -136,11 +151,8 @@ public static class OpenLibraryCatalogImporter
             !OpenLibraryBook.HasRussianDescription(record.SourceDescription)))
             book.Description = MissingDescription;
 
-        if (source.CoverId.HasValue)
-        {
-            record.CoverId = source.CoverId;
-            if (!book.CoverEditedByAdmin)
-                book.OpenLibraryCoverId = source.CoverId;
-        }
+        record.CoverId = source.CoverId;
+        if (!book.CoverEditedByAdmin)
+            book.OpenLibraryCoverId = source.CoverId;
     }
 }
