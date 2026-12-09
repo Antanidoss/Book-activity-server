@@ -35,16 +35,9 @@ internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, I
             return;
 
         var keys = candidates.Select(b => b.WorkKey).ToArray();
-        var existing = await (from record in db.OpenLibraryRecords.AsNoTracking()
-                              join book in db.Books on record.BookId equals book.Id
-                              where keys.Contains(record.WorkKey)
-                              select new
-                              {
-                                  record.WorkKey,
-                                  record.EditionKey,
-                                  record.SourceDescription,
-                                  record.TranslationOriginal
-                              })
+        var existing = await db.OpenLibraryRecords.AsNoTracking()
+            .Where(r => keys.Contains(r.WorkKey))
+            .Select(r => new { r.WorkKey, r.EditionKey, r.SourceDescription, r.TranslationOriginal })
             .ToDictionaryAsync(r => r.WorkKey, ct);
 
         foreach (var book in candidates)

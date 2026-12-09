@@ -25,7 +25,7 @@ internal sealed class OpenLibraryCategories(BookActivityContext db, List<Categor
 
     public void Refresh(Book book, OpenLibraryRecord record, IReadOnlyList<string> titles)
     {
-        if (titles.Count == 0 && record.SourceCategoryIds is { Length: > 0 })
+        if (titles.Count == 0)
             return;
 
         var desired = titles.Select(Resolve).DistinctBy(c => c.Id).ToArray();

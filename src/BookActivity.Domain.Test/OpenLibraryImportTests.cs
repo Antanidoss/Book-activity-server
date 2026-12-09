@@ -171,6 +171,9 @@ public class OpenLibraryImportTests : BaseTest
             await db.SaveChangesAsync();
             db.ChangeTracker.Clear();
 
+            await Import(0, second);
+            Assert.That(await Titles("Вторая"), Is.EqualTo(new[] { "Книги" }));
+
             second = second with
             {
                 Subjects = ["Mystery fiction", "Detective and mystery fiction"]
@@ -222,6 +225,31 @@ public class OpenLibraryImportTests : BaseTest
             Assert.That(added, Is.Zero);
             Assert.That(await db.Books.CountAsync(), Is.EqualTo(1));
             Assert.That(await db.Authors.CountAsync(), Is.EqualTo(1));
+        });
+    }
+
+    [TestCase(true, 0)]
+    [TestCase(false, 1)]
+    public async Task RenameReleasesTitleOnlyWhenNoOtherBookUsesIt(bool hasCaseVariant, int expectedAdded)
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [Document(1, "Книга").ToBook()], [1], 1, default);
+            if (hasCaseVariant)
+            {
+                db.Books.Add(new Book("КНИГА", "Описание", [1], []));
+            }
+
+            await db.SaveChangesAsync();
+
+            var page = new[] { Document(1, "Новое название").ToBook(), Document(2, "КНИГА").ToBook() };
+            var (added, consumed) = await OpenLibraryCatalogImporter.ImportPageAsync(db, page, [1], 1, default);
+            Assert.That(added, Is.EqualTo(expectedAdded));
+            Assert.That(consumed, Is.EqualTo(2));
+            await db.SaveChangesAsync();
+            Assert.That(await db.Books.Select(b => b.Title).ToListAsync(),
+                Is.EquivalentTo(new[] { "Новое название", "КНИГА" }));
         });
     }
 

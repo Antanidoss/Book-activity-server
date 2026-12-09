@@ -13,8 +13,13 @@ internal sealed class OpenLibrarySearch(HttpClient http)
     private static readonly TimeSpan RequestSpacing = TimeSpan.FromSeconds(1);
     private DateTime nextRequest;
 
-    public Task<OpenLibrarySearchPage> DiscoverAsync(int offset, CancellationToken ct) =>
-        QueryAsync("language:rus", offset, PageSize, ct);
+    public async Task<OpenLibrarySearchPage> DiscoverAsync(int offset, CancellationToken ct)
+    {
+        var page = await QueryAsync("language:rus", offset, PageSize, ct);
+        var books = page.Docs.Select(d => d?.ToBook()).ToArray();
+        await LoadDescriptionsAsync(books.OfType<OpenLibraryBook>().ToList(), ct);
+        return new OpenLibrarySearchPage(page.NumFound.Value, books);
+    }
 
     public async Task<OpenLibraryBook[]> RefreshAsync(List<OpenLibraryRecord> records, CancellationToken ct)
     {
@@ -31,11 +36,14 @@ internal sealed class OpenLibrarySearch(HttpClient http)
             return [];
 
         var page = await QueryAsync($"language:rus AND ({string.Join(" OR ", clauses)})", 0, records.Count, ct);
-        var requested = records.Select(r => r.WorkKey).ToHashSet(StringComparer.Ordinal);
-        return page.Books.OfType<OpenLibraryBook>().Where(b => requested.Contains(b.WorkKey)).ToArray();
+        var editionsByWork = records.ToDictionary(r => r.WorkKey, r => r.EditionKey);
+        var books = page.Docs.Where(d => d?.Key != null && editionsByWork.ContainsKey(d.Key))
+            .Select(d => d.ToBook(editionsByWork[d.Key])).OfType<OpenLibraryBook>().ToList();
+        await LoadDescriptionsAsync(books, ct);
+        return books.ToArray();
     }
 
-    private async Task<OpenLibrarySearchPage> QueryAsync(string query, int offset, int limit, CancellationToken ct)
+    private async Task<OpenLibrarySearchResponse> QueryAsync(string query, int offset, int limit, CancellationToken ct)
     {
         var url = $"https://openlibrary.org/search.json?q={Uri.EscapeDataString(query)}&lang=ru" +
             $"&offset={offset}&limit={limit}&fields={Fields}";
@@ -44,9 +52,7 @@ internal sealed class OpenLibrarySearch(HttpClient http)
             (page.Docs.Length == 0 && offset < page.NumFound))
             throw new InvalidDataException("Incomplete or unexpected Open Library search page.");
 
-        var books = page.Docs.Select(d => d?.ToBook()).ToArray();
-        await LoadDescriptionsAsync(books.OfType<OpenLibraryBook>().ToList(), ct);
-        return new OpenLibrarySearchPage(page.NumFound.Value, books);
+        return page;
     }
 
     private async Task LoadDescriptionsAsync(List<OpenLibraryBook> books, CancellationToken ct)

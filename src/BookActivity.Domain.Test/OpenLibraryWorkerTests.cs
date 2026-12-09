@@ -195,6 +195,38 @@ public class OpenLibraryWorkerTests : BaseTest
         });
     }
 
+    [TestCase("/books/OL1M", "Обновлённое название", 3)]
+    [TestCase("/books/OL9M", "Исходное название", 1)]
+    [TestCase(null, "Постороннее издание", 2)]
+    public async Task RefreshSelectsEditionBySavedKey(string editionKey, string expectedTitle, int expectedCover)
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var first = OpenLibraryImportTests.Document(1, "Исходное название", 1);
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [first.ToBook()], [1], 1, default);
+            await db.SaveChangesAsync();
+            var record = await db.OpenLibraryRecords.SingleAsync();
+            record.EditionKey = editionKey;
+            await db.SaveChangesAsync();
+            var updated = first with
+            {
+                Editions = new([
+                    new("/books/OL2M", "Постороннее издание", ["rus"], 2),
+                    new("/books/OL1M", "Обновлённое название", ["rus"], 3)
+                ])
+            };
+            var api = new SearchHandler((query, _) => query == "language:rus"
+                ? Page([], 0, 0)
+                : Page([updated], 0, 1));
+
+            await Worker(services, api).RunAsync(default);
+            var book = await db.Books.AsNoTracking().SingleAsync();
+            Assert.That(book.Title, Is.EqualTo(expectedTitle));
+            Assert.That(book.OpenLibraryCoverId, Is.EqualTo(expectedCover));
+        });
+    }
+
     [Test]
     public async Task FailedSecondPageKeepsFirstPageAndMonthlyQuotaAcrossRetry()
     {

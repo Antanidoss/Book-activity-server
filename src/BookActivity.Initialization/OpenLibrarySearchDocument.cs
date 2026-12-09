@@ -12,9 +12,12 @@ public sealed record OpenLibrarySearchDocument(
     OpenLibraryEditions? Editions,
     [property: JsonPropertyName("subject")] string[]? Subjects = null)
 {
-    public OpenLibraryBook? ToBook()
+    public OpenLibraryBook? ToBook() => ToBook(null);
+
+    public OpenLibraryBook? ToBook(string? editionKey)
     {
         var edition = Editions?.Docs?.FirstOrDefault(e => e?.Language?.Contains("rus") == true
+            && (editionKey == null || e.Key == editionKey)
             && e.Title is { Length: <= Book.MaxTitleLength } && !e.Title.Contains('\0')
             && e.Title.Any(c => c is >= '\u0400' and <= '\u052f') && ValidKey(e.Key, @"/books/OL[0-9]+M"));
         if (edition == null || !ValidKey(Key, @"/works/OL[0-9]+W"))
