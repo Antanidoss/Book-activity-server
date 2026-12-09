@@ -82,7 +82,11 @@ public static class OpenLibraryCatalogImporter
         var matches = from record in db.OpenLibraryRecords
                       join book in db.Books.Include(b => b.BookCategories) on record.BookId equals book.Id
                       where workKeys.Contains(record.WorkKey) || editionKeys.Contains(record.EditionKey)
-                      select new { Book = book, Record = record };
+                      select new
+                      {
+                          Book = book,
+                          Record = record
+                      };
 
         return matches.ToDictionaryAsync(item => item.Record.WorkKey, item => (item.Book, item.Record), ct);
     }
