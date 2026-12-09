@@ -71,7 +71,9 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
             http.DefaultRequestHeaders.UserAgent.ParseAdd("BookActivity/1.0");
             if (configuration["OpenLibrary:ContactEmail"] is { Length: > 0 } contact)
                 http.DefaultRequestHeaders.UserAgent.ParseAdd($"({contact})");
-            await ImportAsync(db, new OpenLibrarySearch(http), lease.Value, limit, ct);
+            using var translationHttp = clients.CreateClient(nameof(OpenLibraryTranslation));
+            var translator = new OpenLibraryTranslation(translationHttp, configuration["OpenLibrary:TranslationUrl"], logger);
+            await ImportAsync(db, new OpenLibrarySearch(http), translator, lease.Value, limit, ct);
         }
         catch (OpenLibraryRetryException error)
         {
@@ -84,17 +86,22 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         }
     }
 
-    private async Task ImportAsync(BookActivityContext db, OpenLibrarySearch search, Guid lease, int limit, CancellationToken ct)
+    private async Task ImportAsync(BookActivityContext db, OpenLibrarySearch search, OpenLibraryTranslation translator,
+        Guid lease, int limit, CancellationToken ct)
     {
         var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync(s => s.Id == OpenLibraryLease.StateId, ct);
         var refresh = await db.OpenLibraryRecords.AsNoTracking()
             .OrderBy(r => r.LastCheckedAt.HasValue).ThenBy(r => r.LastCheckedAt).ThenBy(r => r.WorkKey).Take(RefreshBatchSize).ToListAsync(ct);
         var updates = await search.RefreshAsync(refresh, ct);
+        await translator.FillAsync(db, updates, ct);
         var placeholder = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Images", "catalog-placeholder.png"), ct);
 
         for (var pageNumber = 0; pageNumber < DiscoveryPagesPerAttempt; pageNumber++)
         {
             var page = state.PendingCount < limit ? await search.DiscoverAsync(state.SearchOffset, ct) : null;
+            if (page != null)
+                await translator.FillAsync(db, page.Books, ct);
+
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
             await db.AcquireLockAsync(OpenLibraryLease.LockName, ct);

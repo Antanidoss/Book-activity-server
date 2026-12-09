@@ -51,6 +51,66 @@ public class OpenLibraryWorkerTests : BaseTest
         });
     }
 
+    [Test]
+    public async Task LabelsAndCachesTranslationsUntilTheSourceChanges()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var original = "An English description.";
+            var translated = "Русский машинный текст.";
+            var posts = 0;
+            var fail = true;
+            var api = new SearchHandler((_, _) => Page([OpenLibraryImportTests.Document(1, "Книга")], 0, 1),
+                _ => new(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new[] { new { key = "/works/OL1W", description = original } })
+                }, async request =>
+                {
+                    posts++;
+                    var input = await request.Content!.ReadFromJsonAsync<JsonElement>();
+                    Assert.That(input.GetProperty("q").GetString(), Is.EqualTo(original));
+                    Assert.That(input.GetProperty("target").GetString(), Is.EqualTo("ru"));
+                    return fail ? new(HttpStatusCode.ServiceUnavailable) : new(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(new
+                        {
+                            translatedText = translated
+                        })
+                    };
+                });
+
+            async Task<string> ImportOnStartup(string url = "http://translator/translate")
+            {
+                await Worker(services, api, environment: "Development", translationUrl: url)
+                    .RunAsync(default);
+                return await db.Books.AsNoTracking().Select(b => b.Description).SingleAsync();
+            }
+
+            Assert.That(await ImportOnStartup("/translate"), Is.EqualTo("Описание на русском пока отсутствует."));
+            Assert.That(posts, Is.Zero);
+            Assert.That(await ImportOnStartup(), Is.EqualTo("Описание на русском пока отсутствует."));
+            fail = false;
+            Assert.That(await ImportOnStartup(), Is.EqualTo("Машинный перевод\n\n" + translated));
+            Assert.That(await ImportOnStartup(), Is.EqualTo("Машинный перевод\n\n" + translated));
+            Assert.That(posts, Is.EqualTo(2));
+
+            original = "A revised English description.";
+            fail = true;
+            Assert.That(await ImportOnStartup(), Is.EqualTo("Машинный перевод\n\n" + translated));
+            fail = false;
+            translated = "Обновлённая аннотация.";
+            Assert.That(await ImportOnStartup(), Is.EqualTo("Машинный перевод\n\n" + translated));
+            Assert.That(posts, Is.EqualTo(4));
+
+            original = "Готовая аннотация на русском.";
+            Assert.That(await ImportOnStartup(), Is.EqualTo(original));
+            original = "The original is only available in English again.";
+            Assert.That(await ImportOnStartup(), Is.EqualTo("Готовая аннотация на русском."));
+            Assert.That(posts, Is.EqualTo(4));
+        });
+    }
+
     [TestCase("Development", 2)]
     [TestCase("Production", 1)]
     [TestCase("Staging", 1)]
@@ -210,18 +270,21 @@ public class OpenLibraryWorkerTests : BaseTest
             })
         };
 
-    private static OpenLibraryWorker Worker(IServiceProvider services, SearchHandler handler, int limit = 1, string environment = "Production")
+    private static OpenLibraryWorker Worker(IServiceProvider services, SearchHandler handler, int limit = 1,
+        string environment = "Production", string translationUrl = null)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
         {
-            ["OpenLibrary:BooksPerRun"] = limit.ToString()
+            ["OpenLibrary:BooksPerRun"] = limit.ToString(),
+            ["OpenLibrary:TranslationUrl"] = translationUrl
         }).Build();
         var host = Mock.Of<IHostEnvironment>(e => e.EnvironmentName == environment);
         return new(services.GetRequiredService<IServiceScopeFactory>(), config, NullLogger<OpenLibraryWorker>.Instance, handler, host);
     }
 
     private sealed class SearchHandler(Func<string, int, HttpResponseMessage> respond,
-        Func<string, HttpResponseMessage> describe = null) : HttpMessageHandler, IHttpClientFactory
+        Func<string, HttpResponseMessage> describe = null,
+        Func<HttpRequestMessage, Task<HttpResponseMessage>> translate = null) : HttpMessageHandler, IHttpClientFactory
     {
         private int requests;
         public int Requests => requests;
@@ -231,6 +294,9 @@ public class OpenLibraryWorkerTests : BaseTest
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var uri = request.RequestUri!;
+            if (uri.AbsolutePath == "/translate" && request.Method == HttpMethod.Post)
+                return translate!(request);
+
             if (uri.AbsolutePath == "/query.json")
             {
                 if (describe != null)

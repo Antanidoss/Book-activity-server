@@ -196,6 +196,7 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<OpenLibraryRecord>().HasOne<Book>().WithMany().HasForeignKey(x => x.BookId)
                 .OnDelete(DeleteBehavior.Cascade);
             builder.Entity<OpenLibraryRecord>().Property(x => x.SourceTitle).HasMaxLength(Book.MaxTitleLength).IsRequired();
+            builder.Entity<OpenLibraryRecord>().Property(x => x.TranslationOriginal).HasMaxLength(Book.MaxDescriptionLength);
             builder.Entity<OpenLibraryRecord>().Property(x => x.SourceDescription).HasMaxLength(Book.MaxDescriptionLength).IsRequired();
             builder.Entity<OpenLibraryImportState>().HasKey(x => x.Id);
             builder.Entity<OpenLibrarySkippedWork>().HasKey(x => x.WorkKey);

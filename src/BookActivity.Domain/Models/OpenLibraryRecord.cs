@@ -31,6 +31,11 @@ public sealed class OpenLibraryRecord
     {
         get; set;
     }
+    public string TranslationOriginal
+    {
+        get; set;
+    }
+
     public int? CoverId
     {
         get; set;

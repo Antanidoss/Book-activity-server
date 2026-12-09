@@ -29,6 +29,11 @@ public sealed record OpenLibraryBook(string WorkKey, string EditionKey, string T
         return russianLetters > otherLetters;
     }
 
+    public string? ForeignDescription
+    {
+        get; set;
+    }
+
     public string? Description
     {
         get; set;

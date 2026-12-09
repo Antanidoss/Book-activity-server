@@ -625,6 +625,10 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("TranslationOriginal")
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)");
+
                     b.HasKey("WorkKey");
 
                     b.HasIndex("BookId")

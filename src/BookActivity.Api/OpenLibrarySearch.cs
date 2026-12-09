@@ -76,8 +76,16 @@ internal sealed class OpenLibrarySearch(HttpClient http)
             if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("value", out var text))
                 value = text;
             var description = value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() : null;
+            if (description is not { Length: > 0 and <= Book.MaxDescriptionLength } || description.Contains('\0'))
+                continue;
+
             if (OpenLibraryBook.HasRussianDescription(description))
+            {
                 book.Description = description;
+                book.ForeignDescription = null;
+            }
+            else
+                book.ForeignDescription ??= description;
         }
     }
 

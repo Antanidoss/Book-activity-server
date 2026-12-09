@@ -14,6 +14,16 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+  translator:
+    profiles: ["translation"]
+    image: libretranslate/libretranslate:v1.10.0
+    environment:
+      LT_LOAD_ONLY: en,ru
+    ports:
+      - "127.0.0.1:5055:5000"
+    volumes:
+      - translation-data:/home/libretranslate/.local
+    restart: unless-stopped
   backend:
     profiles: ["api"]
     build: .
@@ -23,6 +33,7 @@ services:
       ASPNETCORE_URLS: https://+:8443
       ASPNETCORE_Kestrel__Certificates__Default__Path: /https/server.pfx
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${HTTPS_CERT_PASSWORD:-}
+      OpenLibrary__TranslationUrl: ${OpenLibrary__TranslationUrl:-}
       DbProvider: PostgresSQL
       ConnectionStrings__PostgresSQL: "Host=postgres_db;Port=5432;Database=BookActivity;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}"
       ClientAddress: ${CLIENT_ADDRESS:-http://localhost:3000}
@@ -38,3 +49,4 @@ services:
 volumes:
   postgres-data:
   dataprotection:
+  translation-data:
