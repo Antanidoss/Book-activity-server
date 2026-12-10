@@ -26,7 +26,8 @@ public class FeedModelTests
         {
             Assert.That(view.FindPrimaryKey()!.Properties.Select(p => p.Name),
                 Is.EqualTo(new[] { nameof(FeedView.UserId), nameof(FeedView.ItemType), nameof(FeedView.ItemId) }));
-            Assert.That(post.FindProperty(nameof(Post.Content))!.GetMaxLength(), Is.EqualTo(30000));
+            Assert.That(post.FindProperty(nameof(Post.Content))!.IsNullable, Is.False);
+            Assert.That(post.FindProperty(nameof(Post.CoverContentType))!.GetMaxLength(), Is.EqualTo(10));
             Assert.That(context.Model.GetEntityTypes().Any(e => e.ClrType.Name == "BookNoteDislike"), Is.False);
             Assert.That(post.GetTableName(), Is.EqualTo("posts"));
             Assert.That(context.Model.FindEntityType(typeof(PostBook))!.GetTableName(), Is.EqualTo("post_books"));

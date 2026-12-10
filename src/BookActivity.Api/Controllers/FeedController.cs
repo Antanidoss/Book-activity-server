@@ -60,11 +60,11 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     }
 
     [HttpPost("posts")]
-    [RequestSizeLimit(CreatePost.MaxImages * CreatePost.MaxImageBytes + 256 * 1024)]
+    [RequestSizeLimit((CreatePost.MaxImages + 1) * CreatePost.MaxImageBytes + 256 * 1024)]
     public async Task<IActionResult> Create([FromForm] PostInput input, [FromServices] CurrentUser user, CancellationToken ct)
     {
         var command = new CreatePost(user.Id, input.Title, input.Preview, input.Content, input.BookIds,
-            input.Images, input.CoverIndex);
+            input.Images, input.Cover);
         return PostResult(await mediator.Send(command, ct));
     }
 
@@ -79,9 +79,10 @@ public sealed class FeedController(ISender mediator) : ControllerBase
             errorCode = (int)error
         });
 
-    [HttpGet("posts/{id:guid}/images/{position:int}")]
+    [HttpGet("posts/{id:guid}/cover")]
+    [HttpGet("posts/{id:guid}/images/{position:int:min(0)}")]
     [AllowAnonymous]
-    public async Task<IActionResult> Image(Guid id, int position, CancellationToken ct)
+    public async Task<IActionResult> Image(Guid id, [FromRoute] int? position, CancellationToken ct)
     {
         var image = await mediator.Send(new GetPostImage(id, position), ct);
         if (image == null)

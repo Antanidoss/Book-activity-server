@@ -19,7 +19,12 @@ public sealed class Post : BaseEntity
         get; set;
     }
 
-    public int? CoverIndex
+    public byte[] CoverData
+    {
+        get; set;
+    }
+
+    public string CoverContentType
     {
         get; set;
     }

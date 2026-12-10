@@ -26,6 +26,60 @@ namespace BookActivity.Domain.Test;
 
 public class SessionTests : BaseTest
 {
+    [TestCase(true, 5)]
+    [TestCase(false, 1)]
+    [TestCase(true, 0)]
+    public async Task FeedCoverAndBodyImagesCanBePublishedIndependently(bool withCover, int count)
+    {
+        await WithApi(async (client, _) =>
+        {
+            await Login(client);
+            using var form = new MultipartFormDataContent();
+            form.Add(new StringContent("Illustrated post"), "title");
+            var parts = new List<object> { new { text = "Introduction" } };
+            var directory = Path.Combine(AppContext.BaseDirectory, "PostImages");
+            var jpeg = await File.ReadAllBytesAsync(Path.Combine(directory, "grayscale.jpg"));
+            for (var index = 0; index < count; index++)
+            {
+                parts.Add(new
+                {
+                    imageIndex = index
+                });
+                parts.Add(new
+                {
+                    text = $"Paragraph {index}"
+                });
+                form.Add(new ByteArrayContent(jpeg), "images", $"photo-{index}.jpg");
+            }
+
+            var content = System.Text.Json.JsonSerializer.Serialize(parts);
+            form.Add(new StringContent(content), "content");
+            if (withCover)
+                form.Add(new ByteArrayContent(await File.ReadAllBytesAsync(Path.Combine(directory, "6000x4200.png"))),
+                    "cover", "cover.png");
+
+            using var created = await client.PostAsync("/api/feed/posts", form);
+            Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.NoContent), await created.Content.ReadAsStringAsync());
+            var feed = await client.GetFromJsonAsync<System.Text.Json.JsonElement[]>("/api/feed/guest");
+            var post = feed.Single(item => item.GetProperty("title").GetString() == "Illustrated post");
+            Assert.That(post.GetProperty("imageCount").GetInt32(), Is.EqualTo(count));
+            Assert.That(post.GetProperty("hasCover").GetBoolean(), Is.EqualTo(withCover));
+            var url = $"/api/feed/posts/{post.GetProperty("id").GetGuid()}/images/";
+            using var cover = await client.GetAsync($"/api/feed/posts/{post.GetProperty("id").GetGuid()}/cover");
+            Assert.That(cover.StatusCode, Is.EqualTo(withCover ? HttpStatusCode.OK : HttpStatusCode.NotFound));
+            if (withCover)
+                Assert.That(cover.Content.Headers.ContentType.MediaType, Is.EqualTo("image/png"));
+
+            for (var index = 0; index < count; index++)
+            {
+                using var illustration = await client.GetAsync(url + index);
+                Assert.That(illustration.Content.Headers.ContentType.MediaType, Is.EqualTo("image/jpeg"));
+            }
+
+            Assert.That(post.GetProperty("content").GetString(), Is.EqualTo(content));
+        });
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task PostPublishesWithOptionalExcerptAndLosslessImages(bool addPreview)
@@ -37,8 +91,7 @@ public class SessionTests : BaseTest
             form.Add(new StringContent("  Reading  "), "title");
             if (addPreview)
                 form.Add(new StringContent("My introduction"), "preview");
-            form.Add(new StringContent("""[{"text":"Full text"}]"""), "content");
-            form.Add(new StringContent("1"), "coverIndex");
+            form.Add(new StringContent("""[{"text":"Full text"},{"imageIndex":0},{"imageIndex":1},{"imageIndex":2}]"""), "content");
             var png = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "PostImages", "6000x4200.png"));
             form.Add(new ByteArrayContent(png), "images", "first.png");
             var jpeg = await File.ReadAllBytesAsync(
@@ -72,7 +125,7 @@ public class SessionTests : BaseTest
             var card = feed.Single(item => item.GetProperty("title").GetString() == "Reading");
             Assert.That(card.GetProperty("content").GetString(), Does.Contain("Full text"));
             Assert.That(card.GetProperty("preview").GetString(), Is.EqualTo(addPreview ? "My introduction" : null));
-            Assert.That(card.GetProperty("coverIndex").GetInt32(), Is.EqualTo(1));
+            Assert.That(card.GetProperty("hasCover").GetBoolean(), Is.False);
             Assert.That(card.GetProperty("imageCount").GetInt32(), Is.EqualTo(3));
             var id = card.GetProperty("id").GetGuid();
             var imageUrl = $"/api/feed/posts/{id}/images/1";
@@ -104,8 +157,8 @@ public class SessionTests : BaseTest
             {
                 { new StringContent("Reading"), "title" },
                 { new StringContent("Preview"), "preview" },
-                { new StringContent("""[{"text":"Body"}]"""), "content" },
-                { new StringContent("0"), "coverIndex" },
+                { new StringContent("""[{"text":"Body"},{"imageIndex":0}]"""), "content" },
+
                 { new ByteArrayContent([0xff, 0xd8, 0xff, 0xff, 0xd9]), "images", "invalid.jpg" }
             };
             using var rejected = await client.PostAsync("/api/feed/posts", invalid);

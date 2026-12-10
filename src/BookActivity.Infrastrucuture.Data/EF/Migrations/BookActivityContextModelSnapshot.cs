@@ -700,11 +700,14 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     b.Property<string>("Content")
                         .IsRequired()
-                        .HasMaxLength(30000)
-                        .HasColumnType("character varying(30000)");
+                        .HasColumnType("text");
 
-                    b.Property<int?>("CoverIndex")
-                        .HasColumnType("integer");
+                    b.Property<string>("CoverContentType")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<byte[]>("CoverData")
+                        .HasColumnType("bytea");
 
                     b.Property<string>("Preview")
                         .HasMaxLength(500)

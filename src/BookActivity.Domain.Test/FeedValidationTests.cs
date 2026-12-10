@@ -61,29 +61,34 @@ public class FeedValidationTests
         {
             Preview = new string('a', 501)
         }).IsValid, Is.False);
-        Assert.That(validator.Validate(request with
-        {
-            CoverIndex = 0
-        }).IsValid, Is.False);
         var withImage = request with
         {
             Images = [file],
-            CoverIndex = 0
+            Content = """[{"text":"Body"},{"imageIndex":0}]"""
         };
         Assert.That(validator.Validate(withImage).IsValid, Is.True);
         Assert.That(validator.Validate(withImage with
         {
-            CoverIndex = 1
-        }).IsValid, Is.False);
-        Assert.That(validator.Validate(withImage with
-        {
-            Images = [file, file, file, file, file]
+            Images = Enumerable.Repeat<Microsoft.AspNetCore.Http.IFormFile>(file, CreatePost.MaxImages + 1).ToArray()
         }).IsValid, Is.False);
         var oversized = new Microsoft.AspNetCore.Http.FormFile(Stream.Null, 0, CreatePost.MaxImageBytes + 1, "images", "book.jpg");
         Assert.That(validator.Validate(withImage with
         {
             Images = [oversized]
         }).IsValid, Is.False);
+    }
+
+    [TestCase("", false)]
+    [TestCase(",{\"imageIndex\":0}", true)]
+    [TestCase(",{\"imageIndex\":0},{\"imageIndex\":0}", false)]
+    [TestCase(",{\"imageIndex\":1}", false)]
+    [TestCase(",{\"imageIndex\":-1}", false)]
+    public void InlineImageReferencesMustMatchTheUploadedIllustrations(string blocks, bool valid)
+    {
+        var file = new Microsoft.AspNetCore.Http.FormFile(Stream.Null, 0, 1, "images", "photo.jpg");
+        var content = "[{\"text\":\"Body\"}" + blocks + "]";
+        var post = new CreatePost(Guid.NewGuid(), "Title", null, content, Images: [file], Cover: file);
+        Assert.That(new CreatePostValidation().Validate(post).IsValid, Is.EqualTo(valid));
     }
 
     [Test]

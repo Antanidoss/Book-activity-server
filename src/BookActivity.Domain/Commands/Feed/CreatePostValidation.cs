@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using BookActivity.Domain.Models;
@@ -17,14 +18,12 @@ public sealed class CreatePostValidation : AbstractValidator<CreatePost>
             .Must(preview => preview == null || !preview.Contains('\0'));
         RuleFor(request => request.Images).Must(images => images == null ||
             (images.Length <= CreatePost.MaxImages && images.All(image => image is { Length: > 0 and <= CreatePost.MaxImageBytes })));
-        RuleFor(request => request.CoverIndex).Must((post, index) => post.Images is { Length: > 0 }
-            ? index >= 0 && index < post.Images.Length
-            : index == null);
-        RuleFor(request => request.Content)
-            .Must(content => !string.IsNullOrWhiteSpace(content) && content.Length <= 30000 && ValidContent(content));
+        RuleFor(request => request.Cover).Must(cover => cover == null || cover.Length is > 0 and <= CreatePost.MaxImageBytes);
+        RuleFor(request => request.Content).Must((post, content) => !string.IsNullOrWhiteSpace(content) &&
+            content.Length <= 30000 && ValidContent(content, post.Images?.Length ?? 0));
     }
 
-    private static bool ValidContent(string content)
+    private static bool ValidContent(string content, int illustrationCount)
     {
         try
         {
@@ -32,11 +31,23 @@ public sealed class CreatePostValidation : AbstractValidator<CreatePost>
             if (json.RootElement.ValueKind != JsonValueKind.Array || json.RootElement.GetArrayLength() is 0 or > 200)
                 return false;
 
+            var referencedImages = new HashSet<int>();
             var hasText = false;
             foreach (var part in json.RootElement.EnumerateArray())
             {
-                if (part.ValueKind != JsonValueKind.Object ||
-                    !part.TryGetProperty(TextProperty, out var text) || text.ValueKind != JsonValueKind.String)
+                if (part.ValueKind != JsonValueKind.Object)
+                    return false;
+
+                if (part.TryGetProperty("imageIndex", out var image))
+                {
+                    if (part.EnumerateObject().Count() != 1 || image.ValueKind != JsonValueKind.Number ||
+                        !image.TryGetInt32(out var index) || index < 0 || index >= illustrationCount || !referencedImages.Add(index))
+                        return false;
+
+                    continue;
+                }
+
+                if (!part.TryGetProperty(TextProperty, out var text) || text.ValueKind != JsonValueKind.String)
                     return false;
 
                 hasText |= !string.IsNullOrWhiteSpace(text.GetString());
@@ -47,7 +58,7 @@ public sealed class CreatePostValidation : AbstractValidator<CreatePost>
                         return false;
             }
 
-            return hasText;
+            return hasText && referencedImages.Count == illustrationCount;
         }
         catch (JsonException)
         {

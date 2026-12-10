@@ -8,7 +8,6 @@ public enum PostError
     ImageFormat = 4009,
     DamagedImage = 4011,
     ImageCount = 4012,
-    Cover = 4013,
     Title = 4014,
     Preview = 4015,
     Books = 4016,

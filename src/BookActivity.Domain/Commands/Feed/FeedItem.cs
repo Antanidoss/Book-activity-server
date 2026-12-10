@@ -18,7 +18,7 @@ public sealed record FeedItem(
         get; set;
     }
 
-    public int? CoverIndex
+    public bool HasCover
     {
         get; set;
     }

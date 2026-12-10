@@ -22,7 +22,7 @@ internal sealed class CreatePostHandler(IDbContext db) : IRequestHandler<CreateP
                 nameof(request.Title) => PostError.Title,
                 nameof(request.Preview) => PostError.Preview,
                 nameof(request.Images) => request.Images.Length > CreatePost.MaxImages ? PostError.ImageCount : PostError.ImageSize,
-                nameof(request.CoverIndex) => PostError.Cover,
+                nameof(request.Cover) => PostError.ImageSize,
                 _ => PostError.InvalidContent
             };
         }
@@ -39,9 +39,18 @@ internal sealed class CreatePostHandler(IDbContext db) : IRequestHandler<CreateP
             UserId = request.UserId,
             Title = request.Title.Trim(),
             Preview = string.IsNullOrWhiteSpace(request.Preview) ? null : request.Preview.Trim(),
-            Content = request.Content,
-            CoverIndex = request.CoverIndex
+            Content = request.Content
         };
+
+        if (request.Cover != null)
+        {
+            var (cover, error) = await PostImageReader.ReadAsync(request.Cover, optimize: true, ct);
+            if (error != PostError.None)
+                return error;
+
+            post.CoverData = cover.Data;
+            post.CoverContentType = cover.ContentType;
+        }
 
         for (var i = 0; i < (request.Images?.Length ?? 0); i++)
         {
