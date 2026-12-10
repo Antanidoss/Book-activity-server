@@ -13,7 +13,7 @@ public sealed class CreatePostValidation : AbstractValidator<CreatePost>
     {
         RuleFor(request => request.Title).NotEmpty().MaximumLength(Post.MaxTitleLength)
             .Must(title => title == null || title.IndexOfAny(['\r', '\n', '\0']) < 0);
-        RuleFor(request => request.Preview).NotEmpty().MaximumLength(Post.MaxPreviewLength)
+        RuleFor(request => request.Preview).MaximumLength(Post.MaxPreviewLength)
             .Must(preview => preview == null || !preview.Contains('\0'));
         RuleFor(request => request.Images).Must(images => images == null ||
             (images.Length <= CreatePost.MaxImages && images.All(image => image is { Length: > 0 and <= CreatePost.MaxImageBytes })));

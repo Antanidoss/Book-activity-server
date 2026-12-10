@@ -78,6 +78,8 @@ The background Open Library import is enabled in Production and Development. Con
 
 ## Test execution
 
+Post image validation and lossless compression use `pngcheck`, libjpeg-turbo (`djpeg` and `jpegtran`), and `oxipng` 10.2.1. The Docker image includes them. For local runs and tests, install these tools on PATH. On Windows with conda-forge, run `conda install -c conda-forge pngcheck libjpeg-turbo oxipng=10.2.1` in the active environment.
+
 Run `dotnet test BookActivity.sln` with PostgreSQL running. The defaults are in `src/BookActivity.Common.Test/appsettings.json`; override them with the `ConnectionStrings__PostgresSQL` environment variable when needed. The PostgreSQL user needs permission to create and drop databases.
 
 Each integration test creates a uniquely named `BookActivityTest_<id>` PostgreSQL database and deletes it afterward. A forcibly interrupted run may leave databases behind; check their names and contents before deleting them.

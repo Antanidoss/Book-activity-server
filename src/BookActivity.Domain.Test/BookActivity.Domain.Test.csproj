@@ -29,6 +29,8 @@
 
   <ItemGroup>
     <Using Include="NUnit.Framework" />
+    <None Update="PostImages/*" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="StbImageNext" Version="1.2.2" />
   </ItemGroup>
 
 </Project>

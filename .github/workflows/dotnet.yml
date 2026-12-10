@@ -27,6 +27,14 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 10.0.x
+    - name: Install post image tools
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y pngcheck libjpeg-turbo-progs
+        container=$(docker create ghcr.io/oxipng/oxipng:v10.2.1)
+        docker cp "$container:/usr/local/bin/oxipng" "$RUNNER_TEMP/oxipng"
+        docker rm "$container"
+        sudo install "$RUNNER_TEMP/oxipng" /usr/local/bin/oxipng
     - name: Restore dependencies
       run: dotnet restore
     - name: Check C# formatting

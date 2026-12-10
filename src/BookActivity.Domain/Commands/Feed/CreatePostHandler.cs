@@ -38,14 +38,14 @@ internal sealed class CreatePostHandler(IDbContext db) : IRequestHandler<CreateP
         {
             UserId = request.UserId,
             Title = request.Title.Trim(),
-            Preview = request.Preview.Trim(),
+            Preview = string.IsNullOrWhiteSpace(request.Preview) ? null : request.Preview.Trim(),
             Content = request.Content,
             CoverIndex = request.CoverIndex
         };
 
         for (var i = 0; i < (request.Images?.Length ?? 0); i++)
         {
-            var (image, error) = await PostImageReader.ReadAsync(request.Images[i], ct);
+            var (image, error) = await PostImageReader.ReadAsync(request.Images[i], optimize: true, ct);
             if (error != PostError.None)
                 return error;
 

@@ -35,23 +35,55 @@ public class FeedValidationTests
     }
 
     [Test]
-    public void PostsRequireTitleExcerptAndValidCoverSelection()
+    public void PostsRequireTitleAndValidCoverSelection()
     {
         var request = new CreatePost(Guid.NewGuid(), "Title", "Preview", """[{"text":"Body"}]""");
         var validator = new CreatePostValidation();
         var file = new Microsoft.AspNetCore.Http.FormFile(Stream.Null, 0, CreatePost.MaxImageBytes, "images", "book.jpg");
         Assert.That(validator.Validate(request).IsValid, Is.True);
-        Assert.That(validator.Validate(request with { Title = " " }).IsValid, Is.False);
-        Assert.That(validator.Validate(request with { Title = new string('a', 201) }).IsValid, Is.False);
-        Assert.That(validator.Validate(request with { Preview = " " }).IsValid, Is.False);
-        Assert.That(validator.Validate(request with { Preview = new string('a', 501) }).IsValid, Is.False);
-        Assert.That(validator.Validate(request with { CoverIndex = 0 }).IsValid, Is.False);
-        var withImage = request with { Images = [file], CoverIndex = 0 };
+        Assert.That(validator.Validate(request with
+        {
+            Title = " "
+        }).IsValid, Is.False);
+        Assert.That(validator.Validate(request with
+        {
+            Title = new string('a', 201)
+        }).IsValid, Is.False);
+        Assert.That(validator.Validate(request with
+        {
+            Preview = " "
+        }).IsValid, Is.True);
+        Assert.That(validator.Validate(request with
+        {
+            Preview = null
+        }).IsValid, Is.True);
+        Assert.That(validator.Validate(request with
+        {
+            Preview = new string('a', 501)
+        }).IsValid, Is.False);
+        Assert.That(validator.Validate(request with
+        {
+            CoverIndex = 0
+        }).IsValid, Is.False);
+        var withImage = request with
+        {
+            Images = [file],
+            CoverIndex = 0
+        };
         Assert.That(validator.Validate(withImage).IsValid, Is.True);
-        Assert.That(validator.Validate(withImage with { CoverIndex = 1 }).IsValid, Is.False);
-        Assert.That(validator.Validate(withImage with { Images = [file, file, file, file, file] }).IsValid, Is.False);
+        Assert.That(validator.Validate(withImage with
+        {
+            CoverIndex = 1
+        }).IsValid, Is.False);
+        Assert.That(validator.Validate(withImage with
+        {
+            Images = [file, file, file, file, file]
+        }).IsValid, Is.False);
         var oversized = new Microsoft.AspNetCore.Http.FormFile(Stream.Null, 0, CreatePost.MaxImageBytes + 1, "images", "book.jpg");
-        Assert.That(validator.Validate(withImage with { Images = [oversized] }).IsValid, Is.False);
+        Assert.That(validator.Validate(withImage with
+        {
+            Images = [oversized]
+        }).IsValid, Is.False);
     }
 
     [Test]

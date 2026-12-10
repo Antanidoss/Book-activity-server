@@ -26,30 +26,38 @@ namespace BookActivity.Domain.Test;
 
 public class SessionTests : BaseTest
 {
-    [Test]
-    public async Task PostPublishesAnExcerptAndFetchesImagesSeparately()
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task PostPublishesWithOptionalExcerptAndLosslessImages(bool addPreview)
     {
         await WithApi(async (client, _) =>
         {
             await Login(client);
             using var form = new MultipartFormDataContent();
             form.Add(new StringContent("  Reading  "), "title");
-            form.Add(new StringContent("My introduction"), "preview");
+            if (addPreview)
+                form.Add(new StringContent("My introduction"), "preview");
             form.Add(new StringContent("""[{"text":"Full text"}]"""), "content");
             form.Add(new StringContent("1"), "coverIndex");
-            var pixel = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
-            form.Add(new ByteArrayContent(pixel), "images", "first.png");
+            var png = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "PostImages", "6000x4200.png"));
+            form.Add(new ByteArrayContent(png), "images", "first.png");
             var jpeg = await File.ReadAllBytesAsync(
-                Path.Combine(AppContext.BaseDirectory, "SeedData", "covers", "The Wager.jpg"));
+                Path.Combine(AppContext.BaseDirectory, "PostImages", "grayscale.jpg"));
             form.Add(new ByteArrayContent(jpeg), "images", "second.jpg");
+
+            var progressive = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "PostImages", "progressive.jpg"));
+            form.Add(new ByteArrayContent(progressive), "images", "progressive.jpg");
 
             using var check = new MultipartFormDataContent { { new ByteArrayContent(jpeg), "image", "photo.jpg" } };
             using var valid = await client.PostAsync("/api/feed/posts/validate-image", check);
             Assert.That(valid.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
-            var large = pixel.ToArray();
-            System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(large.AsSpan(16), 5000);
-            System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(large.AsSpan(20), 5000);
-            foreach (var (data, error) in new[] { (new byte[50], PostError.ImageFormat), (large, PostError.ImageResolution) })
+            using var progressiveCheck = new MultipartFormDataContent { { new ByteArrayContent(progressive), "image", "progressive.jpg" } };
+            using var validProgressive = await client.PostAsync("/api/feed/posts/validate-image", progressiveCheck);
+            Assert.That(validProgressive.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            using var pngCheck = new MultipartFormDataContent { { new ByteArrayContent(png), "image", "photo.png" } };
+            using var validLarge = await client.PostAsync("/api/feed/posts/validate-image", pngCheck);
+            Assert.That(validLarge.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            foreach (var (data, error) in new[] { (new byte[50], PostError.ImageFormat), (png[..45], PostError.DamagedImage) })
             {
                 using var invalidImage = new MultipartFormDataContent { { new ByteArrayContent(data), "image", "photo.jpg" } };
                 using var invalidResponse = await client.PostAsync("/api/feed/posts/validate-image", invalidImage);
@@ -63,15 +71,28 @@ public class SessionTests : BaseTest
             var feed = await client.GetFromJsonAsync<System.Text.Json.JsonElement[]>("/api/feed/guest");
             var card = feed.Single(item => item.GetProperty("title").GetString() == "Reading");
             Assert.That(card.GetProperty("content").GetString(), Does.Contain("Full text"));
-            Assert.That(card.GetProperty("preview").GetString(), Is.EqualTo("My introduction"));
+            Assert.That(card.GetProperty("preview").GetString(), Is.EqualTo(addPreview ? "My introduction" : null));
             Assert.That(card.GetProperty("coverIndex").GetInt32(), Is.EqualTo(1));
-            Assert.That(card.GetProperty("imageCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(card.GetProperty("imageCount").GetInt32(), Is.EqualTo(3));
             var id = card.GetProperty("id").GetGuid();
             var imageUrl = $"/api/feed/posts/{id}/images/1";
             using var image = await client.GetAsync(imageUrl);
             Assert.That(image.Content.Headers.ContentType.MediaType, Is.EqualTo("image/jpeg"));
-            Assert.That(await image.Content.ReadAsByteArrayAsync(), Is.EqualTo(jpeg));
-            Assert.That(await client.GetByteArrayAsync($"/api/feed/posts/{id}/images/0"), Is.EqualTo(pixel));
+            var optimizedJpeg = await image.Content.ReadAsByteArrayAsync();
+            Assert.That(optimizedJpeg.Length, Is.LessThan(jpeg.Length));
+            Assert.That(Encoding.Latin1.GetString(optimizedJpeg), Does.Contain("metadata"));
+            var exifLength = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(4)) - 2;
+            Assert.That(optimizedJpeg.AsSpan().IndexOf(jpeg.AsSpan(6, exifLength)), Is.GreaterThanOrEqualTo(0));
+            Assert.That(await client.GetByteArrayAsync($"/api/feed/posts/{id}/images/2"), Is.EqualTo(progressive));
+            var originalPhoto = StbImageNext.Decoders.JpgDecoder.Decode(new MemoryStream(jpeg));
+            var savedPhoto = StbImageNext.Decoders.JpgDecoder.Decode(new MemoryStream(optimizedJpeg));
+            Assert.That(savedPhoto.Data.AsSpan().SequenceEqual(originalPhoto.Data), Is.True);
+            var optimizedPng = await client.GetByteArrayAsync($"/api/feed/posts/{id}/images/0");
+            Assert.That(optimizedPng.Length, Is.LessThan(png.Length));
+            var originalPng = StbImageNext.Decoders.PngDecoder.Decode(new MemoryStream(png));
+            var savedPng = StbImageNext.Decoders.PngDecoder.Decode(new MemoryStream(optimizedPng));
+            Assert.That((savedPng.Width, savedPng.Height), Is.EqualTo((6000, 4200)));
+            Assert.That(savedPng.Data.AsSpan().SequenceEqual(originalPng.Data), Is.True);
             var page = await client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/feed/post/{id}");
             Assert.That(page.GetProperty("content").GetString(), Does.Contain("Full text"));
 
