@@ -74,7 +74,10 @@ public sealed class FeedController(ISender mediator) : ControllerBase
         PostResult(await mediator.Send(new ValidatePostImage(image), ct));
 
     private IActionResult PostResult(PostError error) =>
-        error == PostError.None ? NoContent() : BadRequest(new { errorCode = (int)error });
+        error == PostError.None ? NoContent() : BadRequest(new
+        {
+            errorCode = (int)error
+        });
 
     [HttpGet("posts/{id:guid}/images/{position:int}")]
     [AllowAnonymous]

@@ -8,13 +8,25 @@ public sealed record FeedItem(
     string Type, Guid Id, Guid UserId, string UserName, string Content, DateTime CreatedAt,
     Guid? BookId, string BookTitle, bool Following, bool Relevant, float? Grade = null)
 {
-    public string Title { get; set; }
+    public string Title
+    {
+        get; set;
+    }
 
-    public string Preview { get; set; }
+    public string Preview
+    {
+        get; set;
+    }
 
-    public int? CoverIndex { get; set; }
+    public int? CoverIndex
+    {
+        get; set;
+    }
 
-    public int ImageCount { get; set; }
+    public int ImageCount
+    {
+        get; set;
+    }
 
     public string AvatarDataBase64
     {

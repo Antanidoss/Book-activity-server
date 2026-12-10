@@ -32,7 +32,10 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             get; set;
         }
-        public DbSet<PostImage> PostImages { get; set; }
+        public DbSet<PostImage> PostImages
+        {
+            get; set;
+        }
 
         public DbSet<PostBook> PostBooks
         {
