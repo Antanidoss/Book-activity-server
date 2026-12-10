@@ -57,8 +57,6 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             get; set;
         }
-        private const string _postgresSQLProviderName = "PostgresSQL";
-        private const string _mSSQLProviderName = "MSSQL";
 
         public DbSet<ReadingEvent> ReadingEvents
         {
@@ -289,24 +287,21 @@ namespace BookActivity.Infrastructure.Data.EF
 
             builder.Ignore<Microsoft.AspNetCore.Identity.IdentityUserToken<Guid>>();
 
-            if (_configuration.GetDbProviderName() == _postgresSQLProviderName)
+            builder.Entity<AppUser>().ToTable("Users");
+            builder.Entity<AppRole>().ToTable("Roles");
+            builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserLogin<Guid>>().ToTable("UserLogins");
+            builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserRole<Guid>>().ToTable("UserRoles");
+            builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserClaim<Guid>>().ToTable("UserClaims");
+            builder.Entity<Microsoft.AspNetCore.Identity.IdentityRoleClaim<Guid>>().ToTable("RoleClaims");
+            builder.Entity("AppUserCategory").ToTable("UserFavoriteCategories");
+            foreach (var entity in builder.Model.GetEntityTypes())
             {
-                builder.Entity<AppUser>().ToTable("Users");
-                builder.Entity<AppRole>().ToTable("Roles");
-                builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserLogin<Guid>>().ToTable("UserLogins");
-                builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserRole<Guid>>().ToTable("UserRoles");
-                builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserClaim<Guid>>().ToTable("UserClaims");
-                builder.Entity<Microsoft.AspNetCore.Identity.IdentityRoleClaim<Guid>>().ToTable("RoleClaims");
-                builder.Entity("AppUserCategory").ToTable("UserFavoriteCategories");
-                foreach (var entity in builder.Model.GetEntityTypes())
+                var name = entity.GetTableName();
+                if (name != null)
                 {
-                    var name = entity.GetTableName();
-                    if (name != null)
-                    {
-                        name = System.Text.RegularExpressions.Regex.Replace(name, "([A-Z]+)([A-Z][a-z])", "$1_$2");
-                        name = System.Text.RegularExpressions.Regex.Replace(name, "([a-z0-9])([A-Z])", "$1_$2");
-                        entity.SetTableName(name.ToLowerInvariant());
-                    }
+                    name = System.Text.RegularExpressions.Regex.Replace(name, "([A-Z]+)([A-Z][a-z])", "$1_$2");
+                    name = System.Text.RegularExpressions.Regex.Replace(name, "([a-z0-9])([A-Z])", "$1_$2");
+                    entity.SetTableName(name.ToLowerInvariant());
                 }
             }
         }
@@ -314,13 +309,7 @@ namespace BookActivity.Infrastructure.Data.EF
         //TODO: Logs doesn't work
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
-            var providerName = _configuration.GetDbProviderName();
-            if (providerName == _postgresSQLProviderName)
-                optionsBuilder.UseNpgsql(_configuration.GetPostgresSqlConnectionString());
-            else if (providerName == _mSSQLProviderName)
-                optionsBuilder.UseSqlServer(_configuration.GetMsSqlConnectionString());
-            else
-                throw new NotImplementedException($"SQL provider {providerName} not supported");
+            optionsBuilder.UseNpgsql(_configuration.GetPostgresSqlConnectionString());
 
             optionsBuilder
                 .EnableSensitiveDataLogging(_configuration.GetUseSqlLogs())

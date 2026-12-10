@@ -35,7 +35,8 @@ public partial class SessionTests
             {
                 using var form = new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ["rememberMe"] = "true", ["returnTo"] = "/activeBooks"
+                    ["rememberMe"] = "true",
+                    ["returnTo"] = "/activeBooks"
                 });
                 using var start = await client.PostAsync($"/user/external/{provider}/{action}", form);
                 start.EnsureSuccessStatusCode();
@@ -53,6 +54,7 @@ public partial class SessionTests
                         ? values.Single() + "; " : "";
                     callback.Headers.Add("Cookie", session + cookie);
                 }
+
                 return await client.SendAsync(callback);
             }
 

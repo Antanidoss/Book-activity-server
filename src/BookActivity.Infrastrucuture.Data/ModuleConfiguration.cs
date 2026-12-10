@@ -114,12 +114,8 @@ namespace BookActivity.Infrastructure.Data
         public void CreateDatabasesIfNotExist(IServiceScope serviceScope)
         {
             var context = serviceScope.ServiceProvider.GetRequiredService<IDbContext>() as DbContext;
-            var dbCreated = context.Database.IsNpgsql()
-                ? !context.Database.GetAppliedMigrations().Any()
-                : context.Database.EnsureCreated();
-
-            if (context.Database.IsNpgsql())
-                context.Database.Migrate();
+            var dbCreated = !context.Database.GetAppliedMigrations().Any();
+            context.Database.Migrate();
 
             if ((dbCreated || serviceScope.ServiceProvider.GetRequiredService<IHostEnvironment>().IsProduction()) && context is BookActivityContext)
             {

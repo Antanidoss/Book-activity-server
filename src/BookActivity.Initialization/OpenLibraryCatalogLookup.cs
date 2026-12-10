@@ -42,7 +42,7 @@ internal sealed class OpenLibraryCatalogLookup(Dictionary<string, int> titleCoun
         return true;
     }
 
-    // PostgreSQL counts Unicode scalars; SQL Server collations may count UTF-16 code units.
+    // PostgreSQL counts Unicode scalars.
     // Equal strings under OrdinalIgnoreCase have the same length under either convention.
     private static int[] DatabaseLengths(IEnumerable<string> values) => values
         .SelectMany(text => new[] { text.Length, text.EnumerateRunes().Count() }).Distinct().ToArray();

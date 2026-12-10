@@ -47,7 +47,9 @@ Format C# with `dotnet format whitespace BookActivity.sln` and `dotnet format st
 #### 3. At the root directory, restore required packages by running:
 ### `dotnet restore`
 ---
-#### 4. Change connection strings in appsettings.Development.json
+#### 4. Configure the PostgreSQL connection string in appsettings.Development.json or `ConnectionStrings__PostgresSQL`
+
+PostgreSQL is the only supported relational database. Existing SQL Server databases must be migrated separately before switching.
 
 Authentication uses an HTTPS-only HttpOnly Identity cookie. Set `ClientAddress` to the exact frontend origin; write requests require a matching browser `Origin`. JWT keys are no longer used. Session lifetime, CSRF protection, deployment and demo-account settings are described in [authentication.md](docs/authentication.md).
 ---

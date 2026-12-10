@@ -28,7 +28,6 @@ public class CorsOriginTests
             .ConfigureAppConfiguration(c => c.AddInMemoryCollection(new Dictionary<string, string>
             {
                 ["ClientAddress"] = configured,
-                ["DbProvider"] = "PostgresSQL",
                 ["ConnectionStrings:PostgresSQL"] = "Host=127.0.0.1;Port=1;Database=test;Username=test;Password=test;Timeout=1",
                 ["ConnectionStrings:EventStoreConnection"] = "mongodb://localhost:27017"
             }))

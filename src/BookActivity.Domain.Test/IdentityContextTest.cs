@@ -18,7 +18,6 @@ public class IdentityContextTest
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
         {
             ["ConnectionStrings:PostgresSQL"] = "Host=localhost;Database=test;Username=test;Password=test",
-            ["DbProvider"] = "PostgresSQL",
             ["UseSqlLogs"] = "false"
         }).Build();
         var services = new ServiceCollection();

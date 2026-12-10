@@ -9,7 +9,10 @@ internal sealed class ProviderBackchannel(string provider, string apiUrl) : Http
     public string Callback => apiUrl + "/signin-" + provider.ToLowerInvariant();
     public string Key { get; set; } = "existing-reader";
     public string Email { get; set; } = "test@example.com";
-    public int TokenRequests { get; private set; }
+    public int TokenRequests
+    {
+        get; private set;
+    }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -30,8 +33,17 @@ internal sealed class ProviderBackchannel(string provider, string apiUrl) : Http
         return new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = provider == "Google"
-                ? JsonContent.Create(new { sub = Key, email = Email, email_verified = true })
-                : JsonContent.Create(new { id = Key, default_email = Email })
+                ? JsonContent.Create(new
+                {
+                    sub = Key,
+                    email = Email,
+                    email_verified = true
+                })
+                : JsonContent.Create(new
+                {
+                    id = Key,
+                    default_email = Email
+                })
         };
     }
 }

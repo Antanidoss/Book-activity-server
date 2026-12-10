@@ -4,5 +4,8 @@ namespace BookActivity.Api;
 
 public sealed class PublicOAuthOptions : OAuthOptions
 {
-    public string PublicCallback { get; set; }
+    public string PublicCallback
+    {
+        get; set;
+    }
 }

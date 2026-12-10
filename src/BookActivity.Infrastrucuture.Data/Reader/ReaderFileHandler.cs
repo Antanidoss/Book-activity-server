@@ -8,7 +8,6 @@ using BookActivity.Domain.Commands.ReaderFiles;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using MediatR;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using UglyToad.PdfPig;
@@ -173,8 +172,7 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
                 await db.SaveChangesAsync(ct);
             }
             catch (DbUpdateException ex) when (ex.InnerException is
-                PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } or
-                SqlException { Number: 2601 or 2627 })
+                PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
                 return new(ReaderFileStatus.Conflict);
             }

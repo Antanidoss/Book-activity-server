@@ -38,7 +38,7 @@
 
 После развёртывания откройте `https://book-activity-client.onrender.com/api/user/external`: при настройке обоих провайдеров ответ содержит `["Google","Yandex"]`.
 
-PostgreSQL применяет миграцию при запуске. Для существующей базы SQL Server перед включением входа выполните [скрипт добавления таблицы внешних аккаунтов](../scripts/external-logins-sqlserver.sql). В новой SQL Server базе её создаёт `EnsureCreated`.
+PostgreSQL применяет миграцию при запуске.
 
 ## Границы доступа
 

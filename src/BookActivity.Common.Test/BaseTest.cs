@@ -35,7 +35,6 @@ public class BaseTest
             Pooling = false
         };
         configuration["ConnectionStrings:PostgresSQL"] = postgres.ConnectionString;
-        configuration["DbProvider"] = "PostgresSQL";
 
         var services = new ServiceCollection();
         services.AddLogging();

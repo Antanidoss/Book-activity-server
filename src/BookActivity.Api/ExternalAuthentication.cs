@@ -76,7 +76,10 @@ internal static class ExternalAuthentication
                 options.SignInScheme = IdentityConstants.ExternalScheme;
 
                 options.Events.OnRedirectToAuthorizationEndpoint = context =>
-                    context.Response.WriteAsJsonAsync(new { url = context.RedirectUri }, context.HttpContext.RequestAborted);
+                    context.Response.WriteAsJsonAsync(new
+                    {
+                        url = context.RedirectUri
+                    }, context.HttpContext.RequestAborted);
                 options.Events.OnCreatingTicket = context => LoadProfile(context, google);
                 options.Events.OnTicketReceived = context => Complete(context, client);
                 options.Events.OnRemoteFailure = context =>

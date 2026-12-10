@@ -14,7 +14,6 @@ public class FeedModelTests
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
         {
-            ["DbProvider"] = "PostgresSQL",
             ["UseSqlLogs"] = "false",
             ["ConnectionStrings:PostgresSQL"] = "Host=localhost;Database=test;Username=test;Password=test"
         }).Build();
