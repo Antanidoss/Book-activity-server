@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using BookActivity.Domain.Queries.AppUserQueries;
+using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,8 +13,26 @@ namespace BookActivity.Api.Controllers;
 public sealed class ExternalLoginController(IAuthenticationSchemeProvider schemes) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> Providers() =>
-        Ok((await schemes.GetAllSchemesAsync()).Where(s => s.HandlerType == typeof(PublicOAuthHandler)).Select(s => s.Name));
+    public async Task<IActionResult> Providers() => Ok(await GetEnabledProvidersAsync());
+
+    [Authorize]
+    [HttpGet("linkable")]
+    public async Task<IActionResult> LinkableProviders([FromServices] ISender mediator, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var query = new GetLinkableProvidersQuery(userId, await GetEnabledProvidersAsync());
+        return Ok(await mediator.Send(query, cancellationToken));
+    }
+
+    private async Task<string[]> GetEnabledProvidersAsync() =>
+        (await schemes.GetAllSchemesAsync())
+            .Where(scheme => scheme.HandlerType == typeof(PublicOAuthHandler))
+            .Select(scheme => scheme.Name)
+            .ToArray();
 
     [HttpPost("{provider}/login")]
     [EnableRateLimiting("account")]

@@ -21,13 +21,16 @@ public partial class SessionTests
     public async Task ExternalLoginUsesPublicCallbackAndBindsTheProviderIdentity(string provider, string apiOverride)
     {
         const string clientOrigin = "https://frontend.example";
+        const string linkablePath = "/user/external/linkable";
+        var otherProvider = provider == "Google" ? "Yandex" : "Google";
         var backchannel = new ProviderBackchannel(provider, apiOverride ?? clientOrigin + "/api");
         await WithApi(async (client, services) =>
         {
             client.DefaultRequestHeaders.Remove("Origin");
             client.DefaultRequestHeaders.Add("Origin", clientOrigin);
             var providers = await client.GetFromJsonAsync<string[]>("/user/external");
-            Assert.That(providers, Is.EqualTo(new[] { provider }));
+            Assert.That(providers, Is.EquivalentTo(new[] { provider, otherProvider }));
+            Assert.That((await client.GetAsync(linkablePath)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That((await client.PostAsync($"/user/external/{provider}/link", null)).StatusCode,
                 Is.EqualTo(HttpStatusCode.Unauthorized));
 
@@ -67,11 +70,13 @@ public partial class SessionTests
             Assert.That(collision.Headers.GetValues("Set-Cookie"), Has.None.StartsWith("__Host-BookActivity.Session="));
 
             await Login(client);
+            Assert.That(await client.GetFromJsonAsync<string[]>(linkablePath), Is.EquivalentTo(providers));
             using var expiredSession = await Complete("link", sendSession: false);
             Assert.That(expiredSession.Headers.Location.Query, Does.Contain("errorCode=1003"));
             using var linked = await Complete("link");
             Assert.That(linked.Headers.Location.AbsolutePath, Is.EqualTo("/settings"));
             Assert.That(linked.Headers.Location.Query, Does.Contain("external=success"));
+            Assert.That(await client.GetFromJsonAsync<string[]>(linkablePath), Is.EqualTo(new[] { otherProvider }));
             client.DefaultRequestHeaders.Remove("Cookie");
             backchannel.Email = null;
             using var returning = await Complete("login");
@@ -95,6 +100,15 @@ public partial class SessionTests
             var reader = await users.FindByLoginAsync(provider, backchannel.Key);
             Assert.That(reader.Email, Is.EqualTo(backchannel.Email));
             Assert.That(await users.HasPasswordAsync(reader), Is.False);
+            var signupCookie = signup.Headers.GetValues("Set-Cookie")
+                .Single(value => value.StartsWith("__Host-BookActivity.Session="));
+            client.DefaultRequestHeaders.Add("Cookie", signupCookie.Split(';')[0]);
+            Assert.That(await client.GetFromJsonAsync<string[]>(linkablePath), Is.EqualTo(new[] { otherProvider }));
+            var secondLogin = new UserLoginInfo(otherProvider, "other-account", otherProvider);
+            Assert.That((await users.AddLoginAsync(reader, secondLogin)).Succeeded, Is.True);
+            Assert.That(await client.GetFromJsonAsync<string[]>(linkablePath), Is.Empty);
+            Assert.That(await client.GetFromJsonAsync<string[]>("/user/external"), Is.EquivalentTo(providers));
+            client.DefaultRequestHeaders.Remove("Cookie");
             await users.SetLockoutEndDateAsync(reader, DateTimeOffset.UtcNow.AddMinutes(10));
             using var locked = await Complete("login");
             Assert.That(locked.Headers.Location.Query, Does.Contain("errorCode=1003"));
@@ -105,7 +119,9 @@ public partial class SessionTests
                 ["ClientAddress"] = clientOrigin,
                 ["Authentication:PublicApiUrl"] = apiOverride,
                 [$"Authentication:{provider}:ClientId"] = "test",
-                [$"Authentication:{provider}:ClientSecret"] = "test"
+                [$"Authentication:{provider}:ClientSecret"] = "test",
+                [$"Authentication:{otherProvider}:ClientId"] = "test",
+                [$"Authentication:{otherProvider}:ClientSecret"] = "test"
             }));
             web.ConfigureServices(services => services.PostConfigure<PublicOAuthOptions>(provider,
                 options => options.Backchannel = new HttpClient(backchannel)));

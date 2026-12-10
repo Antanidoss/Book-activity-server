@@ -1,7 +1,9 @@
 using BookActivity.Domain.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -9,6 +11,11 @@ namespace BookActivity.Domain.Interfaces
 {
     public interface IDbContext
     {
+        DbSet<IdentityUserLogin<Guid>> UserLogins
+        {
+            get;
+        }
+
         DbSet<PostComment> PostComments
 
         {
