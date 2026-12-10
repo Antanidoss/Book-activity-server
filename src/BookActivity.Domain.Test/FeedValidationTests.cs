@@ -15,6 +15,11 @@ public class FeedValidationTests
     [TestCase("[{\"text\":\"Title\",\"heading\":\"yes\"}]", false)]
     [TestCase("[{\"text\":\"Passage\",\"quote\":true,\"bold\":true}]", true)]
     [TestCase("[{\"text\":\"Passage\",\"quote\":\"yes\"}]", false)]
+    [TestCase("""[{"list":"ordered","items":[[{"text":"First","bold":true}],[{"list":"bullet","items":[[{"text":"Second"}]]}]]}]""", true)]
+    [TestCase("""[{"list":"number","items":[[{"text":"x"}]]}]""", false)]
+    [TestCase("""[{"list":"bullet","items":[[]]}]""", false)]
+    [TestCase("""[{"list":"bullet","items":[[{"text":" "}]]}]""", false)]
+    [TestCase("""[{"list":"ordered","items":[[{"text":"x","url":"invalid"}]]}]""", false)]
     [TestCase("invalid json", false)]
     public void PostContentPreservesValidation(string content, bool valid)
     {
@@ -31,6 +36,8 @@ public class FeedValidationTests
         var tooManyParts = "[" + string.Join(',', Enumerable.Repeat("{\"text\":\"x\"}", 201)) + "]";
 
         Assert.That(validator.Validate(new CreatePost(Guid.NewGuid(), "Title", "Preview", oversized, null)).IsValid, Is.False);
+        var longList = """[{"list":"bullet","items":[""" + tooManyParts + "]}]";
+        Assert.That(validator.Validate(new CreatePost(Guid.NewGuid(), "Title", null, longList)).IsValid, Is.False);
         Assert.That(validator.Validate(new CreatePost(Guid.NewGuid(), "Title", "Preview", tooManyParts, null)).IsValid, Is.False);
     }
 
@@ -83,6 +90,8 @@ public class FeedValidationTests
     [TestCase(",{\"imageIndex\":0},{\"imageIndex\":0}", false)]
     [TestCase(",{\"imageIndex\":1}", false)]
     [TestCase(",{\"imageIndex\":-1}", false)]
+    [TestCase(""",{"list":"bullet","items":[[{"imageIndex":0}]]}""", true)]
+    [TestCase(""",{"imageIndex":0},{"list":"ordered","items":[[{"imageIndex":0}]]}""", false)]
     public void InlineImageReferencesMustMatchTheUploadedIllustrations(string blocks, bool valid)
     {
         var file = new Microsoft.AspNetCore.Http.FormFile(Stream.Null, 0, 1, "images", "photo.jpg");
