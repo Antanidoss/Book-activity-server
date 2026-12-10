@@ -4,9 +4,9 @@ using System.Net.Http.Json;
 
 namespace BookActivity.Domain.Test;
 
-internal sealed class ProviderBackchannel(string provider) : HttpMessageHandler
+internal sealed class ProviderBackchannel(string provider, string apiUrl) : HttpMessageHandler
 {
-    public string Callback => "https://frontend.example/api/signin-" + provider.ToLowerInvariant();
+    public string Callback => apiUrl + "/signin-" + provider.ToLowerInvariant();
     public string Key { get; set; } = "existing-reader";
     public string Email { get; set; } = "test@example.com";
     public int TokenRequests { get; private set; }

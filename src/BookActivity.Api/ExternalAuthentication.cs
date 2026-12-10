@@ -44,18 +44,24 @@ internal static class ExternalAuthentication
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(secret))
                 throw new InvalidOperationException($"Set both ClientId and ClientSecret for {provider}.");
 
-            if (!Uri.TryCreate(configuration["Authentication:PublicApiUrl"], UriKind.Absolute, out var api)
-                || api.Scheme != "https" || api.UserInfo.Length != 0 || api.Query.Length != 0 || api.Fragment.Length != 0)
-                throw new InvalidOperationException("Authentication:PublicApiUrl must be the public HTTPS API base URL.");
-
             var client = TrustedOriginMiddleware.GetOrigin(configuration);
+            var apiUrl = configuration["Authentication:PublicApiUrl"];
+            if (string.IsNullOrWhiteSpace(apiUrl))
+                apiUrl = new Uri(client).IsLoopback ? null : client + "/api";
+
+            Uri api = null;
+            if (apiUrl != null && (!Uri.TryCreate(apiUrl, UriKind.Absolute, out api)
+                || api.Scheme != "https" || api.UserInfo.Length != 0 || api.Query.Length != 0 || api.Fragment.Length != 0))
+                throw new InvalidOperationException("The public OAuth callback must use an HTTPS API base URL.");
+
             var google = provider == "Google";
             authentication.AddOAuth<PublicOAuthOptions, PublicOAuthHandler>(provider, provider, options =>
             {
                 options.ClientId = id;
                 options.ClientSecret = secret;
                 options.CallbackPath = google ? "/signin-google" : "/signin-yandex";
-                options.PublicCallback = api.AbsoluteUri.TrimEnd('/') + options.CallbackPath;
+                if (api != null)
+                    options.PublicCallback = api.AbsoluteUri.TrimEnd('/') + options.CallbackPath;
                 options.AuthorizationEndpoint = google
                     ? "https://accounts.google.com/o/oauth2/v2/auth" : "https://oauth.yandex.ru/authorize";
                 options.TokenEndpoint = google ? "https://oauth2.googleapis.com/token" : "https://oauth.yandex.ru/token";

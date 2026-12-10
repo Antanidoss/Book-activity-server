@@ -10,8 +10,20 @@ internal sealed class PublicOAuthHandler(IOptionsMonitor<PublicOAuthOptions> opt
     UrlEncoder encoder) : OAuthHandler<PublicOAuthOptions>(options, logger, encoder)
 {
     protected override string BuildChallengeUrl(AuthenticationProperties properties, string redirectUri) =>
-        base.BuildChallengeUrl(properties, Options.PublicCallback);
+        base.BuildChallengeUrl(properties, Callback(redirectUri));
 
     protected override Task<OAuthTokenResponse> ExchangeCodeAsync(OAuthCodeExchangeContext context) =>
-        base.ExchangeCodeAsync(new OAuthCodeExchangeContext(context.Properties, context.Code, Options.PublicCallback));
+        base.ExchangeCodeAsync(new OAuthCodeExchangeContext(context.Properties, context.Code, Callback(context.RedirectUri)));
+
+    private string Callback(string redirectUri)
+    {
+        if (Options.PublicCallback != null)
+            return Options.PublicCallback;
+
+        var local = new Uri(redirectUri);
+        if (!local.IsLoopback || local.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidOperationException("Direct local OAuth sign-in requires an HTTPS loopback API.");
+
+        return redirectUri;
+    }
 }

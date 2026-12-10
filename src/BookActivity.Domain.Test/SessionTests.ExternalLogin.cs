@@ -1,5 +1,7 @@
 using BookActivity.Api;
 using BookActivity.Domain.Models;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
@@ -13,13 +15,17 @@ namespace BookActivity.Domain.Test;
 
 public partial class SessionTests
 {
-    [TestCase("Google")]
-    [TestCase("Yandex")]
-    public async Task ExternalLoginUsesPublicCallbackAndBindsTheProviderIdentity(string provider)
+    [TestCase("Google", null)]
+    [TestCase("Yandex", null)]
+    [TestCase("Google", "https://api.example/custom")]
+    public async Task ExternalLoginUsesPublicCallbackAndBindsTheProviderIdentity(string provider, string apiOverride)
     {
-        var backchannel = new ProviderBackchannel(provider);
+        const string clientOrigin = "https://frontend.example";
+        var backchannel = new ProviderBackchannel(provider, apiOverride ?? clientOrigin + "/api");
         await WithApi(async (client, services) =>
         {
+            client.DefaultRequestHeaders.Remove("Origin");
+            client.DefaultRequestHeaders.Add("Origin", clientOrigin);
             var providers = await client.GetFromJsonAsync<string[]>("/user/external");
             Assert.That(providers, Is.EqualTo(new[] { provider }));
             Assert.That((await client.PostAsync($"/user/external/{provider}/link", null)).StatusCode,
@@ -37,7 +43,7 @@ public partial class SessionTests
                 var query = QueryHelpers.ParseQuery(new Uri(challenge.GetProperty("url").GetString()).Query);
                 Assert.That(query["redirect_uri"].ToString(), Is.EqualTo(backchannel.Callback));
                 Assert.That(query["code_challenge_method"].ToString(), Is.EqualTo("S256"));
-                var path = new Uri(backchannel.Callback).AbsolutePath["/api".Length..];
+                var path = "/signin-" + provider.ToLowerInvariant();
                 using var callback = new HttpRequestMessage(HttpMethod.Get,
                     QueryHelpers.AddQueryString(path + "?code=test", "state", query["state"].ToString()));
                 if (correlation)
@@ -94,12 +100,47 @@ public partial class SessionTests
         {
             web.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string>
             {
-                ["Authentication:PublicApiUrl"] = "https://frontend.example/api",
+                ["ClientAddress"] = clientOrigin,
+                ["Authentication:PublicApiUrl"] = apiOverride,
                 [$"Authentication:{provider}:ClientId"] = "test",
                 [$"Authentication:{provider}:ClientSecret"] = "test"
             }));
             web.ConfigureServices(services => services.PostConfigure<PublicOAuthOptions>(provider,
                 options => options.Backchannel = new HttpClient(backchannel)));
         });
+    }
+
+    [TestCase("https", "localhost:5123", true)]
+    [TestCase("https", "example.org", false)]
+    [TestCase("http", "localhost:5123", false)]
+    public async Task LocalOAuthCallbackUsesOnlyTheDirectHttpsLoopbackAddress(string scheme, string host, bool allowed)
+    {
+        await WithApi(async (_, services) =>
+        {
+            using var scope = services.CreateScope();
+            var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+            context.Request.Scheme = scheme;
+            context.Request.Host = new HostString(host);
+            using var body = new MemoryStream();
+            context.Response.Body = body;
+
+            if (!allowed)
+            {
+                Assert.ThrowsAsync<InvalidOperationException>(() => context.ChallengeAsync("Google"));
+                return;
+            }
+
+            await context.ChallengeAsync("Google");
+            body.Position = 0;
+            using var response = await JsonDocument.ParseAsync(body);
+            var query = QueryHelpers.ParseQuery(new Uri(response.RootElement.GetProperty("url").GetString()).Query);
+            Assert.That(query["redirect_uri"].ToString(), Is.EqualTo("https://localhost:5123/signin-google"));
+        }, web => web.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+            new Dictionary<string, string>
+            {
+                ["ClientAddress"] = "http://localhost:3000",
+                ["Authentication:Google:ClientId"] = "test",
+                ["Authentication:Google:ClientSecret"] = "test"
+            })));
     }
 }
