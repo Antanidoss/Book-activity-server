@@ -1,5 +1,5 @@
 using System;
-using System.IO;
+
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,23 +7,32 @@ using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using StbImageNext.Decoders;
 
 namespace BookActivity.Domain.Commands.Feed;
 
-internal sealed class CreatePostHandler(IDbContext db) : IRequestHandler<CreatePost, bool>
+internal sealed class CreatePostHandler(IDbContext db) : IRequestHandler<CreatePost, PostError>
 {
-    public async Task<bool> Handle(CreatePost request, CancellationToken ct)
+    public async Task<PostError> Handle(CreatePost request, CancellationToken ct)
     {
-        if (!new CreatePostValidation().Validate(request).IsValid)
-            return false;
+        var validation = await new CreatePostValidation().ValidateAsync(request, ct);
+        if (!validation.IsValid)
+        {
+            return validation.Errors[0].PropertyName switch
+            {
+                nameof(request.Title) => PostError.Title,
+                nameof(request.Preview) => PostError.Preview,
+                nameof(request.Images) => request.Images.Length > CreatePost.MaxImages ? PostError.ImageCount : PostError.ImageSize,
+                nameof(request.CoverIndex) => PostError.Cover,
+                _ => PostError.InvalidContent
+            };
+        }
 
         if (request.BookIds?.Length > 20)
-            return false;
+            return PostError.Books;
 
         var ids = (request.BookIds ?? Array.Empty<Guid>()).Distinct().ToArray();
         if (ids.Length > 20 || ids.Contains(Guid.Empty) || await db.Books.CountAsync(b => ids.Contains(b.Id), ct) != ids.Length)
-            return false;
+            return PostError.Books;
 
         var post = new Post
         {
@@ -36,15 +45,12 @@ internal sealed class CreatePostHandler(IDbContext db) : IRequestHandler<CreateP
 
         for (var i = 0; i < (request.Images?.Length ?? 0); i++)
         {
-            var file = request.Images[i];
-            await using var stream = file.OpenReadStream();
-            var data = new byte[checked((int)file.Length)];
-            await stream.ReadExactlyAsync(data, ct);
-            var contentType = GetImageType(data);
-            if (contentType == null)
-                return false;
+            var (image, error) = await PostImageReader.ReadAsync(request.Images[i], ct);
+            if (error != PostError.None)
+                return error;
 
-            post.Images.Add(new PostImage { Position = i, ContentType = contentType, Data = data });
+            image.Position = i;
+            post.Images.Add(image);
         }
 
         foreach (var id in ids)
@@ -52,31 +58,6 @@ internal sealed class CreatePostHandler(IDbContext db) : IRequestHandler<CreateP
         db.Posts.Add(post);
         await db.SaveChangesAsync(ct);
 
-        return true;
-    }
-
-    private static string GetImageType(byte[] data)
-    {
-        const long maxPixels = 24_000_000;
-        using var stream = new MemoryStream(data, writable: false);
-        try
-        {
-            var png = PngDecoder.Test(stream);
-            if (!png && !JpgDecoder.Test(stream))
-                return null;
-
-            var info = png ? PngDecoder.Info(stream) : JpgDecoder.Info(stream);
-            if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > maxPixels)
-                return null;
-
-            stream.Position = 0;
-            _ = png ? PngDecoder.Decode(stream) : JpgDecoder.Decode(stream);
-            return png ? "image/png" : "image/jpeg";
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // The decoder reports malformed image data with several exception types.
-            return null;
-        }
+        return PostError.None;
     }
 }

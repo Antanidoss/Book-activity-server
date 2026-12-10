@@ -46,7 +46,7 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
                 Id = p.Id,
                 UserId = p.UserId,
                 UserName = p.User.UserName,
-                Content = p.Preview ?? p.Content,
+                Content = p.Content,
                 CreatedAt = p.TimeOfCreation,
                 Following = follows.Contains(p.UserId),
                 Relevant = p.Books.Any(b => relevant.Contains(b.BookId))

@@ -24,7 +24,7 @@ internal sealed class GetPostsHandler(IDbContext db) : IRequestHandler<GetPosts,
             .OrderByDescending(p => p.TimeOfCreation)
             .ThenBy(p => p.Id)
             .Take(20)
-            .Select(p => new FeedItem(FeedItemTypes.Post, p.Id, p.UserId, p.User.UserName, p.Preview ?? p.Content,
+            .Select(p => new FeedItem(FeedItemTypes.Post, p.Id, p.UserId, p.User.UserName, p.Content,
                 p.TimeOfCreation, null, null, false, false, null))
             .ToListAsync(ct);
         return await FeedPresentation.PopulateAsync(db, items, ct);

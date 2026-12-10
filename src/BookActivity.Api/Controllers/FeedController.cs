@@ -65,10 +65,16 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     {
         var command = new CreatePost(user.Id, input.Title, input.Preview, input.Content, input.BookIds,
             input.Images, input.CoverIndex);
-        return await mediator.Send(command, ct)
-            ? NoContent()
-            : BadRequest(new { errorCode = CreatePost.InvalidPostErrorCode });
+        return PostResult(await mediator.Send(command, ct));
     }
+
+    [HttpPost("posts/validate-image")]
+    [RequestSizeLimit(CreatePost.MaxImageBytes + 65536)]
+    public async Task<IActionResult> ValidateImage(IFormFile image, CancellationToken ct) =>
+        PostResult(await mediator.Send(new ValidatePostImage(image), ct));
+
+    private IActionResult PostResult(PostError error) =>
+        error == PostError.None ? NoContent() : BadRequest(new { errorCode = (int)error });
 
     [HttpGet("posts/{id:guid}/images/{position:int}")]
     [AllowAnonymous]

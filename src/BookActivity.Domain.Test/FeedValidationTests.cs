@@ -13,6 +13,8 @@ public class FeedValidationTests
     [TestCase("[{\"text\":\"hello\",\"url\":\"https://example.com\"}]", false)]
     [TestCase("[{\"text\":\"Title\",\"heading\":true}]", true)]
     [TestCase("[{\"text\":\"Title\",\"heading\":\"yes\"}]", false)]
+    [TestCase("[{\"text\":\"Passage\",\"quote\":true,\"bold\":true}]", true)]
+    [TestCase("[{\"text\":\"Passage\",\"quote\":\"yes\"}]", false)]
     [TestCase("invalid json", false)]
     public void PostContentPreservesValidation(string content, bool valid)
     {

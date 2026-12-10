@@ -22,8 +22,8 @@ public class FeedTests : BaseTest
             var first = await DbDataCreator.CreateBookAsync(db, title: "First", imageData: new byte[] { 3 }, categoryIds: Array.Empty<Guid>(), authorIds: Array.Empty<Guid>());
             var second = await DbDataCreator.CreateBookAsync(db, title: "Second", imageData: new byte[] { 4 }, categoryIds: Array.Empty<Guid>(), authorIds: Array.Empty<Guid>());
             var mediator = services.GetRequiredService<ISender>();
-            Assert.That(await mediator.Send(new CreatePost(author.Id, "Title", "Preview", "[{\"text\":\"Books\"}]", new[] { first.Id, second.Id })), Is.True);
-            Assert.That(await mediator.Send(new CreatePost(author.Id, "Title", "Preview", "[{\"text\":\"Invalid\"}]", new[] { Guid.NewGuid() })), Is.False);
+            Assert.That(await mediator.Send(new CreatePost(author.Id, "Title", "Preview", "[{\"text\":\"Books\"}]", new[] { first.Id, second.Id })), Is.EqualTo(PostError.None));
+            Assert.That(await mediator.Send(new CreatePost(author.Id, "Title", "Preview", "[{\"text\":\"Invalid\"}]", new[] { Guid.NewGuid() })), Is.EqualTo(PostError.Books));
             var id = await db.Posts.Select(p => p.Id).SingleAsync();
             Assert.That(await db.PostBooks.Where(p => p.PostId == id).Select(p => p.BookId).ToListAsync(), Is.EquivalentTo(new[] { first.Id, second.Id }));
             var post = await mediator.Send(new GetPost(id));
@@ -103,8 +103,8 @@ public class FeedTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var mediator = services.GetRequiredService<ISender>();
-            Assert.That(await mediator.Send(new CreatePost(_currentUser.Id, "Title", "Preview", "<script>bad</script>", null)), Is.False);
-            Assert.That(await mediator.Send(new CreatePost(_currentUser.Id, "Title", "Preview", "[{\"text\":\"Hello\",\"bold\":true}]", null)), Is.True);
+            Assert.That(await mediator.Send(new CreatePost(_currentUser.Id, "Title", "Preview", "<script>bad</script>", null)), Is.EqualTo(PostError.InvalidContent));
+            Assert.That(await mediator.Send(new CreatePost(_currentUser.Id, "Title", "Preview", "[{\"text\":\"Hello\",\"bold\":true}]", null)), Is.EqualTo(PostError.None));
             var post = await db.Posts.SingleAsync();
             Assert.That((await mediator.Send(new GetPost(post.Id))).Content, Does.Contain("Hello"));
             Assert.That(await mediator.Send(new GetPost(Guid.NewGuid())), Is.Null);

@@ -15,6 +15,7 @@ using Microsoft.Extensions.Hosting;
 using System.Net.WebSockets;
 using System.Text;
 using BookActivity.Domain.Interfaces.Hubs;
+using BookActivity.Domain.Commands.Feed;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models.SendNotificationModels;
 using BookActivity.Shared.Constants;
@@ -42,10 +43,26 @@ public class SessionTests : BaseTest
                 Path.Combine(AppContext.BaseDirectory, "SeedData", "covers", "The Wager.jpg"));
             form.Add(new ByteArrayContent(jpeg), "images", "second.jpg");
 
+            using var check = new MultipartFormDataContent { { new ByteArrayContent(jpeg), "image", "photo.jpg" } };
+            using var valid = await client.PostAsync("/api/feed/posts/validate-image", check);
+            Assert.That(valid.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            var large = pixel.ToArray();
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(large.AsSpan(16), 5000);
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(large.AsSpan(20), 5000);
+            foreach (var (data, error) in new[] { (new byte[50], PostError.ImageFormat), (large, PostError.ImageResolution) })
+            {
+                using var invalidImage = new MultipartFormDataContent { { new ByteArrayContent(data), "image", "photo.jpg" } };
+                using var invalidResponse = await client.PostAsync("/api/feed/posts/validate-image", invalidImage);
+                Assert.That(invalidResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+                var details = await invalidResponse.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                Assert.That(details.GetProperty("errorCode").GetInt32(), Is.EqualTo((int)error));
+            }
+
             using var created = await client.PostAsync("/api/feed/posts", form);
             Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.NoContent), await created.Content.ReadAsStringAsync());
             var feed = await client.GetFromJsonAsync<System.Text.Json.JsonElement[]>("/api/feed/guest");
             var card = feed.Single(item => item.GetProperty("title").GetString() == "Reading");
+            Assert.That(card.GetProperty("content").GetString(), Does.Contain("Full text"));
             Assert.That(card.GetProperty("preview").GetString(), Is.EqualTo("My introduction"));
             Assert.That(card.GetProperty("coverIndex").GetInt32(), Is.EqualTo(1));
             Assert.That(card.GetProperty("imageCount").GetInt32(), Is.EqualTo(2));
@@ -72,7 +89,7 @@ public class SessionTests : BaseTest
             };
             using var rejected = await client.PostAsync("/api/feed/posts", invalid);
             Assert.That(rejected.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-            Assert.That(await rejected.Content.ReadAsStringAsync(), Does.Contain("\"errorCode\":4007"));
+            Assert.That(await rejected.Content.ReadAsStringAsync(), Does.Contain("\"errorCode\":4011"));
         });
     }
 
