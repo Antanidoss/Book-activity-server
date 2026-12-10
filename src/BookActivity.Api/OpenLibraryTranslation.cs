@@ -5,13 +5,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Api;
 
-internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, ILogger logger)
+internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, ILogger logger, bool useMyMemory = false)
 {
     private readonly Uri address = GetAddress(endpoint, logger);
     private readonly Dictionary<string, string> translated = new(StringComparer.Ordinal);
     // Leave the rest of the import lease available to save books and advance the search cursor.
     private readonly DateTime deadline = DateTime.UtcNow + OpenLibraryWorker.AttemptTimeout / 2;
     private bool unavailable;
+    private readonly MyMemoryTranslation myMemory = useMyMemory ? new MyMemoryTranslation(http) : null;
+
+    public bool QuotaFinished => myMemory?.QuotaFinished == true;
 
     private static Uri GetAddress(string url, ILogger logger)
     {
@@ -58,7 +61,7 @@ internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, I
                     continue;
             }
 
-            if (!translated.TryGetValue(original, out var description) && !unavailable)
+            if (!translated.TryGetValue(original, out var description) && !unavailable && !QuotaFinished)
             {
                 description = await TranslateAsync(original, ct);
                 if (description != null)
@@ -79,6 +82,12 @@ internal sealed class OpenLibraryTranslation(HttpClient http, string endpoint, I
         timeout.CancelAfter(remaining);
         try
         {
+            if (myMemory != null)
+            {
+                var translation = await myMemory.TranslateAsync(address, original, timeout.Token);
+                return OpenLibraryBook.HasRussianDescription(translation) ? translation : null;
+            }
+
             using var response = await http.PostAsJsonAsync(address,
                 new
                 {

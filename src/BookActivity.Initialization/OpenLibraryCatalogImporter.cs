@@ -6,8 +6,8 @@ namespace BookActivity.Initialization;
 
 public static class OpenLibraryCatalogImporter
 {
-    private const string LegacyMissingDescription = "Описание отсутствует.";
-    private const string MissingDescription = "Описание на русском пока отсутствует.";
+    public const string LegacyMissingDescription = "Описание отсутствует.";
+    public const string MissingDescription = "Описание на русском пока отсутствует.";
 
     public static bool IsMissingDescription(string text) =>
         text is MissingDescription or LegacyMissingDescription;

@@ -1,0 +1,93 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json.Serialization;
+
+namespace BookActivity.Api;
+
+internal sealed class MyMemoryTranslation(HttpClient http)
+{
+    public bool QuotaFinished
+    {
+        get; private set;
+    }
+
+    public async Task<string> TranslateAsync(Uri address, string original, CancellationToken ct)
+    {
+        var result = new StringBuilder();
+        var language = "autodetect";
+        foreach (var chunk in Split(original))
+        {
+            var url = $"{address}?langpair={Uri.EscapeDataString(language)}%7Cru&q={Uri.EscapeDataString(chunk.Trim())}";
+            using var response = await http.GetAsync(url, ct);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                QuotaFinished = true;
+                return null;
+            }
+
+            response.EnsureSuccessStatusCode();
+            var payload = await response.Content.ReadFromJsonAsync<Reply>(ct);
+            if (payload == null)
+                return null;
+
+            if (payload.QuotaFinished || payload.ResponseStatus == 429)
+            {
+                QuotaFinished = true;
+                return null;
+            }
+
+            if (payload.ResponseStatus != 200 || string.IsNullOrWhiteSpace(payload.ResponseData?.TranslatedText))
+                return null;
+
+            if (!string.IsNullOrWhiteSpace(payload.ResponseData.DetectedLanguage))
+                language = payload.ResponseData.DetectedLanguage;
+
+            result.Append(WebUtility.HtmlDecode(payload.ResponseData.TranslatedText).Trim());
+            result.Append(chunk.AsSpan(chunk.TrimEnd().Length));
+        }
+
+        return result.ToString().Trim();
+    }
+
+    // The API limits q to 500 UTF-8 bytes. Prefer sentence and word boundaries.
+    private static IEnumerable<string> Split(string text)
+    {
+        var start = 0;
+        while (start < text.Length)
+        {
+            var end = start;
+            var bytes = 0;
+            var wordEnd = start;
+            var sentenceEnd = start;
+            foreach (var rune in text.AsSpan(start).EnumerateRunes())
+            {
+                bytes += rune.Utf8SequenceLength;
+                if (bytes > 500)
+                    break;
+
+                end += rune.Utf16SequenceLength;
+                if (Rune.IsWhiteSpace(rune))
+                {
+                    wordEnd = end;
+                    if (rune.Value == '\n' || (end > start + 1 && text[end - 2] is '.' or '!' or '?'))
+                        sentenceEnd = end;
+                }
+            }
+
+            if (end < text.Length && wordEnd > start)
+                end = sentenceEnd > start ? sentenceEnd : wordEnd;
+
+            var chunk = text[start..end];
+            if (!string.IsNullOrWhiteSpace(chunk))
+                yield return chunk;
+
+            start = end;
+        }
+    }
+
+    private sealed record Reply([property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] int ResponseStatus,
+        bool QuotaFinished, Translation ResponseData);
+
+    private sealed record Translation(string TranslatedText, string DetectedLanguage);
+}

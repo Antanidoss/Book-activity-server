@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BookActivity.Api;
 
 internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibrarySearch search,
-    OpenLibraryTranslation translator, ILogger logger)
+    OpenLibraryTranslation translator, ILogger logger, bool translateDiscovery = true)
 {
     private const int DiscoveryPagesPerAttempt = 5;
     private const int RefreshBatchSize = 50;
@@ -25,7 +25,7 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
         for (var pageNumber = 0; pageNumber < DiscoveryPagesPerAttempt; pageNumber++)
         {
             var page = state.PendingCount < limit ? await search.DiscoverAsync(state.SearchOffset, ct) : null;
-            if (page != null)
+            if (translateDiscovery && page != null)
             {
                 await translator.FillAsync(db, page.Books, ct);
             }
