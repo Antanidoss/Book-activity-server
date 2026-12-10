@@ -44,6 +44,7 @@ namespace BookActivity.Api
 
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly()));
             services.ConfigureModules(Configuration);
+            ExternalAuthentication.Configure(services, Configuration);
             services.AddHttpClient(nameof(OpenLibrarySearch))
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
                 {

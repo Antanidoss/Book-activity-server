@@ -2,9 +2,7 @@ using Ardalis.Result;
 using BookActivity.Domain.Models;
 using BookActivity.Shared.Models;
 using MediatR;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
-using System;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -37,13 +35,7 @@ internal sealed class AuthenticationUserQueryHandler : IRequestHandler<Authentic
         if (!result.Succeeded)
             return Result<AuthenticationResult>.Error(failure);
 
-        await _signInManager.SignInAsync(user, new AuthenticationProperties
-        {
-            IsPersistent = request.RememberMe,
-            ExpiresUtc = DateTimeOffset.UtcNow.Add(
-                request.RememberMe ? TimeSpan.FromDays(7) : TimeSpan.FromMinutes(30)),
-            AllowRefresh = false
-        });
+        await _signInManager.SignInAsync(user, LoginSession.Properties(request.RememberMe));
         var roles = await _userManager.GetRolesAsync(user);
         return new AuthenticationResult(user.Id, user.UserName, user.Email, user.AvatarImage,
             System.Linq.Enumerable.ToArray(roles));

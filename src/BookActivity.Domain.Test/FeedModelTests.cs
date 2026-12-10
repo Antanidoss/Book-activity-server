@@ -41,7 +41,7 @@ public class FeedModelTests
             Assert.That(context.Model.FindEntityType(typeof(Microsoft.AspNetCore.Identity.IdentityUserClaim<Guid>))!.GetTableName(), Is.EqualTo("user_claims"));
             Assert.That(context.Model.FindEntityType(typeof(Microsoft.AspNetCore.Identity.IdentityRoleClaim<Guid>))!.GetTableName(), Is.EqualTo("role_claims"));
             Assert.That(context.Model.FindEntityType("AppUserCategory")!.GetTableName(), Is.EqualTo("user_favorite_categories"));
-            Assert.That(context.Model.FindEntityType(typeof(Microsoft.AspNetCore.Identity.IdentityUserLogin<Guid>)), Is.Null);
+            Assert.That(context.Model.FindEntityType(typeof(Microsoft.AspNetCore.Identity.IdentityUserLogin<Guid>))!.GetTableName(), Is.EqualTo("user_logins"));
             Assert.That(context.Model.FindEntityType(typeof(Microsoft.AspNetCore.Identity.IdentityUserToken<Guid>)), Is.Null);
             Assert.That(context.Model.GetEntityTypes().Select(e => e.GetTableName()).Where(n => n != null),
                 Has.All.Matches<string>(n => System.Text.RegularExpressions.Regex.IsMatch(n, "^[a-z][a-z0-9_]*$")));

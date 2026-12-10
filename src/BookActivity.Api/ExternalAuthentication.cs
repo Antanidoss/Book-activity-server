@@ -1,0 +1,125 @@
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text.Json;
+using BookActivity.Api.Middleware;
+using BookActivity.Domain.Commands.AppUserCommands;
+using BookActivity.Shared.Models;
+using MediatR;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.OAuth;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
+
+namespace BookActivity.Api;
+
+internal static class ExternalAuthentication
+{
+    internal const string LinkUserId = "linkUserId";
+    internal const string Remember = "remember";
+    internal const string ReturnTo = "returnTo";
+
+    private static string Destination(string client, AuthenticationProperties properties, ApiErrorCode? error)
+    {
+        var link = properties?.Items.ContainsKey(LinkUserId) == true;
+        var url = client + (link ? "/settings" : "/login");
+        url = error.HasValue
+            ? QueryHelpers.AddQueryString(url, "errorCode", ((int)error.Value).ToString())
+            : QueryHelpers.AddQueryString(url, "external", "success");
+        if (!link && properties?.Items.TryGetValue(ReturnTo, out var returnTo) == true)
+            url = QueryHelpers.AddQueryString(url, ReturnTo, returnTo);
+        return url;
+    }
+
+    public static void Configure(IServiceCollection services, IConfiguration configuration)
+    {
+        var authentication = services.AddAuthentication();
+        foreach (var provider in new[] { "Google", "Yandex" })
+        {
+            var section = configuration.GetSection($"Authentication:{provider}");
+            var id = section["ClientId"];
+            var secret = section["ClientSecret"];
+            if (string.IsNullOrWhiteSpace(id) && string.IsNullOrWhiteSpace(secret))
+                continue;
+
+            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(secret))
+                throw new InvalidOperationException($"Set both ClientId and ClientSecret for {provider}.");
+
+            if (!Uri.TryCreate(configuration["Authentication:PublicApiUrl"], UriKind.Absolute, out var api)
+                || api.Scheme != "https" || api.UserInfo.Length != 0 || api.Query.Length != 0 || api.Fragment.Length != 0)
+                throw new InvalidOperationException("Authentication:PublicApiUrl must be the public HTTPS API base URL.");
+
+            var client = TrustedOriginMiddleware.GetOrigin(configuration);
+            var google = provider == "Google";
+            authentication.AddOAuth<PublicOAuthOptions, PublicOAuthHandler>(provider, provider, options =>
+            {
+                options.ClientId = id;
+                options.ClientSecret = secret;
+                options.CallbackPath = google ? "/signin-google" : "/signin-yandex";
+                options.PublicCallback = api.AbsoluteUri.TrimEnd('/') + options.CallbackPath;
+                options.AuthorizationEndpoint = google
+                    ? "https://accounts.google.com/o/oauth2/v2/auth" : "https://oauth.yandex.ru/authorize";
+                options.TokenEndpoint = google ? "https://oauth2.googleapis.com/token" : "https://oauth.yandex.ru/token";
+                options.UserInformationEndpoint = google
+                    ? "https://openidconnect.googleapis.com/v1/userinfo" : "https://login.yandex.ru/info?format=json";
+                if (google)
+                    options.Scope.Add("openid");
+                options.Scope.Add(google ? "email" : "login:email");
+                options.UsePkce = true;
+                options.CorrelationCookie.Name = "__Host-BookActivity.Correlation.";
+                options.CorrelationCookie.Path = "/";
+                options.SignInScheme = IdentityConstants.ExternalScheme;
+
+                options.Events.OnRedirectToAuthorizationEndpoint = context =>
+                    context.Response.WriteAsJsonAsync(new { url = context.RedirectUri }, context.HttpContext.RequestAborted);
+                options.Events.OnCreatingTicket = context => LoadProfile(context, google);
+                options.Events.OnTicketReceived = context => Complete(context, client);
+                options.Events.OnRemoteFailure = context =>
+                {
+                    var destination = Destination(client, context.Properties, ApiErrorCode.ExternalLoginFailed);
+                    context.Response.Redirect(destination);
+                    context.HandleResponse();
+                    return Task.CompletedTask;
+                };
+            });
+        }
+    }
+
+    private static async Task LoadProfile(OAuthCreatingTicketContext context, bool google)
+    {
+        var ct = context.HttpContext.RequestAborted;
+        using var request = new HttpRequestMessage(HttpMethod.Get, context.Options.UserInformationEndpoint);
+        request.Headers.Authorization = new AuthenticationHeaderValue(google ? "Bearer" : "OAuth", context.AccessToken);
+        using var response = await context.Backchannel.SendAsync(request, ct);
+        response.EnsureSuccessStatusCode();
+
+        using var profile = await response.Content.ReadFromJsonAsync<JsonDocument>(ct);
+        var data = profile.RootElement;
+        var key = data.GetProperty(google ? "sub" : "id").GetString();
+        context.Identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, key));
+        var acceptEmail = !google || (data.TryGetProperty("email_verified", out var verified)
+            && verified.ValueKind == JsonValueKind.True);
+        if (acceptEmail && data.TryGetProperty(google ? "email" : "default_email", out var email)
+            && email.ValueKind == JsonValueKind.String)
+            context.Identity.AddClaim(new Claim(ClaimTypes.Email, email.GetString()));
+    }
+
+    private static async Task Complete(TicketReceivedContext context, string client)
+    {
+        var properties = context.Properties.Items;
+        properties.TryGetValue(LinkUserId, out var expected);
+        var session = await context.HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+        var current = session.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+        ApiErrorCode? error = ApiErrorCode.ExternalLoginFailed;
+        if (current == expected)
+        {
+            var command = new ExternalLogin(context.Scheme.Name, context.Principal.FindFirstValue(ClaimTypes.NameIdentifier),
+                context.Principal.FindFirstValue(ClaimTypes.Email), expected == null ? null : Guid.Parse(expected),
+                properties.ContainsKey(Remember));
+            error = await context.HttpContext.RequestServices.GetRequiredService<ISender>()
+                .Send(command, context.HttpContext.RequestAborted);
+        }
+
+        context.Response.Redirect(Destination(client, context.Properties, error));
+        context.HandleResponse();
+    }
+}

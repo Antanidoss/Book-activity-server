@@ -96,6 +96,7 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<RemoveBookCommand, ValidationResult>, RemoveBookCommandHandler>();
 
             services.AddScoped<IRequestHandler<AddAppUserCommand, ValidationResult>, AddAppUserCommandHandler>();
+            services.AddScoped<IRequestHandler<ExternalLogin, ApiErrorCode?>, ExternalLoginHandler>();
             services.AddScoped<IRequestHandler<LogoutCommand, LogoutStatus>, LogoutCommandHandler>();
             services.AddScoped<IRequestHandler<SubscribeAppUserCommand, ValidationResult>,
                 SubscribeAppUserCommandHandler>();

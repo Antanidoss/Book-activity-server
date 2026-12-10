@@ -1,0 +1,65 @@
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
+using BookActivity.Shared.Models;
+using MediatR;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace BookActivity.Domain.Commands.AppUserCommands;
+
+internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInManager<AppUser> signIn,
+    IDbContext db) : IRequestHandler<ExternalLogin, ApiErrorCode?>
+{
+    public async Task<ApiErrorCode?> Handle(ExternalLogin request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Key))
+            return ApiErrorCode.ExternalLoginFailed;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.AcquireLockAsync($"external:{request.Provider}:{request.Key}", ct);
+        var owner = await users.FindByLoginAsync(request.Provider, request.Key);
+        var login = new UserLoginInfo(request.Provider, request.Key, request.Provider);
+
+        if (request.LinkUserId is Guid id)
+        {
+            await db.AcquireLockAsync($"external-user:{id}:{request.Provider}", ct);
+            var user = await users.FindByIdAsync(id.ToString());
+            if (user == null || await users.IsLockedOutAsync(user) || (owner != null && owner.Id != id))
+                return ApiErrorCode.ExternalLoginFailed;
+
+            if (owner == null && ((await users.GetLoginsAsync(user)).Any(x => x.LoginProvider == request.Provider)
+                || !(await users.AddLoginAsync(user, login)).Succeeded))
+                return ApiErrorCode.ExternalLoginFailed;
+
+            await transaction.CommitAsync(ct);
+            return null;
+        }
+
+        if (owner == null)
+        {
+            if (string.IsNullOrWhiteSpace(request.Email))
+                return ApiErrorCode.ExternalLoginFailed;
+
+            await db.AcquireLockAsync($"signup:{users.NormalizeEmail(request.Email)}", ct);
+            if (await users.FindByEmailAsync(request.Email) != null)
+                return ApiErrorCode.ExternalAccountNeedsLink;
+
+            var suffix = Guid.NewGuid().ToString("N")[..12];
+            owner = new AppUser($"Reader-{suffix}", request.Email);
+            if (!(await users.CreateAsync(owner)).Succeeded || !(await users.AddLoginAsync(owner, login)).Succeeded)
+                return ApiErrorCode.ExternalLoginFailed;
+        }
+
+        if (!await signIn.CanSignInAsync(owner) || await users.IsLockedOutAsync(owner) ||
+            await users.GetTwoFactorEnabledAsync(owner))
+            return ApiErrorCode.ExternalLoginFailed;
+
+        await transaction.CommitAsync(ct);
+        await signIn.SignInAsync(owner, LoginSession.Properties(request.RememberMe));
+        return null;
+    }
+}

@@ -24,7 +24,7 @@ using Microsoft.Extensions.Options;
 
 namespace BookActivity.Domain.Test;
 
-public class SessionTests : BaseTest
+public partial class SessionTests : BaseTest
 {
     [TestCase(true, 5)]
     [TestCase(false, 1)]
@@ -231,7 +231,8 @@ public class SessionTests : BaseTest
         });
     }
 
-    private async Task WithApi(Func<HttpClient, IServiceProvider, Task> action)
+    private async Task WithApi(Func<HttpClient, IServiceProvider, Task> action,
+        Action<IWebHostBuilder> configure = null)
     {
         await WithServicesAsync(async (services, db) =>
         {
@@ -240,9 +241,13 @@ public class SessionTests : BaseTest
             await manager.AddPasswordAsync(user, "ValidPassword123!");
             using var host = Host.CreateDefaultBuilder().UseEnvironment("Testing").UseSerilog()
                 .ConfigureAppConfiguration(c => c.AddConfiguration(services.GetRequiredService<IConfiguration>()))
-                .ConfigureWebHostDefaults(w => w.UseStartup<Startup>()
-                    .UseSetting(WebHostDefaults.ApplicationKey, typeof(Startup).Assembly.FullName)
-                    .UseUrls("http://127.0.0.1:0"))
+                .ConfigureWebHostDefaults(w =>
+                {
+                    w.UseStartup<Startup>()
+                        .UseSetting(WebHostDefaults.ApplicationKey, typeof(Startup).Assembly.FullName)
+                        .UseUrls("http://127.0.0.1:0");
+                    configure?.Invoke(w);
+                })
                 .Build();
             await host.StartAsync();
             try

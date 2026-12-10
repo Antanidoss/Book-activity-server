@@ -287,13 +287,13 @@ namespace BookActivity.Infrastructure.Data.EF
 
             base.OnModelCreating(builder);
 
-            builder.Ignore<Microsoft.AspNetCore.Identity.IdentityUserLogin<Guid>>();
             builder.Ignore<Microsoft.AspNetCore.Identity.IdentityUserToken<Guid>>();
 
             if (_configuration.GetDbProviderName() == _postgresSQLProviderName)
             {
                 builder.Entity<AppUser>().ToTable("Users");
                 builder.Entity<AppRole>().ToTable("Roles");
+                builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserLogin<Guid>>().ToTable("UserLogins");
                 builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserRole<Guid>>().ToTable("UserRoles");
                 builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserClaim<Guid>>().ToTable("UserClaims");
                 builder.Entity<Microsoft.AspNetCore.Identity.IdentityRoleClaim<Guid>>().ToTable("RoleClaims");
