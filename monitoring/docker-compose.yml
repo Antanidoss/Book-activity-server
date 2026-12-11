@@ -1,0 +1,38 @@
+services:
+  backend:
+    environment:
+      ASPNETCORE_URLS: https://+:8443;http://+:9464
+      Monitoring__Enabled: "true"
+      Monitoring__Port: "9464"
+      ProductionAccounts__Admin__Email: ${PRODUCTION_ADMIN_EMAIL:?Set PRODUCTION_ADMIN_EMAIL}
+      ProductionAccounts__Admin__Password: ${PRODUCTION_ADMIN_PASSWORD:?Set PRODUCTION_ADMIN_PASSWORD}
+      ProductionAccounts__Editorial__Email: ${PRODUCTION_EDITORIAL_EMAIL:?Set PRODUCTION_EDITORIAL_EMAIL}
+      ProductionAccounts__Editorial__Password: ${PRODUCTION_EDITORIAL_PASSWORD:?Set PRODUCTION_EDITORIAL_PASSWORD}
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD before starting monitoring}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+volumes:
+  prometheus-data:
+  grafana-data:
+

@@ -3,6 +3,7 @@ using BookActivity.Api.Middleware;
 using BookActivity.Shared.Models;
 using Microsoft.OpenApi;
 using Serilog;
+using Prometheus;
 using System.Reflection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
@@ -78,6 +79,15 @@ namespace BookActivity.Api
                 app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "BookActivity.Api v1"));
             }
 
+            if (Configuration.GetValue<bool>("Monitoring:Enabled"))
+            {
+                var metricsPort = Configuration.GetValue<int?>("Monitoring:Port") ?? 9464;
+                app.MapWhen(context => context.Connection.LocalPort == metricsPort, metrics =>
+                {
+                    metrics.UseMetricServer();
+                });
+            }
+
             app.UseSerilogRequestLogging(options =>
             {
                 options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms; request {TraceId}";
@@ -86,6 +96,11 @@ namespace BookActivity.Api
             });
             app.UseHttpsRedirection();
             app.UseRouting();
+            if (Configuration.GetValue<bool>("Monitoring:Enabled"))
+            {
+                app.UseHttpMetrics();
+            }
+
             app.UseCors(x => x.WithOrigins(TrustedOriginMiddleware.GetOrigin(Configuration))
                               .AllowAnyMethod()
                               .AllowAnyHeader()

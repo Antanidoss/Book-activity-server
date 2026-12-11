@@ -1,0 +1,4 @@
+FROM prom/prometheus:v3.5.0
+COPY monitoring/render/prometheus.yml /etc/prometheus/prometheus.yml.template
+COPY monitoring/render/prometheus-start.sh /prometheus-start.sh
+ENTRYPOINT ["/bin/sh", "/prometheus-start.sh"]
