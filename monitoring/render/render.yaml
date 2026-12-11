@@ -1,0 +1,50 @@
+services:
+  - type: pserv
+    name: book-activity-prometheus
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./monitoring/render/Dockerfile.prometheus
+    dockerContext: .
+    disk:
+      name: prometheus-data
+      mountPath: /prometheus
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: 9090
+      - key: API_METRICS_HOST
+        fromService:
+          type: web
+          name: Book-activity-server
+          property: host
+  - type: web
+    name: book-activity-grafana
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./monitoring/render/Dockerfile.grafana
+    dockerContext: .
+    healthCheckPath: /api/health
+    disk:
+      name: grafana-data
+      mountPath: /var/lib/grafana
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: 3000
+      - key: GF_SECURITY_ADMIN_USER
+        value: admin
+      - key: GF_SECURITY_ADMIN_PASSWORD
+        generateValue: true
+      - key: GF_USERS_ALLOW_SIGN_UP
+        value: "false"
+      - key: GF_AUTH_ANONYMOUS_ENABLED
+        value: "false"
+      - key: GF_PATHS_PROVISIONING
+        value: /etc/grafana/provisioning
+      - key: PROMETHEUS_HOSTPORT
+        fromService:
+          type: pserv
+          name: book-activity-prometheus
+          property: hostport

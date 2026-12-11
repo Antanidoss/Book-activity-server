@@ -66,12 +66,18 @@ public partial class SessionTests
                 await roles.CreateAsync(new AppRole { Name = RoleNamesConstants.Admin });
                 await users.AddToRoleAsync(await users.FindByIdAsync(_currentUser.Id.ToString()), RoleNamesConstants.Admin);
             }
+
             if (adminOrigin)
             {
                 client.DefaultRequestHeaders.Remove("Origin");
                 client.DefaultRequestHeaders.Add("Origin", "http://localhost:3001");
             }
-            var response = await client.PostAsJsonAsync("/user/authentication", new { email = "test@example.com", password = "ValidPassword123!" });
+
+            var response = await client.PostAsJsonAsync("/user/authentication", new
+            {
+                email = "test@example.com",
+                password = "ValidPassword123!"
+            });
             var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
             Assert.That(body.GetProperty("success").GetBoolean(), Is.EqualTo(allowed));
             Assert.That(response.Headers.Contains("Set-Cookie"), Is.EqualTo(allowed));

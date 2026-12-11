@@ -17,6 +17,9 @@ namespace BookActivity.Domain.Queries.AppUserQueries.AuthenticationUser
         {
             get; set;
         }
-        public bool? RequireAdmin { get; set; }
+        public bool? RequireAdmin
+        {
+            get; set;
+        }
     }
 }

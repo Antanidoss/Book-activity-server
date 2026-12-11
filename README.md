@@ -113,3 +113,28 @@ Reading history is stored in PostgreSQL. Existing MongoDB history is not migrate
 Published quotes are stored separately from ordinary notes using `BookNotes.IsQuote`. The book page orders quotes by likes and displays ten per page; profiles show the user's published quotes. Authenticated users can add or remove one like per quote. Ordinary notes are not included in public quote lists.
 
 PostgreSQL table names use `snake_case`. Post-to-book links are stored in `post_books`; existing post links are not migrated from `Posts.BookId`. Quote dislikes are not supported and their table is no longer created.
+
+## Monitoring with Grafana
+
+The optional local monitoring stack displays API availability, request rate, server errors, response-time p95, process memory and CPU. It uses Prometheus with 15-day retention and a provisioned Grafana dashboard. It does not collect logs, database metrics, or outbox metrics.
+
+From the server repository, prepare the HTTPS certificate as described in [the Compose instructions](docs/audit-fixes.md), then set a local Grafana password and the two required Production account credentials. On an existing database, use the same email addresses already configured for those accounts. Start both profiles:
+
+```powershell
+$env:GRAFANA_ADMIN_PASSWORD = '<choose a local password>'
+$env:PRODUCTION_ADMIN_EMAIL = '<admin email>'
+$env:PRODUCTION_ADMIN_PASSWORD = '<admin password>'
+$env:PRODUCTION_EDITORIAL_EMAIL = '<editorial email>'
+$env:PRODUCTION_EDITORIAL_PASSWORD = '<editorial password>'
+docker compose -f docker-compose.yml -f monitoring/docker-compose.yml --profile api --profile monitoring up -d --build
+```
+
+Open http://localhost:3001 and sign in as `admin` with the chosen password. Find **Book Activity API** under Dashboards. Requests and latency graphs need traffic and a few minutes of samples. Grafana and Prometheus data persist in Docker volumes. Changing the environment password after Grafana has initialized its volume does not reset the existing administrator password.
+
+The monitoring override enables an unauthenticated metrics endpoint on port 9464 inside the Compose network, without publishing it on the host. The normal API port does not serve metrics. Only use this configuration on a trusted local Docker network; do not expose port 9464 publicly. For production, provide authenticated, encrypted access and a deployment-specific monitoring setup. Stop the stack without deleting data using the same Compose files and profiles with `stop`.
+
+### Render deployment
+
+`monitoring/render/render.yaml` defines private Prometheus and a Grafana web service in Frankfurt, each with a 1 GB persistent disk. Prometheus scrapes the existing Book Activity API over its Render private-network hostname on port 9464. The Blueprint refers to the existing service by name; update it if the service is renamed. Grafana provisions the dashboard from the image and a private Prometheus datasource. The generated Grafana admin password is a service environment variable in Render; keep it private.
+
+After deploying the updated API, enable the dedicated metrics listener on the existing API service by setting `Monitoring__Enabled=true`, `Monitoring__Port=9464`, and `ASPNETCORE_URLS=http://+:8080;http://+:9464`. Check the service's existing listener settings before applying these values. Port 9464 must be reachable only via Render's private network, not through the public endpoint. Do not use a free API instance: free web services cannot receive private-network requests. Verify the Prometheus target is up and that the Grafana dashboard receives samples after deployment. Grafana should be restricted to trusted administrators and secured with strong credentials.

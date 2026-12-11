@@ -14,7 +14,11 @@ public class AdminOriginTests
             ["ClientAddress"] = "https://reader.example",
             ["AdminAddress"] = "https://admin.example"
         }).Build();
-        var middleware = new TrustedOriginMiddleware(context => { context.Response.StatusCode = 204; return Task.CompletedTask; }, configuration);
+        var middleware = new TrustedOriginMiddleware(context =>
+        {
+            context.Response.StatusCode = 204;
+            return Task.CompletedTask;
+        }, configuration);
         foreach (var (origin, status) in new[] { ("https://admin.example", 204), ("https://reader.example", 204), ("https://evil.example", 403) })
         {
             var context = new DefaultHttpContext();

@@ -60,6 +60,7 @@ namespace BookActivity.Api.Controllers
                 var origins = TrustedOriginMiddleware.GetOrigins(configuration);
                 query.RequireAdmin = string.Equals(Request.Headers.Origin, origins[1], StringComparison.OrdinalIgnoreCase);
             }
+
             var result = (await _mediator.SendQueryAsync(query)).ToApiResult();
             if (!result.Success)
                 result.ErrorCode = (int)ApiErrorCode.InvalidCredentials;

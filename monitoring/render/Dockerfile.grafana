@@ -1,0 +1,5 @@
+FROM grafana/grafana:12.1.1
+COPY monitoring/render/grafana/provisioning/datasources /etc/grafana/provisioning/datasources
+COPY monitoring/render/grafana/dashboards.yml /etc/grafana/provisioning/dashboards/book-activity.yml
+COPY monitoring/grafana/dashboards /opt/book-activity/dashboards
+
