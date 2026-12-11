@@ -54,7 +54,8 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
                 return ApiErrorCode.ExternalLoginFailed;
         }
 
-        if (!await signIn.CanSignInAsync(owner) || await users.IsLockedOutAsync(owner) ||
+        if ((request.RejectAdmin && await users.IsInRoleAsync(owner, "Admin")) ||
+            !await signIn.CanSignInAsync(owner) || await users.IsLockedOutAsync(owner) ||
             await users.GetTwoFactorEnabledAsync(owner))
             return ApiErrorCode.ExternalLoginFailed;
 

@@ -81,7 +81,7 @@ internal static class ExternalAuthentication
                         url = context.RedirectUri
                     }, context.HttpContext.RequestAborted);
                 options.Events.OnCreatingTicket = context => LoadProfile(context, google);
-                options.Events.OnTicketReceived = context => Complete(context, client);
+                options.Events.OnTicketReceived = context => Complete(context, client, !string.IsNullOrWhiteSpace(configuration["AdminAddress"]));
                 options.Events.OnRemoteFailure = context =>
                 {
                     var destination = Destination(client, context.Properties, ApiErrorCode.ExternalLoginFailed);
@@ -112,7 +112,7 @@ internal static class ExternalAuthentication
             context.Identity.AddClaim(new Claim(ClaimTypes.Email, email.GetString()));
     }
 
-    private static async Task Complete(TicketReceivedContext context, string client)
+    private static async Task Complete(TicketReceivedContext context, string client, bool rejectAdmin)
     {
         var properties = context.Properties.Items;
         properties.TryGetValue(LinkUserId, out var expected);
@@ -123,7 +123,7 @@ internal static class ExternalAuthentication
         {
             var command = new ExternalLogin(context.Scheme.Name, context.Principal.FindFirstValue(ClaimTypes.NameIdentifier),
                 context.Principal.FindFirstValue(ClaimTypes.Email), expected == null ? null : Guid.Parse(expected),
-                properties.ContainsKey(Remember));
+                properties.ContainsKey(Remember), rejectAdmin);
             error = await context.HttpContext.RequestServices.GetRequiredService<ISender>()
                 .Send(command, context.HttpContext.RequestAborted);
         }

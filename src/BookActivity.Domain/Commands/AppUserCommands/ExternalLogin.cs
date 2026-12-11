@@ -5,4 +5,4 @@ using System;
 namespace BookActivity.Domain.Commands.AppUserCommands;
 
 public sealed record ExternalLogin(string Provider, string Key, string Email, Guid? LinkUserId,
-    bool RememberMe) : IRequest<ApiErrorCode?>;
+    bool RememberMe, bool RejectAdmin = false) : IRequest<ApiErrorCode?>;

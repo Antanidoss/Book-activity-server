@@ -20,6 +20,7 @@ using BookActivity.Domain.Commands.AppUserCommands.SubscribeAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.UnsubscribeAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser;
 using BookActivity.Domain.Queries.AppUserQueries.AuthenticationUser;
+using BookActivity.Api.Middleware;
 
 namespace BookActivity.Api.Controllers
 {
@@ -52,8 +53,14 @@ namespace BookActivity.Api.Controllers
             [FromBody] AuthenticationModel authenticationModel)
         {
             CommonValidator.ThrowExceptionIfNull(authenticationModel);
-            var result = (await _mediator.SendQueryAsync(
-                _mapper.Map<AuthenticationUserQuery>(authenticationModel))).ToApiResult();
+            var query = _mapper.Map<AuthenticationUserQuery>(authenticationModel);
+            var configuration = HttpContext?.RequestServices.GetService<IConfiguration>();
+            if (!string.IsNullOrWhiteSpace(configuration?["AdminAddress"]))
+            {
+                var origins = TrustedOriginMiddleware.GetOrigins(configuration);
+                query.RequireAdmin = string.Equals(Request.Headers.Origin, origins[1], StringComparison.OrdinalIgnoreCase);
+            }
+            var result = (await _mediator.SendQueryAsync(query)).ToApiResult();
             if (!result.Success)
                 result.ErrorCode = (int)ApiErrorCode.InvalidCredentials;
             return result;

@@ -86,7 +86,7 @@ namespace BookActivity.Api
             });
             app.UseHttpsRedirection();
             app.UseRouting();
-            app.UseCors(x => x.WithOrigins(TrustedOriginMiddleware.GetOrigin(Configuration))
+            app.UseCors(x => x.WithOrigins(TrustedOriginMiddleware.GetOrigins(Configuration))
                               .AllowAnyMethod()
                               .AllowAnyHeader()
                               .AllowCredentials());

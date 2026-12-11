@@ -35,8 +35,11 @@ internal sealed class AuthenticationUserQueryHandler : IRequestHandler<Authentic
         if (!result.Succeeded)
             return Result<AuthenticationResult>.Error(failure);
 
-        await _signInManager.SignInAsync(user, LoginSession.Properties(request.RememberMe));
         var roles = await _userManager.GetRolesAsync(user);
+        if (request.RequireAdmin.HasValue && roles.Contains("Admin") != request.RequireAdmin.Value)
+            return Result<AuthenticationResult>.Error(failure);
+
+        await _signInManager.SignInAsync(user, LoginSession.Properties(request.RememberMe));
         return new AuthenticationResult(user.Id, user.UserName, user.Email, user.AvatarImage,
             System.Linq.Enumerable.ToArray(roles));
     }
