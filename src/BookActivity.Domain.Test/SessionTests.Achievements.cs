@@ -30,7 +30,11 @@ public partial class SessionTests
             var route = $"/api/achievements/{other.Id}";
             var publicProfile = await client.GetFromJsonAsync<ProfileAchievements>(route);
             Assert.That(publicProfile.FeaturedIds, Is.EqualTo(new[] { "posts-1" }));
-            var body = new { ids = Array.Empty<string>(), userId = other.Id };
+            var body = new
+            {
+                ids = Array.Empty<string>(),
+                userId = other.Id
+            };
             const string edit = "/api/achievements/featured";
             Assert.That((await client.PutAsJsonAsync(edit, body)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
@@ -41,7 +45,10 @@ public partial class SessionTests
             var theirProfile = await client.GetFromJsonAsync<ProfileAchievements>(route);
             Assert.That(theirProfile.FeaturedIds, Is.EqualTo(new[] { "posts-1" }));
 
-            using var invalid = await client.PutAsJsonAsync(edit, new { ids = new[] { "posts-100" } });
+            using var invalid = await client.PutAsJsonAsync(edit, new
+            {
+                ids = new[] { "posts-100" }
+            });
             Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That((await invalid.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errorCode").GetInt32(),
                 Is.EqualTo(4010));

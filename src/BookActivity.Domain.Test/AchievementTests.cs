@@ -68,11 +68,23 @@ public class AchievementTests : BaseTest
             Assert.That((await sender.Send(new GetAchievements(me))).EarnedIds, Is.Empty);
             var book = await DbDataCreator.CreateBookAsync(db);
             var other = new AppUser("Author", "author@example.test");
-            var parent = new PostComment { User = other, Text = "Question",
-                Post = new Post { User = other, Content = "Post" } };
+            var parent = new PostComment
+            {
+                User = other,
+                Text = "Question",
+                Post = new Post { User = other, Content = "Post" }
+            };
             var active = new ActiveBook(book.Id, me);
-            var file = new ReaderFile { ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(),
-                PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = [1], PageCount = 10 };
+            var file = new ReaderFile
+            {
+                ActiveBook = active,
+                ActiveBookId = active.Id,
+                Version = Guid.NewGuid(),
+                PositionVersion = Guid.NewGuid(),
+                FileName = "book.pdf",
+                Content = [1],
+                PageCount = 10
+            };
             db.PostComments.Add(parent);
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
@@ -81,8 +93,13 @@ public class AchievementTests : BaseTest
             Assert.That((await sender.Send(new UpdateReaderPosition(active.Id, me, pos))).Status, Is.EqualTo(ReaderPositionStatus.Ok));
             Assert.That(await sender.Send(new SetWantedBook(me, book.Id, true)), Is.True);
             Assert.That((await sender.Send(new SubscribeAppUserCommand(other.Id, me))).IsValid, Is.True);
-            Assert.That((await sender.Send(new AddBookOpinionCommand { BookId = book.Id, UserId = me, Grade = 5,
-                Descriptions = "A good read." })).IsValid, Is.True);
+            Assert.That((await sender.Send(new AddBookOpinionCommand
+            {
+                BookId = book.Id,
+                UserId = me,
+                Grade = 5,
+                Descriptions = "A good read."
+            })).IsValid, Is.True);
             Assert.That((await sender.Send(new AddBookNoteCommand(active.Id, "Private note"))).IsValid, Is.True);
             Assert.That((await sender.Send(new GetAchievements(me))).EarnedIds, Does.Not.Contain("quotes-1"));
             Assert.That((await sender.Send(new AddBookNoteCommand(active.Id, "Excerpt") { IsQuote = true })).IsValid, Is.True);
@@ -94,6 +111,7 @@ public class AchievementTests : BaseTest
                 Assert.That(await sender.Send(new ChangePostLike(parent.PostId, me, true)), Is.True);
                 Assert.That(await sender.Send(new ChangePostLike(parent.PostId, me, false)), Is.True);
             }
+
             Assert.That(await sender.Send(new ChangePostCommentLike(parent.PostId, parent.Id, me, true)), Is.True);
             Assert.That((await sender.Send(new ChangeQuoteLike(quoteId, me, true))).IsValid, Is.True);
             Assert.That((await sender.Send(new AddLikeCommand(me, book.Id, me))).IsValid, Is.True);
@@ -167,7 +185,10 @@ public class AchievementTests : BaseTest
             Assert.That((await sender.Send(new SetFeaturedAchievements(_currentUser.Id, []))).FeaturedIds, Is.Empty);
 
             var book = await DbDataCreator.CreateBookAsync(db);
-            Assert.That(await sender.Send(create with { BookIds = [book.Id] }), Is.EqualTo(PostError.None));
+            Assert.That(await sender.Send(create with
+            {
+                BookIds = [book.Id]
+            }), Is.EqualTo(PostError.None));
             var after = await sender.Send(new GetAchievements(_currentUser.Id));
             Assert.That(after.EarnedIds, Does.Contain("mentioned-books-1"));
             Assert.That(after.FeaturedIds, Is.Empty);

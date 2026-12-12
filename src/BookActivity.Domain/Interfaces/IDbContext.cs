@@ -13,7 +13,10 @@ namespace BookActivity.Domain.Interfaces
 {
     public interface IDbContext
     {
-        DbSet<AchievementProfile> AchievementProfiles { get; }
+        DbSet<AchievementProfile> AchievementProfiles
+        {
+            get;
+        }
 
         DbSet<IdentityUserLogin<Guid>> UserLogins
         {

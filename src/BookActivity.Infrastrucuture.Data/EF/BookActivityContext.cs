@@ -19,7 +19,10 @@ namespace BookActivity.Infrastructure.Data.EF
 {
     public sealed class BookActivityContext : IdentityDbContext<AppUser, AppRole, Guid>, IDbContext
     {
-        public DbSet<AchievementProfile> AchievementProfiles { get; set; }
+        public DbSet<AchievementProfile> AchievementProfiles
+        {
+            get; set;
+        }
 
         public DbSet<PostComment> PostComments
 

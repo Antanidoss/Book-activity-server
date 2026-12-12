@@ -28,7 +28,10 @@ public sealed class AchievementsController(ISender sender, CurrentUser currentUs
             ? await sender.Send(new SetFeaturedAchievements(currentUser.Id, input?.Ids), ct)
             : null;
         return result == null
-            ? BadRequest(new { errorCode = (int)ApiErrorCode.InvalidFeaturedAchievements })
+            ? BadRequest(new
+            {
+                errorCode = (int)ApiErrorCode.InvalidFeaturedAchievements
+            })
             : Ok(result);
     }
 }

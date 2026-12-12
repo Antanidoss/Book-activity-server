@@ -53,7 +53,10 @@ public static class AchievementCatalog
         .SelectMany(genre => genre.CategoryTitles.Select(title => (Title: title, genre.Metric)))
         .ToDictionary(category => category.Title, category => category.Metric, StringComparer.OrdinalIgnoreCase);
 
-    public static IReadOnlyList<AchievementRule> All { get; } = Array.AsReadOnly<AchievementRule>(
+    public static IReadOnlyList<AchievementRule> All
+    {
+        get;
+    } = Array.AsReadOnly<AchievementRule>(
     [
         .. Milestones(Finished, 1, 3, 5, 10, 20, 50, 100, 200),
         .. Milestones(Authors, 3, 5, 10, 20),
