@@ -51,7 +51,11 @@ namespace BookActivity.Api
                 {
                     AutomaticDecompression = System.Net.DecompressionMethods.All
                 });
-            services.AddHostedService<OpenLibraryWorker>();
+            if (Configuration.GetValue<bool>("OpenLibrary:Enabled"))
+            {
+                OpenLibraryJobs.Add(services, Configuration);
+            }
+
             services.AddCors();
             services.AddSignalR();
             services.AddLogging();
@@ -105,6 +109,12 @@ namespace BookActivity.Api
                               .AllowAnyMethod()
                               .AllowAnyHeader()
                               .AllowCredentials());
+
+            if (Configuration.GetValue<bool>("OpenLibrary:Enabled"))
+            {
+                // The Dashboard validates its own antiforgery tokens on the API origin.
+                OpenLibraryJobs.Configure(app, Configuration);
+            }
 
             app.UseMiddleware<TrustedOriginMiddleware>();
             app.UseRateLimiter();

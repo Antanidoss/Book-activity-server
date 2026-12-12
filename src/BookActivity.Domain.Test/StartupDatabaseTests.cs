@@ -1,4 +1,6 @@
 using BookActivity.Api;
+using Hangfire;
+using Hangfire.Storage;
 using Microsoft.AspNetCore.DataProtection;
 using BookActivity.Infrastructure.Data.EF;
 using Microsoft.EntityFrameworkCore;
@@ -86,7 +88,7 @@ public class StartupDatabaseTests
     }
 
     [Test]
-    public async Task CreatesDatabaseBeforeOutboxStarts()
+    public async Task CreatesDatabaseBeforeOutboxAndHangfireStart()
     {
         var configuration = new ConfigurationBuilder().AddJsonFile("appsettings.json").AddEnvironmentVariables().Build();
         var connection = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("PostgresSQL"))
@@ -99,7 +101,7 @@ public class StartupDatabaseTests
             .UseEnvironment("Development")
             .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string>
             {
-                ["OpenLibrary:Enabled"] = "false",
+                ["OpenLibrary:Enabled"] = "true",
                 ["ConnectionStrings:PostgresSQL"] = connection.ConnectionString,
                 ["SeedDemoUsers"] = "false",
                 ["DataProtectionKeyPath"] = keyPath,
@@ -113,6 +115,8 @@ public class StartupDatabaseTests
         try
         {
             await host.StartAsync();
+            using var jobs = host.Services.GetRequiredService<JobStorage>().GetConnection();
+            Assert.That(jobs.GetRecurringJobs().Single().Id, Is.EqualTo("open-library-import"));
             using (var scope = host.Services.CreateScope())
             {
                 var context = scope.ServiceProvider.GetRequiredService<BookActivityContext>();

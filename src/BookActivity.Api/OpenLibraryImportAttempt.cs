@@ -54,7 +54,12 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
             var complete = cycleCount >= limit || exhausted;
             if (complete)
             {
-                state.LastSuccess = DateTime.UtcNow;
+                if (state.IsManualCycle != true)
+                {
+                    state.LastSuccess = DateTime.UtcNow;
+                }
+
+                state.IsManualCycle = null;
                 state.PendingCount = 0;
             }
 

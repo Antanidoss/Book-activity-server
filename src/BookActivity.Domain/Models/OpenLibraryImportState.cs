@@ -12,6 +12,12 @@ public sealed class OpenLibraryImportState
     {
         get; set;
     }
+    // Null between import cycles, false for a planned cycle, true for a manual cycle.
+    public bool? IsManualCycle
+    {
+        get; set;
+    }
+
     public Guid? LeaseId
     {
         get; set;

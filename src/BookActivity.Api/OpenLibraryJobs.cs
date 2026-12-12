@@ -1,0 +1,48 @@
+using BookActivity.Shared.Extensions;
+using Hangfire;
+using Hangfire.PostgreSql;
+using Npgsql;
+
+namespace BookActivity.Api;
+
+internal static class OpenLibraryJobs
+{
+    public const string JobId = "open-library-import";
+    public const string DashboardPath = "/hangfire";
+
+    public static void Add(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddAntiforgery();
+        services.AddHttpContextAccessor();
+        services.AddSingleton<OpenLibraryWorker>();
+        services.AddHangfire((provider, options) => options
+            .UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(configuration.GetPostgresSqlConnectionString()),
+                new PostgreSqlStorageOptions { PrepareSchemaIfNecessary = false })
+            .UseFilter(new DashboardImportTrigger(provider.GetRequiredService<IHttpContextAccessor>())));
+        services.AddHangfireServer(options => options.WorkerCount = 1);
+    }
+
+    public static void Configure(IApplicationBuilder app, IConfiguration configuration)
+    {
+        // The database itself is created by DatabaseInitializationService during host startup.
+        using (var connection = new NpgsqlConnection(configuration.GetPostgresSqlConnectionString()))
+        {
+            connection.Open();
+            PostgreSqlObjectsInstaller.Install(connection);
+        }
+
+        app.MapWhen(context => context.Request.Path.StartsWithSegments(DashboardPath), dashboard =>
+        {
+            dashboard.UseAuthentication();
+            dashboard.UseHangfireDashboard(DashboardPath, new DashboardOptions
+            {
+                Authorization = [new AdminDashboardAuthorization()]
+            });
+        });
+
+        var jobs = app.ApplicationServices.GetRequiredService<IRecurringJobManager>();
+        jobs.AddOrUpdate<OpenLibraryWorker>(JobId, worker => worker.ExecuteAsync(null, CancellationToken.None), Cron.Hourly());
+        var client = app.ApplicationServices.GetRequiredService<IBackgroundJobClient>();
+        client.Enqueue<OpenLibraryWorker>(worker => worker.ExecuteAsync(null, CancellationToken.None));
+    }
+}

@@ -1,45 +1,29 @@
 using BookActivity.Infrastructure.Data.EF;
 using Microsoft.EntityFrameworkCore;
+using Hangfire;
+using Hangfire.Server;
 
 namespace BookActivity.Api;
 
 public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguration configuration,
-    ILogger<OpenLibraryWorker> logger, IHttpClientFactory clients, IHostEnvironment environment) : BackgroundService
+    ILogger<OpenLibraryWorker> logger, IHttpClientFactory clients, IHostEnvironment environment)
 {
     private const int DefaultIntervalDays = 30;
     private const int DefaultBookLimit = 100;
     private const int MaxBookLimit = 10_000;
-    private static readonly TimeSpan PollInterval = TimeSpan.FromHours(1);
     internal static readonly TimeSpan AttemptTimeout = TimeSpan.FromMinutes(10);
     private readonly DateTime? developmentStartup = environment.IsDevelopment() ? DateTime.UtcNow : null;
     private bool hasAcquiredLease;
     private DateTime translationRetryAt;
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    [AutomaticRetry(Attempts = 0)]
+    public Task ExecuteAsync(PerformContext context, CancellationToken cancellationToken)
     {
-        if (!configuration.GetValue("OpenLibrary:Enabled", false))
-            return;
-
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await RunAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception error)
-            {
-                logger.LogError(error, "Open Library search import failed and will be retried");
-            }
-
-            await Task.Delay(PollInterval, stoppingToken);
-        }
+        var manual = context.GetJobParameter<bool>(DashboardImportTrigger.Parameter);
+        return RunAsync(cancellationToken, manual ? context.BackgroundJob.Id : null);
     }
 
-    public async Task RunAsync(CancellationToken stoppingToken)
+    public async Task RunAsync(CancellationToken stoppingToken, string manualJobId = null)
     {
         var days = configuration.GetValue("OpenLibrary:IntervalDays", DefaultIntervalDays);
         var limit = configuration.GetValue("OpenLibrary:BooksPerRun", DefaultBookLimit);
@@ -56,15 +40,15 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
             completedSince = developmentStartup.Value;
 
         var startNewBatch = developmentStartup.HasValue && !hasAcquiredLease;
-        var lease = await OpenLibraryLease.AcquireAsync(db, completedSince, startNewBatch, ct);
+        var lease = await OpenLibraryLease.AcquireAsync(db, completedSince, startNewBatch, ct, manualJobId);
         var useMyMemory = string.Equals(configuration["OpenLibrary:TranslationProvider"], "MyMemory", StringComparison.OrdinalIgnoreCase);
         var refreshOnly = lease == null;
         if (refreshOnly)
         {
-            if (!useMyMemory || translationRetryAt > DateTime.UtcNow || !await OpenLibraryMissingDescriptions.Pending(db).AnyAsync(ct))
+            if (manualJobId != null || !useMyMemory || translationRetryAt > DateTime.UtcNow || !await OpenLibraryMissingDescriptions.Pending(db).AnyAsync(ct))
                 return;
 
-            lease = await OpenLibraryLease.AcquireAsync(db, DateTime.UtcNow, false, ct);
+            lease = await OpenLibraryLease.AcquireAsync(db, null, false, ct);
             if (lease == null)
                 return;
         }
