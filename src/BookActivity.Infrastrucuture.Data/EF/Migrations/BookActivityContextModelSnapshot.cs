@@ -593,6 +593,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool?>("IsManualCycle")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("LastSuccess")
                         .HasColumnType("timestamp with time zone");
 
@@ -614,6 +617,16 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("open_library_import_states");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.OpenLibraryManualRun", b =>
+                {
+                    b.Property<string>("JobId")
+                        .HasColumnType("text");
+
+                    b.HasKey("JobId");
+
+                    b.ToTable("open_library_manual_run");
                 });
 
             modelBuilder.Entity("BookActivity.Domain.Models.OpenLibraryRecord", b =>

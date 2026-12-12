@@ -258,6 +258,62 @@ public class OpenLibraryWorkerTests : BaseTest
         });
     }
 
+    [Test]
+    public async Task ManualImportResumesAfterBackoffWithoutChangingNextPlannedCycle()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var books = new[] { OpenLibraryImportTests.Document(1, "Первая"), OpenLibraryImportTests.Document(2, "Вторая") };
+            var throttled = true;
+            var api = new SearchHandler((query, offset) =>
+            {
+                if (query.Contains("edition_key:"))
+                    return Page([], 0, 0);
+
+                if (throttled)
+                    return new(HttpStatusCode.TooManyRequests)
+                    {
+                        Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(2)) }
+                    };
+
+                return Page(books.Skip(offset), offset, books.Length);
+            });
+            var worker = Worker(services, api);
+            var lastPlanned = DateTime.UtcNow.Date.AddDays(-29);
+            db.OpenLibraryImportStates.Add(new()
+            {
+                Id = 1,
+                LastSuccess = lastPlanned,
+                LeaseUntil = DateTime.UtcNow.AddMinutes(5)
+            });
+            await db.SaveChangesAsync();
+            await worker.RunAsync(default, manualJobId: "42");
+            Assert.That(api.Requests, Is.Zero);
+            await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.LeaseUntil, (DateTime?)null));
+            await worker.RunAsync(default, manualJobId: "42");
+            await worker.RunAsync(default, manualJobId: "42");
+            Assert.That(api.Requests, Is.EqualTo(1));
+            Assert.That((await db.OpenLibraryImportStates.AsNoTracking().SingleAsync()).IsManualCycle, Is.True);
+
+            throttled = false;
+            await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.NextAttempt, (DateTime?)null));
+            await worker.RunAsync(default);
+            await worker.RunAsync(default);
+            var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(state.IsManualCycle, Is.Null);
+            await worker.RunAsync(default, manualJobId: "42");
+            Assert.That(state.LastSuccess, Is.EqualTo(lastPlanned));
+            Assert.That(state.SearchOffset, Is.EqualTo(1));
+            Assert.That(await db.Books.CountAsync(), Is.EqualTo(1));
+
+            await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.LastSuccess, lastPlanned.AddDays(-2)));
+            await worker.RunAsync(default);
+            Assert.That(await db.Books.CountAsync(), Is.EqualTo(2));
+            Assert.That((await db.OpenLibraryImportStates.AsNoTracking().SingleAsync()).LastSuccess, Is.GreaterThan(lastPlanned));
+        });
+    }
+
     [TestCase("/books/OL1M", "Обновлённое название", 3)]
     [TestCase("/books/OL9M", "Исходное название", 1)]
     [TestCase(null, "Постороннее издание", 2)]
@@ -316,9 +372,11 @@ public class OpenLibraryWorkerTests : BaseTest
             Assert.That(state.LeaseId, Is.Null);
             Assert.That(state.LastSuccess, Is.EqualTo(DateTime.UnixEpoch));
             fail = false;
+            await worker.RunAsync(default, manualJobId: "resume-planned");
             await worker.RunAsync(default);
             Assert.That(await db.Books.CountAsync(), Is.EqualTo(2));
             state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(state.LastSuccess, Is.GreaterThan(DateTime.UnixEpoch));
             Assert.That(state.SearchOffset, Is.EqualTo(3));
             Assert.That(state.PendingCount, Is.Zero);
         });

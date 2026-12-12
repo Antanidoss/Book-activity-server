@@ -1,3 +1,4 @@
+using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,14 +11,22 @@ internal static class OpenLibraryLease
     private static readonly TimeSpan LeaseGrace = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromSeconds(30);
 
-    public static async Task<Guid?> AcquireAsync(BookActivityContext db, DateTime completedSince, bool startNewBatch, CancellationToken ct)
+    public static async Task<Guid?> AcquireAsync(BookActivityContext db, DateTime? completedSince, bool startNewBatch,
+        CancellationToken ct, string manualJobId = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.AcquireLockAsync(LockName, ct);
         var state = await db.OpenLibraryImportStates.SingleOrDefaultAsync(x => x.Id == StateId, ct);
         var now = DateTime.UtcNow;
-        if (state != null && (state.LeaseUntil > now || state.NextAttempt > now || state.LastSuccess > completedSince))
+        if (state != null && (state.LeaseUntil > now || state.NextAttempt > now))
             return null;
+
+        if (manualJobId != null && await db.Set<OpenLibraryManualRun>().AnyAsync(run => run.JobId == manualJobId, ct))
+            return null;
+
+        if (manualJobId == null && state?.IsManualCycle == null && state?.LastSuccess > completedSince)
+            return null;
+
         if (state == null)
         {
             state = new()
@@ -28,8 +37,19 @@ internal static class OpenLibraryLease
             db.OpenLibraryImportStates.Add(state);
         }
 
-        if (startNewBatch)
-            state.PendingCount = 0;
+        if (completedSince.HasValue)
+        {
+            // Existing rows with a partial batch predate cycle tracking and belong to the planned import.
+            state.IsManualCycle ??= manualJobId != null && state.PendingCount == 0;
+            if (startNewBatch && state.IsManualCycle == false)
+                state.PendingCount = 0;
+        }
+
+        if (manualJobId != null)
+        {
+            // Accept each Hangfire invocation once, including redelivery after the import committed.
+            db.Add(new OpenLibraryManualRun { JobId = manualJobId });
+        }
 
         state.LeaseId = Guid.NewGuid();
         state.LeaseUntil = now + OpenLibraryWorker.AttemptTimeout + LeaseGrace;

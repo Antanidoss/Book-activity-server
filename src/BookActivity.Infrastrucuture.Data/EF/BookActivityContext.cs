@@ -226,6 +226,7 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<OpenLibraryRecord>().Property(x => x.SourceTitle).HasMaxLength(Book.MaxTitleLength).IsRequired();
             builder.Entity<OpenLibraryRecord>().Property(x => x.TranslationOriginal).HasMaxLength(Book.MaxDescriptionLength);
             builder.Entity<OpenLibraryRecord>().Property(x => x.SourceDescription).HasMaxLength(Book.MaxDescriptionLength).IsRequired();
+            builder.Entity<OpenLibraryManualRun>().HasKey(x => x.JobId);
             builder.Entity<OpenLibraryImportState>().HasKey(x => x.Id);
             builder.Entity<OpenLibrarySkippedWork>().HasKey(x => x.WorkKey);
             builder.Entity<OpenLibrarySkippedWork>().Property(x => x.WorkKey).HasMaxLength(OpenLibraryRecord.MaxKeyLength);
