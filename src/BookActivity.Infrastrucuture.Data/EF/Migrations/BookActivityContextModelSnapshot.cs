@@ -37,6 +37,27 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.ToTable("user_favorite_categories", (string)null);
                 });
 
+            modelBuilder.Entity("BookActivity.Domain.Models.AchievementProfile", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContributionIds")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.PrimitiveCollection<string[]>("EarnedIds")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<string[]>("FeaturedIds")
+                        .HasColumnType("text[]");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("achievement_profiles");
+                });
+
             modelBuilder.Entity("BookActivity.Domain.Models.ActiveBook", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1066,6 +1087,15 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasOne("BookActivity.Domain.Models.Category", null)
                         .WithMany()
                         .HasForeignKey("FavoriteCategoriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.AchievementProfile", b =>
+                {
+                    b.HasOne("BookActivity.Domain.Models.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("BookActivity.Domain.Models.AchievementProfile", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

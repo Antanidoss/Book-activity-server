@@ -1,4 +1,6 @@
 using BookActivity.Domain.Models;
+using BookActivity.Domain.Achievements;
+using System.Collections.Generic;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -11,6 +13,8 @@ namespace BookActivity.Domain.Interfaces
 {
     public interface IDbContext
     {
+        DbSet<AchievementProfile> AchievementProfiles { get; }
+
         DbSet<IdentityUserLogin<Guid>> UserLogins
         {
             get;
@@ -125,6 +129,9 @@ namespace BookActivity.Domain.Interfaces
         {
             get;
         }
+        Task<List<AchievementContribution>> ReadAchievementContributionsAsync(Guid userId, string activity,
+            int maxThreshold, CancellationToken ct);
+
         Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default);
         Task SaveCommandChangesAsync(CancellationToken cancellationToken = default);
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

@@ -1,3 +1,4 @@
+using BookActivity.Domain.Achievements;
 using System;
 
 using System.Linq;
@@ -65,7 +66,7 @@ internal sealed class CreatePostHandler(IDbContext db) : IRequestHandler<CreateP
         foreach (var id in ids)
             post.Books.Add(new PostBook { PostId = post.Id, BookId = id });
         db.Posts.Add(post);
-        await db.SaveChangesAsync(ct);
+        await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.Posts, ct);
 
         return PostError.None;
     }

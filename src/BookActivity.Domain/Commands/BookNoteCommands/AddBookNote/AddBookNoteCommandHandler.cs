@@ -1,4 +1,5 @@
-﻿using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Achievements;
+using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using FluentValidation.Results;
 using MediatR;
@@ -54,7 +55,11 @@ namespace BookActivity.Domain.Commands.BookNoteCommands.AddBookNote
 
             await _efContext.BookNotes.AddAsync(newBookNote);
 
-            return await Commit(_efContext);
+            if (request.IsQuote)
+                return await Commit(_efContext, () => AchievementAwards.SaveActivityAsync(
+                    _efContext, _currentUser.Id, AchievementCatalog.Quotes, cancellationToken));
+
+            return await Commit(_efContext, cancellationToken);
         }
     }
 }

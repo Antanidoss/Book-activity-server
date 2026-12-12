@@ -1,3 +1,4 @@
+using BookActivity.Domain.Achievements;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -51,7 +52,7 @@ internal sealed class PostCommentsHandler(IDbContext db) :
         }
 
         db.PostComments.Add(new PostComment { PostId = request.PostId, UserId = request.UserId, ParentId = request.ParentId, Text = text });
-        await db.SaveChangesAsync(ct);
+        await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.Comments, ct);
         return true;
     }
 
@@ -69,13 +70,14 @@ internal sealed class PostCommentsHandler(IDbContext db) :
         if (request.Add && like == null)
         {
             db.PostCommentLikes.Add(new PostCommentLike { CommentId = request.CommentId, UserId = request.UserId });
+            await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.LikedComments, ct);
         }
         else if (!request.Add && like != null)
         {
             db.PostCommentLikes.Remove(like);
+            await db.SaveChangesAsync(ct);
         }
 
-        await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return true;
     }
@@ -93,13 +95,14 @@ internal sealed class PostCommentsHandler(IDbContext db) :
         if (request.Add && like == null)
         {
             db.PostLikes.Add(new PostLike { PostId = request.PostId, UserId = request.UserId });
+            await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.LikedPosts, ct);
         }
         else if (!request.Add && like != null)
         {
             db.PostLikes.Remove(like);
+            await db.SaveChangesAsync(ct);
         }
 
-        await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return true;
     }

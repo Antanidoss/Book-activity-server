@@ -1,4 +1,6 @@
 using BookActivity.Domain.Models;
+using BookActivity.Domain.Achievements;
+using System.Collections.Generic;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -17,6 +19,8 @@ namespace BookActivity.Infrastructure.Data.EF
 {
     public sealed class BookActivityContext : IdentityDbContext<AppUser, AppRole, Guid>, IDbContext
     {
+        public DbSet<AchievementProfile> AchievementProfiles { get; set; }
+
         public DbSet<PostComment> PostComments
 
         {
@@ -182,6 +186,18 @@ namespace BookActivity.Infrastructure.Data.EF
             return await base.SaveChangesAsync(cancellationToken);
         }
 
+        public Task<List<AchievementContribution>> ReadAchievementContributionsAsync(Guid userId, string activity,
+            int maxThreshold, CancellationToken ct) =>
+            Database.SqlQuery<AchievementContribution>($"""
+            SELECT "Metric", "TargetId" FROM (
+                SELECT ids.*, row_number() OVER (PARTITION BY "Metric" ORDER BY "TargetId") AS ordinal
+                FROM (
+                    SELECT DISTINCT "Metric", "TargetId" FROM achievement_activity
+                    WHERE "UserId" = {userId} AND ({activity}::text IS NULL OR "Activity" = {activity})
+                ) ids
+            ) ranked WHERE ordinal <= {maxThreshold}
+            """).ToListAsync(ct);
+
         public Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default) =>
             DatabaseLock.AcquireAsync(this, resource, cancellationToken);
 
@@ -192,6 +208,12 @@ namespace BookActivity.Infrastructure.Data.EF
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            builder.Entity<AchievementProfile>().HasKey(p => p.UserId);
+            builder.Entity<AchievementProfile>().HasOne<AppUser>().WithOne().HasForeignKey<AchievementProfile>(p => p.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<AchievementProfile>().Property(p => p.ContributionIds).HasColumnType("jsonb").IsRequired();
+            builder.Entity<AchievementProfile>().Property(p => p.EarnedIds).IsRequired();
+            builder.Entity<AchievementProfile>().Property(p => p.FeaturedIds).IsRequired(false);
             builder.Entity<OpenLibraryRecord>().HasKey(x => x.WorkKey);
             builder.Entity<OpenLibraryRecord>().Property(x => x.WorkKey).HasMaxLength(OpenLibraryRecord.MaxKeyLength);
             builder.Entity<OpenLibraryRecord>().Property(x => x.EditionKey).HasMaxLength(OpenLibraryRecord.MaxKeyLength);

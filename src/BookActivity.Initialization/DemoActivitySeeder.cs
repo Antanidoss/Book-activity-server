@@ -1,3 +1,4 @@
+using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using Microsoft.EntityFrameworkCore;
@@ -140,7 +141,14 @@ public static class DemoActivitySeeder
             }
         }
 
+        await using var transaction = context.Database.CurrentTransaction == null
+            ? await context.Database.BeginTransactionAsync() : null;
         await context.SaveChangesAsync();
+        foreach (var user in users.OrderBy(u => u.Id))
+            await AchievementAwards.ReconcileImportedUserAsync(context, user.Id);
+
+        if (transaction != null)
+            await transaction.CommitAsync();
     }
 
 }

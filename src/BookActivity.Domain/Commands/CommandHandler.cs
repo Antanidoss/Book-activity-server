@@ -1,3 +1,4 @@
+using System;
 using BookActivity.Domain.Interfaces;
 using FluentValidation.Results;
 using System.Threading.Tasks;
@@ -20,12 +21,14 @@ namespace BookActivity.Domain.Commands
             ValidationResult.Errors.Add(new ValidationFailure(string.Empty, mensagem));
         }
 
-        protected async Task<ValidationResult> Commit(IDbContext dbContext,
-            CancellationToken cancellationToken = default)
+        protected Task<ValidationResult> Commit(IDbContext dbContext, CancellationToken cancellationToken = default) =>
+            Commit(dbContext, () => dbContext.SaveCommandChangesAsync(cancellationToken));
+
+        protected async Task<ValidationResult> Commit(IDbContext dbContext, Func<Task> save)
         {
             try
             {
-                await dbContext.SaveCommandChangesAsync(cancellationToken: cancellationToken);
+                await save();
             }
             catch (DbUpdateConcurrencyException)
             {

@@ -1,3 +1,4 @@
+using BookActivity.Domain.Achievements;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Constants;
@@ -39,6 +40,10 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook
                 activeBook.UserId);
 
             activeBook.AddDomainEvent(addActiveBookEvent);
+
+            if (request.Completed)
+                return await Commit(_efContext, () => AchievementAwards.SaveActivityAsync(
+                    _efContext, request.UserId, AchievementCatalog.Finished, cancellationToken));
 
             return await Commit(_efContext, cancellationToken);
         }

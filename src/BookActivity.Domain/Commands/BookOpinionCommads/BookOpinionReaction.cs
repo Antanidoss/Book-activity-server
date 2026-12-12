@@ -1,3 +1,4 @@
+using BookActivity.Domain.Achievements;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -46,7 +47,10 @@ internal static class BookOpinionReaction
                 db.BookOpinionDislikes.Remove(existingDislike);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        if (like && add && existingLike == null)
+            await AchievementAwards.SaveActivityAsync(db, userId, AchievementCatalog.LikedReviews, cancellationToken);
+        else
+            await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new();
     }

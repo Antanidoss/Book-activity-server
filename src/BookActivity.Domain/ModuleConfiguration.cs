@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Cache;
 using BookActivity.Domain.Commands;
 using BookActivity.Domain.Commands.ActiveBookCommands;
@@ -64,6 +65,8 @@ namespace BookActivity.Domain
 
         private void ConfigureCommandHandlers(IServiceCollection services)
         {
+            services.AddScoped<IRequestHandler<GetAchievements, ProfileAchievements>, AchievementsHandler>();
+            services.AddScoped<IRequestHandler<SetFeaturedAchievements, ProfileAchievements>, AchievementsHandler>();
             services.AddScoped<IRequestHandler<SetWantedBook, bool>, SetWantedBookHandler>();
             services.AddScoped<IRequestHandler<SetFavoriteCategories, bool>, SetFavoriteCategoriesHandler>();
             services.AddScoped<IRequestHandler<CreateCategoryCommand, CategoryResult>, CreateCategoryCommandHandler>();

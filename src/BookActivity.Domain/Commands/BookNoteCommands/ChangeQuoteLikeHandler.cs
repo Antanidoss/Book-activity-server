@@ -1,3 +1,4 @@
+using BookActivity.Domain.Achievements;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,10 +26,16 @@ internal sealed class ChangeQuoteLikeHandler(IDbContext db) : IRequestHandler<Ch
         var like = await db.BookNoteLikes.FirstOrDefaultAsync(
             l => l.BookNoteId == request.QuoteId && l.UserIdWhoLike == request.UserId, cancellationToken);
         if (request.Add && like == null)
+        {
             db.BookNoteLikes.Add(new BookNoteLike(request.QuoteId, request.UserId));
+            await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.LikedQuotes, cancellationToken);
+        }
         else if (!request.Add && like != null)
+        {
             db.BookNoteLikes.Remove(like);
-        await db.SaveChangesAsync(cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return new();
     }

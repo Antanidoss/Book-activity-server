@@ -1,3 +1,4 @@
+using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Events.AppUserEvents;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
@@ -33,7 +34,8 @@ internal sealed class SubscribeAppUserCommandHandler(IDbContext db) : IRequestHa
         subscription.AddDomainEvent(new SubscribeAppUserEvent(request.SubscribedUserId, request.UserIdWhoSubscribed,
             user.UserName));
         db.Subscriptions.Add(subscription);
-        await db.SaveCommandChangesAsync(cancellationToken);
+        await AchievementAwards.SaveActivityAsync(db, request.UserIdWhoSubscribed, AchievementCatalog.Following,
+            cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new();
     }

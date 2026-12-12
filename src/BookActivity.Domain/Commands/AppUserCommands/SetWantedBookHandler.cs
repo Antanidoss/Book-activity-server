@@ -1,3 +1,4 @@
+using BookActivity.Domain.Achievements;
 using System;
 using System.Linq;
 using System.Threading;
@@ -25,10 +26,16 @@ internal sealed class SetWantedBookHandler(IDbContext db) : IRequestHandler<SetW
 
         var existing = user.WantedBooks.FirstOrDefault(b => b.Id == request.BookId);
         if (request.Wanted && existing == null)
+        {
             user.WantedBooks.Add(book);
+            await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.Wanted, cancellationToken);
+        }
         else if (!request.Wanted && existing != null)
+        {
             user.WantedBooks.Remove(existing);
-        await db.SaveChangesAsync(cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return true;
     }

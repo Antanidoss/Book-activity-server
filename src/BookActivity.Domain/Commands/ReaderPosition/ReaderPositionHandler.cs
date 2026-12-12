@@ -1,3 +1,4 @@
+using BookActivity.Domain.Achievements;
 using System;
 using System.Linq;
 using System.Threading;
@@ -92,7 +93,10 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                 }
             }
 
-            await db.SaveChangesAsync(ct);
+            if (fraction >= 1 && (file.ReadingFraction < 1 || file.ProgressRestorePending))
+                await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.Finished, ct);
+            else
+                await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return new(ReaderPositionStatus.Ok, PositionVersion: positionVersion);
         }

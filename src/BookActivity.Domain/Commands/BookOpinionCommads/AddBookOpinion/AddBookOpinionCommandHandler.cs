@@ -1,3 +1,4 @@
+using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using FluentValidation.Results;
@@ -26,7 +27,7 @@ internal sealed class AddBookOpinionCommandHandler(IDbContext db) : IRequestHand
                 ? new() : new(new[] { new ValidationFailure("", "You already reviewed this book.") });
 
         db.BookOpinions.Add(new(request.Grade, request.Descriptions, request.UserId, request.BookId));
-        await db.SaveChangesAsync(cancellationToken);
+        await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.Reviews, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new();
     }
