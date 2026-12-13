@@ -12,6 +12,8 @@ public sealed class PublicUserType : ObjectType<AppUser>
         descriptor.BindFieldsExplicitly();
         descriptor.Field(u => u.Id);
         descriptor.Field(u => u.UserName);
+        descriptor.Field(u => u.FirstName);
+        descriptor.Field(u => u.LastName);
         descriptor.Field(u => u.Description);
         descriptor.Field(u => u.FavoriteCategories);
         descriptor.Field(u => u.ActiveBooks);

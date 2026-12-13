@@ -5,6 +5,15 @@ namespace BookActivity.Application.Models.Dto.Update
 {
     public class UpdateUserDto : BaseDto
     {
+        public string Nickname
+        {
+            get; set;
+        }
+
+        public string LastName
+        {
+            get; set;
+        }
         public Guid UserId
         {
             get; set;

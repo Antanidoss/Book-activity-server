@@ -288,6 +288,7 @@ public partial class SessionTests : BaseTest
             using var form = new MultipartFormDataContent
             {
                 { new StringContent("Reader"), "name" },
+                { new StringContent("reader_new"), "nickname" },
                 { new StringContent("test@example.com"), "email" },
                 { new StringContent("ValidPassword123!"), "password" }
             };
@@ -303,6 +304,58 @@ public partial class SessionTests : BaseTest
             });
             using var loginJson = System.Text.Json.JsonDocument.Parse(await login.Content.ReadAsStringAsync());
             Assert.That(loginJson.RootElement.GetProperty("errorCode").GetInt32(), Is.EqualTo(1002));
+        });
+    }
+
+    [Test]
+    public async Task RegistrationRequiresUniqueNicknameAndAllowsEmptyNames()
+    {
+        await WithApi(async (client, _) =>
+        {
+            async Task<HttpResponseMessage> Register(string nickname, string email)
+            {
+                using var form = new MultipartFormDataContent
+                {
+                    { new StringContent(nickname), "nickname" },
+                    { new StringContent(email), "email" },
+                    { new StringContent("ValidPassword123!"), "password" }
+                };
+                return await client.PostAsync("/user/add", form);
+            }
+
+            using var missing = await Register("", "missing@example.com");
+            Assert.That(missing.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            var missingJson = await missing.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.That(missingJson.GetProperty("errorCode").GetInt32(), Is.EqualTo(1006));
+            using var created = await Register("new_reader", "new@example.com");
+            Assert.That(created.IsSuccessStatusCode, Is.True, await created.Content.ReadAsStringAsync());
+            using var duplicate = await Register("NEW_READER", "another@example.com");
+            Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            var duplicateJson = await duplicate.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.That(duplicateJson.GetProperty("errorCode").GetInt32(), Is.EqualTo(1005));
+        });
+    }
+
+    [Test]
+    public async Task ProfileUpdateSavesNicknameAndOptionalNames()
+    {
+        await WithApi(async (client, services) =>
+        {
+            await Login(client);
+            using var form = new MultipartFormDataContent
+            {
+                { new StringContent("updated_nick"), "nickname" },
+                { new StringContent("Alex"), "name" },
+                { new StringContent("Reader"), "lastName" }
+            };
+            using var response = await client.PutAsync("/user/update", form);
+            Assert.That(response.IsSuccessStatusCode, Is.True, await response.Content.ReadAsStringAsync());
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Id == _currentUser.Id);
+            Assert.That(user.UserName, Is.EqualTo("updated_nick"));
+            Assert.That(user.FirstName, Is.EqualTo("Alex"));
+            Assert.That(user.LastName, Is.EqualTo("Reader"));
         });
     }
 

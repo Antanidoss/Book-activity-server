@@ -14,9 +14,9 @@ namespace BookActivity.Domain.Extensions
                 : new ValidationResult(identityResult.Errors.Select(e => new ValidationFailure(string.Empty,
                     e.Description)
                 {
-                    ErrorCode = e.Code is "DuplicateUserName" or "DuplicateEmail"
-                        ? ((int)ApiErrorCode.DuplicateAccount).ToString()
-                        : e.Code
+                    ErrorCode = e.Code == "DuplicateUserName"
+                        ? ((int)ApiErrorCode.DuplicateNickname).ToString()
+                        : e.Code == "DuplicateEmail" ? ((int)ApiErrorCode.DuplicateAccount).ToString() : e.Code
                 }));
         }
     }
