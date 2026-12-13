@@ -26,8 +26,17 @@ public class FeedTests : BaseTest
             var content = """[{"text":"Revised"},{"imageIndex":0}]""";
             var draft = new CreatePost(_currentUser.Id, "Edited", "Excerpt", content, [book.Id]);
             var edit = new EditPost(post.Id, draft, [0], false, (await mediator.Send(new GetPost(post.Id))).Version);
-            Assert.That(await mediator.Send(edit with { Draft = draft with { UserId = Guid.NewGuid() } }), Is.Null);
-            Assert.That(await mediator.Send(edit with { ImageOrder = [1] }), Is.EqualTo(PostError.InvalidContent));
+            Assert.That(await mediator.Send(edit with
+            {
+                Draft = draft with
+                {
+                    UserId = Guid.NewGuid()
+                }
+            }), Is.Null);
+            Assert.That(await mediator.Send(edit with
+            {
+                ImageOrder = [1]
+            }), Is.EqualTo(PostError.InvalidContent));
             Assert.That((await mediator.Send(new GetPost(post.Id))).Title, Is.EqualTo("Original"));
             Assert.That(await mediator.Send(edit), Is.EqualTo(PostError.None));
             var saved = await mediator.Send(new GetPost(post.Id));
@@ -36,7 +45,14 @@ public class FeedTests : BaseTest
             Assert.That(saved.Books.Select(b => b.Id), Is.EqualTo(new[] { book.Id }));
             Assert.That((await db.PostImages.SingleAsync()).Data, Is.EqualTo(new byte[] { 10, 20 }));
             Assert.That(await mediator.Send(edit), Is.EqualTo(PostError.StaleVersion));
-            Assert.That(await mediator.Send(edit with { Version = saved.Version, Draft = draft with { BookIds = [] } }), Is.EqualTo(PostError.None));
+            Assert.That(await mediator.Send(edit with
+            {
+                Version = saved.Version,
+                Draft = draft with
+                {
+                    BookIds = []
+                }
+            }), Is.EqualTo(PostError.None));
             Assert.That((await mediator.Send(new GetPost(post.Id))).Books, Is.Empty);
         });
     }

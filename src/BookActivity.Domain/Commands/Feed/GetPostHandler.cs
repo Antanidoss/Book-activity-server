@@ -16,8 +16,12 @@ internal sealed class GetPostHandler(IDbContext db) : IRequestHandler<GetPost, F
     {
         var snapshot = await db.Posts.AsNoTracking()
             .Where(p => p.Id == request.Id)
-            .Select(p => new { p.TimeOfUpdate, Item = new FeedItem(FeedItemTypes.Post, p.Id, p.UserId, p.User.UserName, p.Content,
-                p.TimeOfCreation, null, null, false, false, null) })
+            .Select(p => new
+            {
+                p.TimeOfUpdate,
+                Item = new FeedItem(FeedItemTypes.Post, p.Id, p.UserId, p.User.UserName, p.Content,
+                p.TimeOfCreation, null, null, false, false, null)
+            })
             .SingleOrDefaultAsync(ct);
         if (snapshot == null)
             return null;
