@@ -60,6 +60,7 @@ internal sealed class PostCommentsHandler(IDbContext db) :
                 .Select(c => c.UserId).SingleAsync(ct);
             recipients.Add((parentOwner, "reply"));
         }
+
         recipients.Add((postOwner, "postComment"));
         var comment = new PostComment { PostId = request.PostId, UserId = request.UserId, ParentId = request.ParentId, Text = text };
         db.PostComments.Add(comment);
