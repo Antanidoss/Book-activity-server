@@ -7,6 +7,16 @@ namespace BookActivity.Domain.Models
 {
     public sealed class AppUser : IdentityUser<Guid>, IAggregateRoot
     {
+        public string FirstName
+        {
+            get; set;
+        }
+
+        public string LastName
+        {
+            get; set;
+        }
+
         public bool IsDemo
         {
             get; set;

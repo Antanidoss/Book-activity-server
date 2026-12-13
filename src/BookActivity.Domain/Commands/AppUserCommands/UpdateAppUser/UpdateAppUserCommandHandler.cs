@@ -1,5 +1,6 @@
 ﻿using BookActivity.Domain.Extensions;
 using BookActivity.Domain.Models;
+using BookActivity.Domain.Interfaces;
 using FluentValidation.Results;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
@@ -14,9 +15,12 @@ namespace BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser
     {
         private readonly UserManager<AppUser> _userManager;
 
-        public UpdateAppUserCommandHandler(UserManager<AppUser> userManager)
+        private readonly IDbContext _db;
+
+        public UpdateAppUserCommandHandler(UserManager<AppUser> userManager, IDbContext db)
         {
             _userManager = userManager;
+            _db = db;
         }
 
         public async Task<ValidationResult> Handle(UpdateAppUserCommand request, CancellationToken cancellationToken)
@@ -24,14 +28,26 @@ namespace BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser
             if (!request.IsValid())
                 return request.ValidationResult;
 
+            var validation = ProfileValidation.Validate(request);
+            if (!validation.IsValid)
+                return validation;
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+            await _db.AcquireLockAsync($"nickname:{_userManager.NormalizeName(request.Nickname)}", cancellationToken);
+
             var user = await _userManager.Users.FirstAsync(u => u.Id == request.AppUserId);
 
-            user.UserName = request.Name;
+            user.UserName = request.Nickname;
+            user.FirstName = request.Name?.Trim();
+            user.LastName = request.LastName?.Trim();
             user.Description = request.Description;
             if (request.AvatarImage != null)
                 user.AvatarImage = request.AvatarImage;
 
             var updateUserResult = await _userManager.UpdateAsync(user);
+
+            if (updateUserResult.Succeeded)
+                await transaction.CommitAsync(cancellationToken);
 
             return updateUserResult.ToValidationResult();
         }
