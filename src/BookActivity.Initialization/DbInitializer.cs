@@ -59,11 +59,10 @@ namespace BookActivity.Initialization
                     throw new InvalidOperationException($"Production account {account.Key} credentials are required.");
                 }
 
-                var existing = await users.FindByNameAsync(account.Name);
+                var existing = await users.FindByEmailAsync(email);
                 if (existing != null)
                 {
-                    if (!string.Equals(existing.Email, email, StringComparison.OrdinalIgnoreCase) ||
-                        !await users.IsInRoleAsync(existing, account.Role))
+                    if (!await users.IsInRoleAsync(existing, account.Role))
                     {
                         throw new InvalidOperationException($"Production account {account.Key} conflicts with an existing user.");
                     }
@@ -76,7 +75,10 @@ namespace BookActivity.Initialization
                     EnsureSucceeded(await roles.CreateAsync(new AppRole { Name = account.Role }));
                 }
 
-                var user = new AppUser(account.Name, email);
+                var user = new AppUser($"user_{Guid.NewGuid():N}", email)
+                {
+                    FirstName = account.Name
+                };
                 EnsureSucceeded(await users.CreateAsync(user, password));
                 EnsureSucceeded(await users.AddToRoleAsync(user, account.Role));
             }
