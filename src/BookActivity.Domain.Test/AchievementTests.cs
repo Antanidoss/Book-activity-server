@@ -26,13 +26,15 @@ public class AchievementTests : BaseTest
     {
         await WithServicesAsync(async (services, db) =>
         {
+            var other = new AppUser("Other", "other@example.test");
+            db.Users.Add(other);
+            await db.SaveChangesAsync();
+
             var migrator = db.Database.GetService<IMigrator>();
             await migrator.MigrateAsync("20261210092643_AddExternalLogins");
             var fantasy = await DbDataCreator.CreateCategoryAsync(db, "Фэнтези");
             var alias = await DbDataCreator.CreateCategoryAsync(db, "Fantasy");
             var author = await DbDataCreator.CreateAuthorAsync(db);
-            var other = new AppUser("Other", "other@example.test");
-            db.Users.Add(other);
             for (var i = 0; i < 6; i++)
             {
                 var book = await DbDataCreator.CreateBookAsync(db, title: $"Book {i}", authorIds: [author.Id],

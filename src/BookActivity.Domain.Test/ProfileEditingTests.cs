@@ -17,7 +17,19 @@ public class ProfileEditingTests : BaseTest
         await WithServicesAsync(async (services, db) =>
         {
             var bytes = new byte[] { 1, 2, 3 };
-            var dto = new UpdateUserDto { UserId = _currentUser.Id, Name = "Reader", Description = "Bio", AvatarImage = new FormFile(new MemoryStream(bytes), 0, bytes.Length, "avatarImage", "avatar.png") { Headers = new HeaderDictionary(), ContentType = "image/png" } };
+            var dto = new UpdateUserDto
+            {
+                UserId = _currentUser.Id,
+                Nickname = "reader",
+                Name = "Reader",
+                LastName = "Smith",
+                Description = "Bio",
+                AvatarImage = new FormFile(new MemoryStream(bytes), 0, bytes.Length, "avatarImage", "avatar.png")
+                {
+                    Headers = new HeaderDictionary(),
+                    ContentType = "image/png"
+                }
+            };
             var mapper = services.GetRequiredService<IMapper>();
             var handler = services.GetRequiredService<IRequestHandler<UpdateAppUserCommand, ValidationResult>>();
             Assert.That(dto.Validate(), Is.Empty);
@@ -28,6 +40,9 @@ public class ProfileEditingTests : BaseTest
             var user = db.Users.Single(u => u.Id == _currentUser.Id);
             Assert.That(user.AvatarImage, Is.EqualTo(bytes));
             Assert.That(user.Description, Is.Empty);
+            Assert.That(user.UserName, Is.EqualTo("reader"));
+            Assert.That(user.FirstName, Is.EqualTo("Reader"));
+            Assert.That(user.LastName, Is.EqualTo("Smith"));
         });
     }
 

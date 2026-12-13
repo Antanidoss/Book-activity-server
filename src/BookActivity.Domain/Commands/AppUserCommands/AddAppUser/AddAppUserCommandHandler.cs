@@ -28,10 +28,19 @@ namespace BookActivity.Domain.Commands.AppUserCommands.AddAppUser
             if (!request.IsValid())
                 return request.ValidationResult;
 
+            var validation = ProfileValidation.Validate(request);
+            if (!validation.IsValid)
+                return validation;
+
             await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
             await _db.AcquireLockAsync($"signup:{_userManager.NormalizeEmail(request.Email)}", cancellationToken);
+            await _db.AcquireLockAsync($"nickname:{_userManager.NormalizeName(request.Nickname)}", cancellationToken);
             var createUserResult = await _userManager.CreateAsync(
-                new AppUser(request.Name, request.AvatarImage, request.Email), request.Password);
+                new AppUser(request.Nickname, request.AvatarImage, request.Email)
+                {
+                    FirstName = request.Name?.Trim(),
+                    LastName = request.LastName?.Trim()
+                }, request.Password);
 
             if (createUserResult.Succeeded)
                 await transaction.CommitAsync(cancellationToken);

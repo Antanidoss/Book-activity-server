@@ -48,8 +48,8 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
             if (await users.FindByEmailAsync(request.Email) != null)
                 return ApiErrorCode.ExternalAccountNeedsLink;
 
-            var suffix = Guid.NewGuid().ToString("N")[..12];
-            owner = new AppUser($"Reader-{suffix}", request.Email);
+            var suffix = Guid.NewGuid().ToString("N");
+            owner = new AppUser($"user_{suffix}", request.Email);
             if (!(await users.CreateAsync(owner)).Succeeded || !(await users.AddLoginAsync(owner, login)).Succeeded)
                 return ApiErrorCode.ExternalLoginFailed;
         }

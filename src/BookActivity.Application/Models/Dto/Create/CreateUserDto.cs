@@ -4,6 +4,15 @@ namespace BookActivity.Application.Models.Dto.Create
 {
     public sealed class CreateUserDto : BaseDto
     {
+        public string Nickname
+        {
+            get; set;
+        }
+
+        public string LastName
+        {
+            get; set;
+        }
         public string Name
         {
             get; set;

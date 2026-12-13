@@ -43,7 +43,10 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
         if (!string.IsNullOrWhiteSpace(request.Name))
         {
             var search = request.Name.Trim().ToLower();
-            users = users.Where(u => u.UserName.ToLower().Contains(search));
+            var nicknameSearch = search.StartsWith('@') ? search[1..] : search;
+            users = users.Where(u => (nicknameSearch != "" && u.UserName.ToLower().Contains(nicknameSearch))
+                || (u.FirstName != null && u.FirstName.ToLower().Contains(search))
+                || (u.LastName != null && u.LastName.ToLower().Contains(search)));
         }
 
         if (!string.IsNullOrWhiteSpace(request.CompletedBook))
