@@ -35,6 +35,7 @@ public class SocialNotificationTests : BaseTest
                 Assert.That((string)data["commentId"], Is.EqualTo(reply.Id.ToString()));
                 Assert.That(notice.FromUserId, Is.EqualTo(_currentUser.Id));
             }
+
             Assert.That(await db.OutboxMessages.CountAsync(), Is.EqualTo(2));
             Assert.That(await sender.Send(new AddPostComment(post.Id, _currentUser.Id, null, "Another")), Is.True);
             Assert.That(await db.Notifications.CountAsync(), Is.EqualTo(3));
@@ -65,6 +66,7 @@ public class SocialNotificationTests : BaseTest
                 Assert.That(await sender.Send(new ChangePostCommentLike(post.Id, comment.Id, _currentUser.Id, true)), Is.True);
                 Assert.That((await sender.Send(new ChangeQuoteLike(quote.Id, _currentUser.Id, true))).IsValid, Is.True);
             }
+
             var notices = await db.Notifications.ToListAsync();
             Assert.That(notices.Count, Is.EqualTo(3));
             Assert.That(notices.All(n => n.ToUserId == author.Id), Is.True);
