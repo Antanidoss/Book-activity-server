@@ -68,6 +68,17 @@ public sealed class FeedController(ISender mediator) : ControllerBase
         return PostResult(await mediator.Send(command, ct));
     }
 
+    [HttpPut("posts/{id:guid}")]
+    [RequestSizeLimit((CreatePost.MaxImages + 1) * CreatePost.MaxImageBytes + 256 * 1024)]
+    public async Task<IActionResult> Edit(Guid id, [FromForm] PostInput input, [FromForm] int[] imageOrder,
+        [FromForm] bool removeCover, [FromForm] string version, [FromServices] CurrentUser user, CancellationToken ct)
+    {
+        var draft = new CreatePost(user.Id, input.Title, input.Preview, input.Content, input.BookIds,
+            input.Images, input.Cover);
+        var result = await mediator.Send(new EditPost(id, draft, imageOrder, removeCover, version), ct);
+        return result.HasValue ? PostResult(result.Value) : NotFound();
+    }
+
     [HttpPost("posts/validate-image")]
     [RequestSizeLimit(CreatePost.MaxImageBytes + 65536)]
     public async Task<IActionResult> ValidateImage(IFormFile image, CancellationToken ct) =>

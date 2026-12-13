@@ -13,6 +13,8 @@ public sealed record FeedItem(
         get; set;
     }
 
+    public string Version { get; set; }
+
     public string Preview
     {
         get; set;

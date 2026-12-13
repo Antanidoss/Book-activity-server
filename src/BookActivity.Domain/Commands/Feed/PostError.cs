@@ -11,5 +11,6 @@ public enum PostError
     Title = 4014,
     Preview = 4015,
     Books = 4016,
-    ImageProcessing = 4017
+    ImageProcessing = 4017,
+    StaleVersion = 4018
 }

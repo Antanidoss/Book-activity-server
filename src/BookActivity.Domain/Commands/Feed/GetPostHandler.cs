@@ -14,14 +14,16 @@ internal sealed class GetPostHandler(IDbContext db) : IRequestHandler<GetPost, F
 {
     public async Task<FeedItem> Handle(GetPost request, CancellationToken ct)
     {
-        var item = await db.Posts.AsNoTracking()
+        var snapshot = await db.Posts.AsNoTracking()
             .Where(p => p.Id == request.Id)
-            .Select(p => new FeedItem(FeedItemTypes.Post, p.Id, p.UserId, p.User.UserName, p.Content,
-                p.TimeOfCreation, null, null, false, false, null))
+            .Select(p => new { p.TimeOfUpdate, Item = new FeedItem(FeedItemTypes.Post, p.Id, p.UserId, p.User.UserName, p.Content,
+                p.TimeOfCreation, null, null, false, false, null) })
             .SingleOrDefaultAsync(ct);
-        if (item == null)
+        if (snapshot == null)
             return null;
+        var item = snapshot.Item;
         await FeedPresentation.PopulateAsync(db, new[] { item }, ct);
+        item.Version = EditPost.VersionOf(snapshot.TimeOfUpdate);
         return item;
     }
 }

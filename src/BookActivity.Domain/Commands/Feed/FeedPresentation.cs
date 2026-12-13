@@ -15,7 +15,7 @@ internal static class FeedPresentation
         var users = items.Select(i => i.UserId).Distinct().ToArray();
         var posts = items.Where(i => i.Type == "post").Select(i => i.Id).ToArray();
         var summaries = await db.Posts.AsNoTracking().Where(p => posts.Contains(p.Id))
-            .Select(p => new { p.Id, p.Title, p.Preview, HasCover = p.CoverContentType != null, ImageCount = p.Images.Count })
+            .Select(p => new { p.Id, p.Title, p.Preview, p.TimeOfUpdate, HasCover = p.CoverContentType != null, ImageCount = p.Images.Count })
             .ToDictionaryAsync(p => p.Id, ct);
         var itemIds = items.Select(i => i.Id).Distinct().ToArray();
         var viewCounts = await db.FeedViews.Where(v => itemIds.Contains(v.ItemId))
@@ -40,6 +40,7 @@ internal static class FeedPresentation
             if (item.Type == "post" && summaries.TryGetValue(item.Id, out var summary))
             {
                 item.CommentCount = commentCounts.GetValueOrDefault(item.Id);
+                item.Version = EditPost.VersionOf(summary.TimeOfUpdate);
                 item.Title = summary.Title;
                 item.Preview = summary.Preview;
                 item.HasCover = summary.HasCover;

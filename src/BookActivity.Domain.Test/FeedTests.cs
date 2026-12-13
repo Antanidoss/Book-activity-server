@@ -13,6 +13,35 @@ namespace BookActivity.Domain.Test;
 public class FeedTests : BaseTest
 {
     [Test]
+    public async Task OnlyAuthorCanEditAndReplaceBookMentionsWithoutReplacingPost()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var mediator = services.GetRequiredService<ISender>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var post = new Post { UserId = _currentUser.Id, Title = "Original", Content = "Old text" };
+            post.Images.Add(new PostImage { Position = 0, ContentType = "image/png", Data = [10, 20] });
+            db.Posts.Add(post);
+            await db.SaveChangesAsync();
+            var content = """[{"text":"Revised"},{"imageIndex":0}]""";
+            var draft = new CreatePost(_currentUser.Id, "Edited", "Excerpt", content, [book.Id]);
+            var edit = new EditPost(post.Id, draft, [0], false, (await mediator.Send(new GetPost(post.Id))).Version);
+            Assert.That(await mediator.Send(edit with { Draft = draft with { UserId = Guid.NewGuid() } }), Is.Null);
+            Assert.That(await mediator.Send(edit with { ImageOrder = [1] }), Is.EqualTo(PostError.InvalidContent));
+            Assert.That((await mediator.Send(new GetPost(post.Id))).Title, Is.EqualTo("Original"));
+            Assert.That(await mediator.Send(edit), Is.EqualTo(PostError.None));
+            var saved = await mediator.Send(new GetPost(post.Id));
+            Assert.That(saved.Title, Is.EqualTo("Edited"));
+            Assert.That(saved.Content, Is.EqualTo(content));
+            Assert.That(saved.Books.Select(b => b.Id), Is.EqualTo(new[] { book.Id }));
+            Assert.That((await db.PostImages.SingleAsync()).Data, Is.EqualTo(new byte[] { 10, 20 }));
+            Assert.That(await mediator.Send(edit), Is.EqualTo(PostError.StaleVersion));
+            Assert.That(await mediator.Send(edit with { Version = saved.Version, Draft = draft with { BookIds = [] } }), Is.EqualTo(PostError.None));
+            Assert.That((await mediator.Send(new GetPost(post.Id))).Books, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task PostsPreserveMultipleBooksAndShowCoversAndAuthorAvatar()
     {
         await WithServicesAsync(async (services, db) =>

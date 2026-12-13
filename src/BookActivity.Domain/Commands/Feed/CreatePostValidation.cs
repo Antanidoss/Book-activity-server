@@ -11,7 +11,9 @@ public sealed class CreatePostValidation : AbstractValidator<CreatePost>
     private const string TextProperty = "text";
     private const int MaxParts = 200;
 
-    public CreatePostValidation()
+    public CreatePostValidation() : this(null) { }
+
+    internal CreatePostValidation(int? imageCount)
     {
         RuleFor(request => request.Title).NotEmpty().MaximumLength(Post.MaxTitleLength)
             .Must(title => title == null || title.IndexOfAny(['\r', '\n', '\0']) < 0);
@@ -21,7 +23,7 @@ public sealed class CreatePostValidation : AbstractValidator<CreatePost>
             (images.Length <= CreatePost.MaxImages && images.All(image => image is { Length: > 0 and <= CreatePost.MaxImageBytes })));
         RuleFor(request => request.Cover).Must(cover => cover == null || cover.Length is > 0 and <= CreatePost.MaxImageBytes);
         RuleFor(request => request.Content).Must((post, content) => !string.IsNullOrWhiteSpace(content) &&
-            content.Length <= 30000 && ValidContent(content, post.Images?.Length ?? 0));
+            content.Length <= 30000 && ValidContent(content, imageCount ?? post.Images?.Length ?? 0));
     }
 
     private static bool ValidContent(string content, int illustrationCount)
