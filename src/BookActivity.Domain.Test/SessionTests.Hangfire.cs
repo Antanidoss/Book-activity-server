@@ -63,6 +63,15 @@ public partial class SessionTests
             response.EnsureSuccessStatusCode();
             var html = await response.Content.ReadAsStringAsync();
             Assert.That(html, Does.Contain("open-library-import"));
+            Assert.That(html, Does.Contain("/api/hangfire/css"));
+            Assert.That(html, Does.Contain("/api/hangfire/js"));
+            var cssPath = Regex.Match(html, @"/api/hangfire/css\d+").Value;
+            var scriptPath = Regex.Match(html, @"/api/hangfire/js\d+").Value;
+            using var css = await client.GetAsync(cssPath["/api".Length..]);
+            Assert.That(css.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(css.Content.Headers.ContentType.MediaType, Does.Contain("text/css"));
+            using var javascript = await client.GetAsync(scriptPath["/api".Length..]);
+            Assert.That(javascript.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var cookie = response.Headers.GetValues("Set-Cookie").Single(x => x.Contains("Antiforgery")).Split(';')[0];
             client.DefaultRequestHeaders.Remove("Cookie");
             client.DefaultRequestHeaders.Add("Cookie", session + "; " + cookie);
@@ -104,7 +113,11 @@ public partial class SessionTests
             Assert.That(state.LastSuccess, Is.EqualTo(plannedCompletion));
             Assert.That(state.IsManualCycle, Is.Null);
         }, host => host.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
-                new Dictionary<string, string> { ["OpenLibrary:Enabled"] = "true" }))
+                new Dictionary<string, string>
+                {
+                    ["OpenLibrary:Enabled"] = "true",
+                    ["OpenLibrary:DashboardPathBase"] = "/api"
+                }))
             .ConfigureServices(services => services.AddHttpClient("OpenLibrarySearch")
                 .ConfigurePrimaryHttpMessageHandler(() => handler.Object)));
     }

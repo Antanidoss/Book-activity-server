@@ -33,6 +33,16 @@ internal static class OpenLibraryJobs
 
         app.MapWhen(context => context.Request.Path.StartsWithSegments(DashboardPath), dashboard =>
         {
+            dashboard.Use(async (context, next) =>
+            {
+                var prefix = configuration["OpenLibrary:DashboardPathBase"];
+                if (!string.IsNullOrWhiteSpace(prefix))
+                {
+                    context.Request.PathBase = new PathString(prefix) + context.Request.PathBase;
+                }
+
+                await next(context);
+            });
             dashboard.UseAuthentication();
             dashboard.UseHangfireDashboard(DashboardPath, new DashboardOptions
             {
