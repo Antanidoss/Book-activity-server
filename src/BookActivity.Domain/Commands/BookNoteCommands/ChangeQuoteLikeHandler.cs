@@ -3,6 +3,8 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Events.NotificationsEvents;
+using System.Linq;
 using BookActivity.Domain.Models;
 using FluentValidation.Results;
 using MediatR;
@@ -28,6 +30,9 @@ internal sealed class ChangeQuoteLikeHandler(IDbContext db) : IRequestHandler<Ch
         if (request.Add && like == null)
         {
             db.BookNoteLikes.Add(new BookNoteLike(request.QuoteId, request.UserId));
+            var owner = await db.BookNotes.Where(n => n.Id == request.QuoteId)
+                .Select(n => n.ActiveBook.UserId).SingleAsync(cancellationToken);
+            await SocialNotifications.AddAsync(db, request.UserId, new[] { (owner, "quoteLike") }, null, null, null, cancellationToken);
             await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.LikedQuotes, cancellationToken);
         }
         else if (!request.Add && like != null)

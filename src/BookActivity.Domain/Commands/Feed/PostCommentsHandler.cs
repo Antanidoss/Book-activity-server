@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Events.NotificationsEvents;
 using BookActivity.Domain.Models;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -51,7 +52,18 @@ internal sealed class PostCommentsHandler(IDbContext db) :
             return false;
         }
 
-        db.PostComments.Add(new PostComment { PostId = request.PostId, UserId = request.UserId, ParentId = request.ParentId, Text = text });
+        var postOwner = await db.Posts.Where(p => p.Id == request.PostId).Select(p => p.UserId).SingleAsync(ct);
+        var recipients = new List<(Guid UserId, string Kind)>();
+        if (request.ParentId.HasValue)
+        {
+            var parentOwner = await db.PostComments.Where(c => c.Id == request.ParentId.Value)
+                .Select(c => c.UserId).SingleAsync(ct);
+            recipients.Add((parentOwner, "reply"));
+        }
+        recipients.Add((postOwner, "postComment"));
+        var comment = new PostComment { PostId = request.PostId, UserId = request.UserId, ParentId = request.ParentId, Text = text };
+        db.PostComments.Add(comment);
+        await SocialNotifications.AddAsync(db, request.UserId, recipients, text, request.PostId, comment.Id, ct);
         await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.Comments, ct);
         return true;
     }
@@ -70,6 +82,8 @@ internal sealed class PostCommentsHandler(IDbContext db) :
         if (request.Add && like == null)
         {
             db.PostCommentLikes.Add(new PostCommentLike { CommentId = request.CommentId, UserId = request.UserId });
+            var owner = await db.PostComments.Where(c => c.Id == request.CommentId).Select(c => c.UserId).SingleAsync(ct);
+            await SocialNotifications.AddAsync(db, request.UserId, new[] { (owner, "commentLike") }, null, request.PostId, request.CommentId, ct);
             await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.LikedComments, ct);
         }
         else if (!request.Add && like != null)
@@ -95,6 +109,8 @@ internal sealed class PostCommentsHandler(IDbContext db) :
         if (request.Add && like == null)
         {
             db.PostLikes.Add(new PostLike { PostId = request.PostId, UserId = request.UserId });
+            var owner = await db.Posts.Where(p => p.Id == request.PostId).Select(p => p.UserId).SingleAsync(ct);
+            await SocialNotifications.AddAsync(db, request.UserId, new[] { (owner, "postLike") }, null, request.PostId, null, ct);
             await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.LikedPosts, ct);
         }
         else if (!request.Add && like != null)
