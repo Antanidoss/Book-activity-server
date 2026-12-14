@@ -1195,6 +1195,7 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasOne("BookActivity.Domain.Models.BookNote", "BookNote")
                         .WithMany("Likes")
                         .HasForeignKey("BookNoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("BookActivity.Domain.Models.AppUser", "UserWhoLike")

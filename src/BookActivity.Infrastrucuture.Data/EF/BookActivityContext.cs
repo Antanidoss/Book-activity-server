@@ -216,6 +216,13 @@ namespace BookActivity.Infrastructure.Data.EF
                 ConstraintName: "IX_books_Title"
             };
 
+        public bool IsMissingBookSelection(DbUpdateException exception) =>
+            exception.InnerException is Npgsql.PostgresException
+            {
+                SqlState: Npgsql.PostgresErrorCodes.ForeignKeyViolation,
+                ConstraintName: "FK_book_author_authors_AuthorId" or "FK_book_category_categories_CategoryId"
+            };
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             builder.Entity<AchievementProfile>().HasKey(p => p.UserId);

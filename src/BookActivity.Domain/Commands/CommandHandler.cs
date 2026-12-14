@@ -45,6 +45,14 @@ namespace BookActivity.Domain.Commands
                     ErrorCode = BookCommand.DuplicateTitleErrorCode.ToString()
                 });
             }
+            catch (DbUpdateException exception) when (dbContext.IsMissingBookSelection(exception))
+            {
+                dbContext.ClearChangeTracker();
+                ValidationResult.Errors.Add(new ValidationFailure(string.Empty, "Select available authors and categories.")
+                {
+                    ErrorCode = BookCommand.MissingSelectionErrorCode.ToString()
+                });
+            }
 
             return ValidationResult;
         }

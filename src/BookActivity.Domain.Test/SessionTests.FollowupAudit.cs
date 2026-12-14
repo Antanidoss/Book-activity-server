@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using BookActivity.Common.Test;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
@@ -37,14 +39,11 @@ public partial class SessionTests
 
             var url = fromCatalog ? $"/book/remove?bookId={book.Id}" : $"/activeBook/remove?activeBookId={active.Id}";
             using var response = await client.DeleteAsync(url);
-            if (!response.IsSuccessStatusCode)
-            {
-                await db.BookNoteLikes.Where(l => l.BookNoteId == quote.Id).ExecuteDeleteAsync();
-                using var retry = await client.DeleteAsync(url);
-                Assert.That(retry.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            }
-
-            Assert.That(response.StatusCode, Is.AnyOf(HttpStatusCode.OK, HttpStatusCode.BadRequest, HttpStatusCode.Conflict));
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(await db.BookNoteLikes.AnyAsync(l => l.BookNoteId == quote.Id), Is.False);
+            Assert.That(await db.BookNotes.AnyAsync(n => n.Id == quote.Id), Is.False);
+            Assert.That(await db.ActiveBooks.AnyAsync(b => b.Id == active.Id), Is.False);
+            Assert.That(await db.Books.AnyAsync(b => b.Id == book.Id), Is.EqualTo(!fromCatalog));
         });
     }
 
@@ -59,7 +58,7 @@ public partial class SessionTests
             var author = await DbDataCreator.CreateAuthorAsync(db);
             var category = await DbDataCreator.CreateCategoryAsync(db);
 
-            async Task<HttpStatusCode> Create(string title, Guid authorId, Guid categoryId)
+            async Task<HttpResponseMessage> Create(string title, Guid authorId, Guid categoryId)
             {
                 using var form = new MultipartFormDataContent
                 {
@@ -69,15 +68,17 @@ public partial class SessionTests
                     { new StringContent(authorId.ToString()), "authorIds[0]" },
                     { new StringContent(categoryId.ToString()), "categoryIds[0]" }
                 };
-                using var response = await client.PostAsync("/book/add", form);
-                return response.StatusCode;
+                return await client.PostAsync("/book/add", form);
             }
 
-            Assert.That(await Create("Valid selection", author.Id, category.Id), Is.EqualTo(HttpStatusCode.OK));
-            var status = await Create("Stale selection", missingAuthor ? Guid.NewGuid() : author.Id,
+            using var control = await Create("Valid selection", author.Id, category.Id);
+            Assert.That(control.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using var response = await Create("Stale selection", missingAuthor ? Guid.NewGuid() : author.Id,
                 missingAuthor ? category.Id : Guid.NewGuid());
             Assert.That(await db.Books.AnyAsync(b => b.Title == "Stale selection"), Is.False);
-            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(error.GetProperty("errorCode").GetInt32(), Is.EqualTo(4019));
         });
     }
 }

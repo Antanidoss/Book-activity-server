@@ -39,13 +39,12 @@ public sealed record OpenLibrarySearchDocument(
         foreach (var (key, name) in AuthorKeys.Zip(AuthorNames))
         {
             var authorKey = "/authors/" + key;
-            var fullName = name?.Trim();
-            var separator = fullName?.LastIndexOf(' ') ?? -1;
-            if (!ValidKey(authorKey, @"/authors/OL[0-9]+A") || separator <= 0 || fullName!.Contains('\0'))
+            var parts = name?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (!ValidKey(authorKey, @"/authors/OL[0-9]+A") || parts is not { Length: >= 2 } || name!.Contains('\0'))
                 return [];
 
-            var firstName = fullName[..separator].TrimEnd();
-            var surname = fullName[(separator + 1)..];
+            var firstName = string.Join(" ", parts, 0, parts.Length - 1);
+            var surname = parts[^1];
             if (firstName.Length > Author.MaxNameLength || surname.Length > Author.MaxNameLength)
                 return [];
 

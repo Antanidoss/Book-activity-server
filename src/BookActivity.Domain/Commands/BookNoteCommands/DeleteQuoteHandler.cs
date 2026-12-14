@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Interfaces;
@@ -12,17 +13,14 @@ internal sealed class DeleteQuoteHandler(IDbContext db) : IRequestHandler<Delete
 {
     public async Task<ValidationResult> Handle(DeleteQuote request, CancellationToken cancellationToken)
     {
-        var quote = await db.BookNotes.Include(n => n.Likes)
-            .SingleOrDefaultAsync(n => n.Id == request.QuoteId && n.IsQuote &&
-                n.ActiveBook.UserId == request.UserId && request.UserId != Guid.Empty, cancellationToken);
-        if (quote == null)
+        var deleted = await db.BookNotes.Where(n => n.Id == request.QuoteId && n.IsQuote &&
+                n.ActiveBook.UserId == request.UserId && request.UserId != Guid.Empty)
+            .ExecuteDeleteAsync(cancellationToken);
+        if (deleted == 0)
         {
             return new(new[] { new ValidationFailure("", "Quote not found.") });
         }
 
-        db.BookNoteLikes.RemoveRange(quote.Likes);
-        db.BookNotes.Remove(quote);
-        await db.SaveChangesAsync(cancellationToken);
         return new();
     }
 }
