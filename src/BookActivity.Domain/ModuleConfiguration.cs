@@ -17,6 +17,7 @@ using BookActivity.Domain.Commands.AppUserCommands.FavoriteCategories;
 using BookActivity.Domain.Commands.ReaderNotes;
 using BookActivity.Domain.Commands.Feed;
 using BookActivity.Domain.Commands.ReaderPosition;
+using BookActivity.Domain.Commands.ReaderFiles;
 using BookActivity.Domain.Commands.BookCommands.AddBook;
 using BookActivity.Domain.Commands.BookCommands.RemoveBook;
 using BookActivity.Domain.Commands.BookCommands.UpdateBook;
@@ -91,6 +92,7 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<UpdateReaderNote, ReaderNoteResult>, ReaderNoteHandler>();
             services.AddScoped<IRequestHandler<DeleteReaderNote, ReaderNoteResult>, ReaderNoteHandler>();
             services.AddScoped<IRequestHandler<GetReaderPosition, ReaderPositionResult>, ReaderPositionHandler>();
+            services.AddScoped<IRequestHandler<UpdatePaperPage, ReaderFileResult>, UpdatePaperPageHandler>();
             services.AddScoped<IRequestHandler<UpdateReaderPosition, ReaderPositionResult>, ReaderPositionHandler>();
             services.AddScoped<IRequestHandler<AddActiveBookCommand, ValidationResult>, AddActiveBookCommandHandler>();
             services.AddScoped<IRequestHandler<RemoveActiveBookCommand, ValidationResult>,

@@ -8,5 +8,8 @@ public enum ApiErrorCode
     ExternalAccountNeedsLink = 1004,
     DuplicateNickname = 1005,
     InvalidNickname = 1006,
-    InvalidFeaturedAchievements = 4010
+    InvalidFeaturedAchievements = 4010,
+    InvalidPaperPages = 4101,
+    PaperBookConflict = 4102,
+    PaperBookNotFound = 4103
 }

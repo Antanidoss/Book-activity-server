@@ -27,8 +27,15 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook
 
             ActiveBook activeBook = new(request.BookId, request.UserId);
 
-            if (request.Completed)
+            activeBook.PaperPageCount = request.PaperPageCount;
+            if (request.PaperPageCount is int total)
+            {
+                activeBook.ReadingFraction = (double)request.StartingPage / total;
+            }
+            else if (request.Completed)
+            {
                 activeBook.ReadingFraction = 1;
+            }
 
             await _efContext.ActiveBooks.AddAsync(activeBook, cancellationToken);
 
@@ -41,7 +48,7 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook
 
             activeBook.AddDomainEvent(addActiveBookEvent);
 
-            if (request.Completed)
+            if (activeBook.ReadingFraction == 1)
                 return await Commit(_efContext, () => AchievementAwards.SaveActivityAsync(
                     _efContext, request.UserId, AchievementCatalog.Finished, cancellationToken));
 

@@ -67,6 +67,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<Guid>("BookId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("PaperPageCount")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("ProgressRestorePending")
                         .HasColumnType("boolean");
 

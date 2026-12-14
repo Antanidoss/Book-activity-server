@@ -39,13 +39,18 @@ public class AchievementTests : BaseTest
             {
                 var book = await DbDataCreator.CreateBookAsync(db, title: $"Book {i}", authorIds: [author.Id],
                     categoryIds: i == 0 ? [fantasy.Id] : [fantasy.Id, alias.Id]);
-                db.ActiveBooks.Add(new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = i < 5 ? 1 : 0.99 });
-                db.ActiveBooks.Add(new ActiveBook(book.Id, other.Id) { ReadingFraction = i < 4 ? 1 : 0 });
+                // Seed the historical schema exercised by this migration.
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO active_books ("Id", "BookId", "UserId", "ReadingFraction", "ProgressRestorePending",
+                        "TimeOfCreation", "TimeOfUpdate")
+                    VALUES ({Guid.NewGuid()}, {book.Id}, {_currentUser.Id}, {(i < 5 ? 1 : 0.99)}, false, now(), now()),
+                           ({Guid.NewGuid()}, {book.Id}, {other.Id}, {(i < 4 ? 1 : 0)}, false, now(), now())
+                    """);
             }
 
-            await db.SaveChangesAsync();
             var sender = services.GetRequiredService<ISender>();
             await migrator.MigrateAsync();
+            Assert.That(await db.ActiveBooks.CountAsync(book => book.PaperPageCount == null), Is.EqualTo(12));
             Assert.That(await db.AchievementProfiles.CountAsync(), Is.EqualTo(2));
             await db.ActiveBooks.ExecuteDeleteAsync();
             var mine = await sender.Send(new GetAchievements(_currentUser.Id));

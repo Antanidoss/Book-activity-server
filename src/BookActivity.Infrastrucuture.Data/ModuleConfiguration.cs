@@ -40,6 +40,7 @@ namespace BookActivity.Infrastructure.Data
             services.AddHostedService<Outbox.OutboxWorker>();
             services.AddScoped<IDbContext>(provider => provider.GetRequiredService<BookActivityContext>());
             services.AddScoped<IRequestHandler<CreateReaderBook, ReaderFileResult>, ReaderFileHandler>();
+            services.AddScoped<IRequestHandler<CreatePaperBook, ReaderFileResult>, ReaderFileHandler>();
             services.AddScoped<IRequestHandler<CreateCompletedBook, ReaderFileResult>, ReaderFileHandler>();
             services.AddScoped<IRequestHandler<UploadReaderFile, ReaderFileResult>, ReaderFileHandler>();
             services.AddScoped<IRequestHandler<DownloadReaderFile, ReaderFileResult>, ReaderFileHandler>();

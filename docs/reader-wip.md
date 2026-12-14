@@ -6,7 +6,7 @@ Reading position is stored per file and the farthest reading fraction per active
 
 For PDF files with a known page count, the server derives progress from the saved `page:N` position, validates its range and rejects a conflicting optional page number. EPUB progress remains supplied as a fraction.
 
-Reading an EPUB updates percentage progress only. Active books do not store page counts; a PDF's validated page count belongs to its file version.
+Reading an EPUB updates percentage progress only. A PDF's validated page count belongs to its file version. Paper books store the edition’s total page count on the active book. POST /api/reader/paper creates one with an optional starting page (zero by default). PUT /api/reader/paper/{activeBookId}/page accepts the owner's new whole page number up to that total. The starting page establishes a baseline. Later advances create progress events, and reaching the final page finishes the book.
 
 Attaching a PDF preserves the existing reading fraction without creating a reading event. A concurrent progress update makes the upload fail with a conflict so it can be retried with the latest progress.
 

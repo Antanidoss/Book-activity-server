@@ -10,6 +10,8 @@ namespace BookActivity.Domain.Models
         {
             get; set;
         }
+        public int? PaperPageCount { get; set; }
+
         public bool ProgressRestorePending
         {
             get; set;

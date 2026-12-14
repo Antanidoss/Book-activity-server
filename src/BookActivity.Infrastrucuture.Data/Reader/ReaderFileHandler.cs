@@ -16,6 +16,7 @@ namespace BookActivity.Infrastructure.Data.Reader;
 
 internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator) :
     IRequestHandler<CreateReaderBook, ReaderFileResult>, IRequestHandler<CreateCompletedBook, ReaderFileResult>,
+    IRequestHandler<CreatePaperBook, ReaderFileResult>,
     IRequestHandler<UploadReaderFile, ReaderFileResult>,
     IRequestHandler<DownloadReaderFile, ReaderFileResult>, IRequestHandler<DeleteReaderFile, ReaderFileResult>
 {
@@ -65,22 +66,47 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         return new(ReaderFileStatus.Ok, ActiveBookId: command.Id);
     }
 
-    public async Task<ReaderFileResult> Handle(CreateCompletedBook request, CancellationToken ct)
+    public Task<ReaderFileResult> Handle(CreateCompletedBook request, CancellationToken ct) =>
+        CreateWithoutFile(request.BookId, request.UserId, null, 0, ct);
+
+    public Task<ReaderFileResult> Handle(CreatePaperBook request, CancellationToken ct) =>
+        CreateWithoutFile(request.BookId, request.UserId, request.TotalPages, request.CurrentPage, ct);
+
+    private async Task<ReaderFileResult> CreateWithoutFile(Guid bookId, Guid userId, int? totalPages,
+        int currentPage, CancellationToken ct)
     {
-        if (!await db.Books.AnyAsync(book => book.Id == request.BookId, ct))
+        if (totalPages.HasValue && (totalPages <= 0 || currentPage < 0 || currentPage > totalPages))
+        {
+            return new(ReaderFileStatus.Invalid);
+        }
+
+        if (!await db.Books.AnyAsync(book => book.Id == bookId, ct))
             return new(ReaderFileStatus.NotFound);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.AcquireLockAsync($"reader-create:{request.UserId}:{request.BookId}", ct);
-        var existing = await db.ActiveBooks.AsNoTracking().Where(book => book.UserId == request.UserId
-            && book.BookId == request.BookId)
-            .Select(book => new { book.Id, book.ReadingFraction }).FirstOrDefaultAsync(ct);
+        await db.AcquireLockAsync($"reader-create:{userId}:{bookId}", ct);
+        var existing = await db.ActiveBooks.AsNoTracking().Where(book => book.UserId == userId
+            && book.BookId == bookId)
+            .Select(book => new { book.Id, book.ReadingFraction, book.PaperPageCount }).FirstOrDefaultAsync(ct);
         if (existing != null)
-            return existing.ReadingFraction >= 1
+        {
+            var sameBook = totalPages.HasValue
+                ? existing.PaperPageCount == totalPages &&
+                    existing.ReadingFraction >= (double)currentPage / totalPages.Value
+                : existing.ReadingFraction >= 1;
+            return sameBook
                 ? new(ReaderFileStatus.Ok, ActiveBookId: existing.Id)
                 : new(ReaderFileStatus.Conflict, "The book is already active.");
+        }
 
-        var command = new AddActiveBookCommand { BookId = request.BookId, UserId = request.UserId, Completed = true };
+        var command = new AddActiveBookCommand
+        {
+            BookId = bookId,
+            UserId = userId,
+            Completed = !totalPages.HasValue,
+            PaperPageCount = totalPages,
+            StartingPage = currentPage
+        };
         var result = await mediator.SendCommandAsync(command, ct);
         if (!result.IsValid)
             return new(ReaderFileStatus.Invalid, Errors: result.Errors.Select(error => error.ErrorMessage).ToArray());
@@ -96,9 +122,14 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         CancellationToken ct)
     {
         var activeBook = await db.ActiveBooks.AsNoTracking().Where(b => b.Id == activeBookId && b.UserId == userId)
-            .Select(b => new { b.ReadingFraction }).SingleOrDefaultAsync(ct);
+            .Select(b => new { b.ReadingFraction, b.PaperPageCount }).SingleOrDefaultAsync(ct);
         if (activeBook == null)
             return new(ReaderFileStatus.NotFound);
+        if (activeBook.PaperPageCount.HasValue)
+        {
+            return new(ReaderFileStatus.Conflict);
+        }
+
         var validation = new ReaderUploadValidation().Validate((file, true));
         if (!validation.IsValid)
             return new(ReaderFileStatus.Invalid, validation.Errors[0].ErrorMessage);
