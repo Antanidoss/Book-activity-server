@@ -22,7 +22,7 @@ public class BookOpinionQueryTests : BaseTest
             await db.SaveChangesAsync();
             var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
 
-            foreach (var search in new[] { "Alice", "Lind", "Alice Lind" })
+            foreach (var search in new[] { "Alice", "Lind", "Alice Lind", " ALICE lind " })
             {
                 var result = await executor.ExecuteAsync($"{{ users(name: \"{search}\") {{ items {{ id }} }} }}");
                 using var json = JsonDocument.Parse(result.ToJson());

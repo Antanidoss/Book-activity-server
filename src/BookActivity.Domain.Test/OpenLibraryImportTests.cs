@@ -17,6 +17,7 @@ public class OpenLibraryImportTests : BaseTest
             var title = new string('Я', Book.MaxTitleLength);
             var control = Document(1, title).ToBook();
             Assert.That(control?.Title, Is.EqualTo(title));
+            Assert.That(Document(3, $" {title}Я ").ToBook(), Is.Null);
             var padded = Document(2, $" {title} ").ToBook();
             var (added, _) = await OpenLibraryCatalogImporter.ImportPageAsync(db, [padded], [1], 1, default);
             await db.SaveChangesAsync();

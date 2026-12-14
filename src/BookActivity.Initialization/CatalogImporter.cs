@@ -25,7 +25,7 @@ public sealed class CatalogImporter
 
         foreach (var category in categories)
             ValidateText(category.Title, 100, $"Category {category.Id}: title");
-        ValidateUnique(categories.Select(c => c.Title), "category title");
+        ValidateUnique(categories.Select(c => c.Title), "category title", StringComparer.OrdinalIgnoreCase);
 
         var coverPaths = new Dictionary<Guid, string>();
         foreach (var book in books)
@@ -47,6 +47,9 @@ public sealed class CatalogImporter
 
         ValidateUnique(books.Select(b => b.Title), "book title");
 
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        await context.AcquireLockAsync(Category.CreationLock);
+
         // Read metadata only: existing cover bytes can be much larger than the catalog itself.
         var existingAuthors = await context.Authors.AsNoTracking().Select(a => new { a.Id, a.FirstName, a.Surname })
             .ToListAsync();
@@ -57,7 +60,7 @@ public sealed class CatalogImporter
         var knownCategories = existingCategories.Select(c => c.Id).ToHashSet();
         var knownBooks = existingBooks.Select(b => b.Id).ToHashSet();
         var authorNames = existingAuthors.ToLookup(a => (a.FirstName, a.Surname));
-        var categoryNames = existingCategories.ToLookup(c => c.Title);
+        var categoryNames = existingCategories.ToLookup(c => c.Title, StringComparer.OrdinalIgnoreCase);
         var bookNames = existingBooks.ToLookup(b => b.Title);
 
         foreach (var author in authors.Where(a => !knownAuthors.Contains(a.Id)))
@@ -69,7 +72,6 @@ public sealed class CatalogImporter
         foreach (var book in books.Where(b => !knownBooks.Contains(b.Id)))
             RejectCollision($"Book '{book.Title}'", book.Id, bookNames[book.Title].Select(b => b.Id));
 
-        await using var transaction = await context.Database.BeginTransactionAsync();
         context.Authors.AddRange(authors.Where(a => !knownAuthors.Contains(a.Id))
             .Select(a => new Author(a.FirstName, a.Surname) { Id = a.Id }));
         context.Categories.AddRange(categories.Where(c => !knownCategories.Contains(c.Id))
@@ -135,9 +137,9 @@ public sealed class CatalogImporter
             throw new InvalidDataException($"Book {bookId}: {field} must contain unique IDs defined in the catalog.");
     }
 
-    private static void ValidateUnique<T>(IEnumerable<T> values, string field)
+    private static void ValidateUnique<T>(IEnumerable<T> values, string field, IEqualityComparer<T>? comparer = null)
     {
-        var seen = new HashSet<T>();
+        var seen = new HashSet<T>(comparer);
         foreach (var value in values)
             if (!seen.Add(value))
                 throw new InvalidDataException($"Duplicate {field}: {value}");

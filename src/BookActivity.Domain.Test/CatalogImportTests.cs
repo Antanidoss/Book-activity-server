@@ -107,6 +107,7 @@ public class CatalogImportTests : BaseTest
 
     [TestCase("reference")]
     [TestCase("duplicate")]
+    [TestCase("category-case")]
     [TestCase("missing")]
     [TestCase("empty")]
     [TestCase("path")]
@@ -121,6 +122,10 @@ public class CatalogImportTests : BaseTest
                 break;
             case "duplicate":
                 Write("books.json", new[] { Book(_bookId, "Book"), Book(_bookId, "Other") });
+                break;
+            case "category-case":
+                Write("categories.json", new[] { new { id = _categoryId, title = "Fiction" },
+                    new { id = Guid.NewGuid(), title = "FICTION" } });
                 break;
             case "missing":
                 Write("books.json", new[] { Book(_bookId, "Book", "missing.jpg") });
