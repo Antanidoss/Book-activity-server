@@ -31,6 +31,7 @@ public class CatalogBookSearchTests : BaseTest
                 ("9780306406158", 0, null),
                 ("uRsU", 1, first.Title),
                 ("gUiN", 1, first.Title),
+                ("Ursula Le Guin", 1, first.Title),
                 ("tHiRd", 1, third.Title),
                 ("EDITION", 3, first.Title)
             })

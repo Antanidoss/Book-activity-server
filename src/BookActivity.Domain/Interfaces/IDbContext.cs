@@ -72,6 +72,11 @@ namespace BookActivity.Domain.Interfaces
         {
             get; set;
         }
+        DbSet<BookRequest> BookRequests
+        {
+            get;
+        }
+
         DbSet<Book> Books
         {
             get; set;

@@ -74,6 +74,11 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             get; set;
         }
+        public DbSet<BookRequest> BookRequests
+        {
+            get; set;
+        }
+
         public DbSet<Book> Books
         {
             get; set;
@@ -211,6 +216,13 @@ namespace BookActivity.Infrastructure.Data.EF
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            var requests = builder.Entity<BookRequest>();
+            requests.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+            requests.Property(r => r.Title).HasMaxLength(Book.MaxTitleLength);
+            requests.Property(r => r.Author).HasMaxLength(BookRequest.MaxAuthorLength);
+            requests.Property(r => r.Isbn).HasMaxLength(17);
+            requests.HasIndex(r => new { r.SubmittedAt, r.Id });
+
             builder.Entity<AchievementProfile>().HasKey(p => p.UserId);
             builder.Entity<AchievementProfile>().HasOne<AppUser>().WithOne().HasForeignKey<AchievementProfile>(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade);

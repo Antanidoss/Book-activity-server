@@ -1,4 +1,7 @@
 ﻿using System;
+using System.Linq;
+using BookActivity.Domain.Events.BookEvents;
+using BookActivity.Domain.Models;
 
 namespace BookActivity.Domain.Commands.BookCommands.AddBook
 {
@@ -14,6 +17,18 @@ namespace BookActivity.Domain.Commands.BookCommands.AddBook
             AuthorIds = authorIds;
             CategoryIds = categoryIds;
             ImageData = imageData;
+        }
+
+        internal Book CreateBook()
+        {
+            var authors = AuthorIds.Select(id => new BookAuthor(id));
+            var categories = CategoryIds.Select(id => new BookCategory(id)).ToArray();
+            var book = new Book(Title, Description, ImageData, authors, categories)
+            {
+                Isbn = string.IsNullOrWhiteSpace(Isbn) ? null : Isbn.Trim()
+            };
+            book.AddDomainEvent(new AddBookEvent(book.Id, book.Title, book.Description, AuthorIds));
+            return book;
         }
 
         public override bool IsValid()

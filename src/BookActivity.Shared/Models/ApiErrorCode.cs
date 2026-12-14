@@ -11,5 +11,10 @@ public enum ApiErrorCode
     InvalidFeaturedAchievements = 4010,
     InvalidPaperPages = 4101,
     PaperBookConflict = 4102,
-    PaperBookNotFound = 4103
+    PaperBookNotFound = 4103,
+    InvalidBookRequest = 4020,
+    BookRequestClosed = 4021,
+    RequestedBookMissing = 4022,
+    InvalidRequestedBook = 4023,
+    RequestedTitleAlreadyExists = 4024
 }

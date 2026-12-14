@@ -1,9 +1,6 @@
-using BookActivity.Domain.Events.BookEvents;
 using BookActivity.Domain.Interfaces;
-using BookActivity.Domain.Models;
 using FluentValidation.Results;
 using MediatR;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -24,14 +21,7 @@ namespace BookActivity.Domain.Commands.BookCommands.AddBook
             if (!request.IsValid())
                 return request.ValidationResult;
 
-            var bookAuthors = request.AuthorIds.Select(a => new BookAuthor(a));
-            var bookCategories = request.CategoryIds.Select(c => new BookCategory(c)).ToArray();
-            Book newBook = new(request.Title, request.Description, request.ImageData, bookAuthors, bookCategories);
-
-            newBook.Isbn = string.IsNullOrWhiteSpace(request.Isbn) ? null : request.Isbn.Trim();
-
-            newBook.AddDomainEvent(new AddBookEvent(newBook.Id, newBook.Title, newBook.Description, request.AuthorIds));
-            await _efContext.Books.AddAsync(newBook);
+            await _efContext.Books.AddAsync(request.CreateBook(), cancellationToken);
 
             return await Commit(_efContext);
         }

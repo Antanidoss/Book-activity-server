@@ -19,6 +19,7 @@ using BookActivity.Domain.Commands.Feed;
 using BookActivity.Domain.Commands.ReaderPosition;
 using BookActivity.Domain.Commands.ReaderFiles;
 using BookActivity.Domain.Commands.BookCommands.AddBook;
+using BookActivity.Domain.Commands.BookRequests;
 using BookActivity.Domain.Commands.BookCommands.RemoveBook;
 using BookActivity.Domain.Commands.BookCommands.UpdateBook;
 using BookActivity.Domain.Commands.BookNoteCommands.AddBookNote;
@@ -66,6 +67,9 @@ namespace BookActivity.Domain
 
         private void ConfigureCommandHandlers(IServiceCollection services)
         {
+            services.AddScoped<IRequestHandler<SubmitBookRequest, bool>, BookRequestHandler>();
+            services.AddScoped<IRequestHandler<PendingBookRequests, BookRequest[]>, BookRequestHandler>();
+            services.AddScoped<IRequestHandler<ResolveBookRequest, ApiErrorCode?>, BookRequestHandler>();
             services.AddScoped<IRequestHandler<GetAchievements, ProfileAchievements>, AchievementsHandler>();
             services.AddScoped<IRequestHandler<SetFeaturedAchievements, ProfileAchievements>, AchievementsHandler>();
             services.AddScoped<IRequestHandler<SetWantedBook, bool>, SetWantedBookHandler>();

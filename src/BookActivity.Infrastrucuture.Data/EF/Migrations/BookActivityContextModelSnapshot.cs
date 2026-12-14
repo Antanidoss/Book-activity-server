@@ -482,6 +482,39 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.ToTable("book_opinion_likes");
                 });
 
+            modelBuilder.Entity("BookActivity.Domain.Models.BookRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Author")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Isbn")
+                        .HasMaxLength(17)
+                        .HasColumnType("character varying(17)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("SubmittedAt", "Id");
+
+                    b.ToTable("book_requests");
+                });
+
             modelBuilder.Entity("BookActivity.Domain.Models.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1259,6 +1292,15 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Navigation("BookOpinion");
 
                     b.Navigation("UserWhoLike");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.BookRequest", b =>
+                {
+                    b.HasOne("BookActivity.Domain.Models.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BookActivity.Domain.Models.FeedDelivery", b =>
