@@ -18,6 +18,46 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryWorkerTests : BaseTest
 {
+    [Test, Category("FeedTranslationAudit")]
+    public async Task TranslationPreservesConfiguredContactAlongsideLanguageAndText()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            const string original = "A book about the sea.";
+            const string translation = "Книга о море.";
+            const string contact = "catalog@example.test";
+            Uri translationRequest = null;
+            var api = new SearchHandler((_, offset) => Page([OpenLibraryImportTests.Document(1, "Море")], offset, 1),
+                _ => new(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new[] { new { key = "/works/OL1W", description = original } })
+                },
+                request =>
+                {
+                    translationRequest = request.RequestUri;
+                    var query = QueryHelpers.ParseQuery(translationRequest.Query);
+                    if (query["de"] != contact || query["langpair"] != "autodetect|ru" || query["q"] != original)
+                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
+
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(new { responseStatus = 200, responseData = new { translatedText = translation } })
+                    });
+                });
+            var worker = Worker(services, api, translationUrl: "https://translator.test/get?de=catalog%40example.test",
+                provider: "MyMemory");
+            await worker.RunAsync(default);
+            await db.OpenLibraryRecords.ExecuteUpdateAsync(set =>
+                set.SetProperty(record => record.LastCheckedAt, DateTime.UtcNow.AddDays(-2)));
+            await worker.RunAsync(default);
+
+            Assert.That(translationRequest, Is.Not.Null);
+            var saved = await db.Books.AsNoTracking().SingleAsync();
+            Assert.That(saved.Description, Is.EqualTo(translation), translationRequest.Query);
+        });
+    }
+
     [Test, Category("CatalogFeedAudit")]
     public async Task SecondWorkerHonorsDailyTranslationQuotaPause()
     {

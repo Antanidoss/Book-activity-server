@@ -12,6 +12,31 @@ namespace BookActivity.Domain.Test;
 
 public class FeedTests : BaseTest
 {
+    [Test, Category("FeedTranslationAudit")]
+    public async Task ReviewKeepsItsOwnBookWhenAPostHasTheSameId()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var reviewed = await DbDataCreator.CreateBookAsync(db, title: "Reviewed", authorIds: [], categoryIds: []);
+            var mentioned = await DbDataCreator.CreateBookAsync(db, title: "Mentioned", authorIds: [], categoryIds: []);
+            var review = new BookOpinion(4, "Review", _currentUser.Id, reviewed.Id);
+            var post = new Post
+            {
+                Id = review.Id,
+                UserId = _currentUser.Id,
+                Content = "[{\"text\":\"Another book\"}]",
+                Books = [new PostBook { BookId = mentioned.Id }]
+            };
+            db.BookOpinions.Add(review);
+            db.Posts.Add(post);
+            await db.SaveChangesAsync();
+
+            var feed = await services.GetRequiredService<ISender>().Send(new GetGuestFeed(null, null, null));
+            Assert.That(feed.Single(i => i.Type == "post").Books.Select(b => b.Id), Is.EqualTo(new[] { mentioned.Id }));
+            Assert.That(feed.Single(i => i.Type == "review").Books.Select(b => b.Id), Is.EqualTo(new[] { reviewed.Id }));
+        });
+    }
+
     [Test]
     public async Task PostsPreserveMultipleBooksAndShowCoversAndAuthorAvatar()
     {
