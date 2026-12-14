@@ -18,6 +18,39 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryWorkerTests : BaseTest
 {
+    [Test, Category("CatalogFeedAudit")]
+    public async Task SecondWorkerHonorsDailyTranslationQuotaPause()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var attempts = 0;
+            var api = new SearchHandler((_, offset) => Page([OpenLibraryImportTests.Document(1, "Книга")], offset, 1),
+                _ => new(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new[] { new { key = "/works/OL1W", description = "An English description." } })
+                },
+                _ =>
+                {
+                    attempts++;
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+                });
+            OpenLibraryWorker Replica() => Worker(services, api, translationUrl: "https://translator.test/get", provider: "MyMemory");
+            var first = Replica();
+            var second = Replica();
+            await first.RunAsync(default);
+            Assert.That(attempts, Is.Zero);
+            await db.OpenLibraryRecords.ExecuteUpdateAsync(set =>
+                set.SetProperty(r => r.LastCheckedAt, DateTime.UtcNow.AddDays(-2)));
+            await first.RunAsync(default);
+            Assert.That(attempts, Is.EqualTo(1));
+            await first.RunAsync(default);
+            Assert.That(attempts, Is.EqualTo(1));
+            await second.RunAsync(default);
+            Assert.That(attempts, Is.EqualTo(1), "The other replica must share the active quota pause.");
+        });
+    }
+
     [Test]
     public async Task PrefersRussianEditionDescriptionAndFallsBackToRussianWorkText()
     {
