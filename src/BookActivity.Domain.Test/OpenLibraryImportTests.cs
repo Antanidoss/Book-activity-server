@@ -8,6 +8,23 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryImportTests : BaseTest
 {
+    [Test, Category("ReaderCatalogSearchAudit")]
+    public async Task TrimsEditionTitleBeforeCheckingTheCatalogLengthLimit()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var title = new string('Я', Book.MaxTitleLength);
+            var control = Document(1, title).ToBook();
+            Assert.That(control?.Title, Is.EqualTo(title));
+            var padded = Document(2, $" {title} ").ToBook();
+            var (added, _) = await OpenLibraryCatalogImporter.ImportPageAsync(db, [padded], [1], 1, default);
+            await db.SaveChangesAsync();
+            Assert.That(added, Is.EqualTo(1));
+            Assert.That(await db.Books.Select(b => b.Title).SingleAsync(), Is.EqualTo(title));
+        });
+    }
+
     [Test, Category("FollowupAudit")]
     public async Task ImportsRussianAuthorNameSeparatedByNonBreakingSpace()
     {

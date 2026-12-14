@@ -11,6 +11,29 @@ namespace BookActivity.Domain.Test;
 
 public class BookOpinionQueryTests : BaseTest
 {
+    [Test, Category("ReaderCatalogSearchAudit")]
+    public async Task ReadersCanBeFoundByTheFullNameShownOnTheirProfile()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var reader = db.Users.Single(u => u.Id == _currentUser.Id);
+            reader.FirstName = "Alice";
+            reader.LastName = "Lind";
+            await db.SaveChangesAsync();
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+
+            foreach (var search in new[] { "Alice", "Lind", "Alice Lind" })
+            {
+                var result = await executor.ExecuteAsync($"{{ users(name: \"{search}\") {{ items {{ id }} }} }}");
+                using var json = JsonDocument.Parse(result.ToJson());
+                Assert.That(json.RootElement.TryGetProperty("errors", out _), Is.False, result.ToJson());
+                var ids = json.RootElement.GetProperty("data").GetProperty("users").GetProperty("items")
+                    .EnumerateArray().Select(item => item.GetProperty("id").GetGuid());
+                Assert.That(ids, Does.Contain(reader.Id), search);
+            }
+        });
+    }
+
     [Test]
     public async Task ReadersCanBeFilteredByNameAndCompletedBookBeforePaging()
     {
