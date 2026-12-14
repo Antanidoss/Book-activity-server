@@ -18,6 +18,39 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryWorkerTests : BaseTest
 {
+    [Test, Category("ImportReaderAudit")]
+    public async Task DuplicateSearchResultDoesNotBlockMissingDescriptionBackfill()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var one = OpenLibraryImportTests.Document(1, "Первая");
+            var two = OpenLibraryImportTests.Document(2, "Вторая");
+            var three = OpenLibraryImportTests.Document(3, "Третья");
+            var refreshing = false;
+            var api = new SearchHandler((_, offset) => refreshing
+                    ? Page([one, one, three], offset, 3)
+                    : Page([one, two, three], offset, 3),
+                _ => new(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(refreshing
+                        ? new[] { new { key = "/works/OL1W", description = "Первая аннотация." },
+                            new { key = "/works/OL3W", description = "Третья аннотация." } }
+                        : [])
+                });
+            var worker = Worker(services, api, limit: 3, provider: "MyMemory");
+            await worker.RunAsync(default);
+            Assert.That(await db.Books.CountAsync(b => b.Description == OpenLibraryCatalogImporter.MissingDescription), Is.EqualTo(3));
+            await db.OpenLibraryRecords.ExecuteUpdateAsync(set =>
+                set.SetProperty(record => record.LastCheckedAt, DateTime.UtcNow.AddDays(-2)));
+            refreshing = true;
+            await worker.RunAsync(default);
+            Assert.That(await db.Books.Where(b => b.Title == "Третья").Select(b => b.Description).SingleAsync(),
+                Is.EqualTo("Третья аннотация."));
+            Assert.That(await db.Books.CountAsync(), Is.EqualTo(3));
+        });
+    }
+
     [Test, Category("FeedTranslationAudit")]
     public async Task TranslationPreservesConfiguredContactAlongsideLanguageAndText()
     {

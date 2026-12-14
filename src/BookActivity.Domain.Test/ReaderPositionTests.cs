@@ -15,6 +15,32 @@ namespace BookActivity.Domain.Test;
 
 public class ReaderPositionTests : BaseTest
 {
+    [Test, Category("ImportReaderAudit")]
+    public async Task AdvancingReadingProgressUpdatesTheActiveBooksModificationTime()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var yesterday = DateTime.UtcNow.Date.AddDays(-1);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { TimeOfCreation = yesterday, TimeOfUpdate = yesterday };
+            var file = new ReaderFile
+            {
+                ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(),
+                PositionVersion = Guid.NewGuid(), FileName = "book.pdf", PageCount = 10, Content = [1]
+            };
+            db.ReaderFiles.Add(file);
+            await db.SaveChangesAsync();
+
+            var reader = new ReaderPositionController(services.GetRequiredService<ISender>(), _currentUser);
+            var input = new PositionUpdate(file.Version, file.PositionVersion, "page:5", .5, 5);
+            Assert.That(await reader.Put(active.Id, input, default), Is.InstanceOf<OkObjectResult>());
+            var saved = await db.ActiveBooks.AsNoTracking().SingleAsync(b => b.Id == active.Id);
+            Assert.That(saved.ReadingFraction, Is.EqualTo(.5));
+            Assert.That(saved.TimeOfCreation, Is.EqualTo(yesterday));
+            Assert.That(saved.TimeOfUpdate, Is.GreaterThan(yesterday));
+        });
+    }
+
     [TestCase(50)]
     [TestCase(null)]
     public async Task PdfProgressUsesPageRatherThanClientFraction(int? page)

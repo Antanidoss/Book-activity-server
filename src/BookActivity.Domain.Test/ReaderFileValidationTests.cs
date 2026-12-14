@@ -6,6 +6,51 @@ namespace BookActivity.Domain.Test;
 
 public class ReaderFileValidationTests
 {
+    [Test, Category("ImportReaderAudit")]
+    public void EpubResolvesChaptersRelativeToAPackageInADirectoryContainingAHash()
+    {
+        byte[] BookIn(string directory)
+        {
+            using var output = new MemoryStream();
+            using (var zip = new ZipArchive(output, ZipArchiveMode.Create, true))
+            {
+                void Add(string path, string text)
+                {
+                    using var writer = new StreamWriter(zip.CreateEntry(path, CompressionLevel.NoCompression).Open(), new UTF8Encoding(false));
+                    writer.Write(text);
+                }
+
+                Add("mimetype", "application/epub+zip");
+                Add("META-INF/container.xml", $"""
+                    <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                      <rootfiles><rootfile full-path="{Uri.EscapeDataString(directory)}/book.opf" media-type="application/oebps-package+xml"/></rootfiles>
+                    </container>
+                    """);
+                Add($"{directory}/book.opf", """
+                    <package version="3.0" unique-identifier="id" xmlns="http://www.idpf.org/2007/opf">
+                      <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                        <dc:identifier id="id">urn:example:volume</dc:identifier><dc:title>Volume two</dc:title>
+                        <dc:language>en</dc:language><meta property="dcterms:modified">2026-01-01T00:00:00Z</meta>
+                      </metadata>
+                      <manifest><item id="chapter" properties="nav" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest>
+                      <spine><itemref idref="chapter"/></spine>
+                    </package>
+                    """);
+                Add($"{directory}/chapter.xhtml", """
+                    <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+                      <head><title>Volume two</title></head>
+                      <body><nav epub:type="toc"><ol><li><a href="#chapter">Chapter</a></li></ol></nav><p id="chapter">Text.</p></body>
+                    </html>
+                    """);
+            }
+
+            return output.ToArray();
+        }
+
+        Assert.That(ReaderFileValidation.IsSupported("book.epub", BookIn("Volume2")), Is.True);
+        Assert.That(ReaderFileValidation.IsSupported("book.epub", BookIn("Volume#2")), Is.True);
+    }
+
     [Test]
     public void PdfRequiresPdfHeaderAndMatchingExtension()
     {
