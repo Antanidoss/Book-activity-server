@@ -16,7 +16,10 @@ public sealed class PaperBooksController(ISender mediator, CurrentUser currentUs
     {
         var result = await mediator.Send(new CreatePaperBook(input.BookId, currentUser.Id, input.TotalPages,
             input.CurrentPage), ct);
-        return result.Status == ReaderFileStatus.Ok ? Ok(new { result.ActiveBookId }) : Error(result.Status);
+        return result.Status == ReaderFileStatus.Ok ? Ok(new
+        {
+            result.ActiveBookId
+        }) : Error(result.Status);
     }
 
     [HttpPut("{activeBookId:guid}/page")]

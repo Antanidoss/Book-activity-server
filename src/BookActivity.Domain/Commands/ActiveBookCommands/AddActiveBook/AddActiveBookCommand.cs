@@ -2,9 +2,15 @@
 {
     public class AddActiveBookCommand : ActiveBookCommand
     {
-        public int? PaperPageCount { get; init; }
+        public int? PaperPageCount
+        {
+            get; init;
+        }
 
-        public int StartingPage { get; init; }
+        public int StartingPage
+        {
+            get; init;
+        }
 
         public bool Completed
         {
