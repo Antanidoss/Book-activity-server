@@ -209,6 +209,13 @@ namespace BookActivity.Infrastructure.Data.EF
             ChangeTracker.Clear();
         }
 
+        public bool IsBookTitleConflict(DbUpdateException exception) =>
+            exception.InnerException is Npgsql.PostgresException
+            {
+                SqlState: Npgsql.PostgresErrorCodes.UniqueViolation,
+                ConstraintName: "IX_books_Title"
+            };
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             builder.Entity<AchievementProfile>().HasKey(p => p.UserId);

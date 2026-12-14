@@ -6,6 +6,8 @@ namespace BookActivity.Domain.Commands.BookCommands
 {
     public abstract class BookCommand : Command
     {
+        public const int DuplicateTitleErrorCode = 4018;
+
         public Guid BookId
         {
             get; set;

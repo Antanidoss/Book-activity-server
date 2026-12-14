@@ -40,6 +40,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                 f.PositionVersion,
                 f.FileName,
                 f.PageCount,
+                f.FarthestPageRead,
                 f.ActiveBook.ReadingFraction,
                 f.ActiveBook.ProgressRestorePending,
                 f.ActiveBook.BookId
@@ -64,6 +65,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
         }
 
         var positionVersion = Guid.NewGuid();
+        var farthestPageRead = Math.Max(pages, file.FarthestPageRead);
         try
         {
             var updated = await db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId
@@ -71,6 +73,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                 f.Version == update.FileVersion && f.PositionVersion == update.PositionVersion &&
                 f.PageCount == file.PageCount)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(f => f.Position, update.Position)
+                    .SetProperty(f => f.FarthestPageRead, farthestPageRead)
                     .SetProperty(f => f.PositionVersion, positionVersion), ct);
             if (updated != 1)
                 return new(ReaderPositionStatus.Conflict);

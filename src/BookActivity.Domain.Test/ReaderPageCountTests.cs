@@ -127,6 +127,63 @@ public class ReaderPageCountTests : BaseTest
         });
     }
 
+    [Test, Category("BackendLogicAudit")]
+    public async Task ReplacingPdfTwiceWithoutReadingKeepsRestoredPage()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var sender = services.GetRequiredService<MediatR.ISender>();
+            var files = new ReaderFileController(sender, _currentUser);
+            var positions = new ReaderPositionController(sender, _currentUser);
+            Assert.That(await files.Create(book.Id, Pdf(4), default), Is.InstanceOf<OkObjectResult>());
+            var file = await db.ReaderFiles.AsNoTracking().SingleAsync();
+            var activeId = file.ActiveBookId;
+            var update = new PositionUpdate(file.Version, file.PositionVersion, "page:2", .5);
+            Assert.That(await positions.Put(activeId, update, default), Is.InstanceOf<OkObjectResult>());
+
+            Assert.That(await files.Upload(activeId, Pdf(10), default), Is.InstanceOf<OkObjectResult>());
+            Assert.That(await db.ReaderFiles.Select(f => f.Position).SingleAsync(), Is.EqualTo("page:2"));
+            Assert.That(await files.Upload(activeId, Pdf(10), default), Is.InstanceOf<OkObjectResult>());
+
+            Assert.That(await db.ReaderFiles.Select(f => f.Position).SingleAsync(), Is.EqualTo("page:2"));
+            var replacement = await db.ReaderFiles.AsNoTracking().SingleAsync();
+            var backwards = new PositionUpdate(replacement.Version, replacement.PositionVersion, "page:1", .1);
+            Assert.That(await positions.Put(activeId, backwards, default), Is.InstanceOf<OkObjectResult>());
+            Assert.That(await files.Upload(activeId, Pdf(1), default), Is.InstanceOf<ConflictObjectResult>());
+            Assert.That(await files.Upload(activeId, Pdf(2), default), Is.InstanceOf<OkObjectResult>());
+            Assert.That(await db.ReaderFiles.Select(f => f.Position).SingleAsync(), Is.EqualTo("page:1"));
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(1));
+        });
+    }
+
+    [TestCase(.75, "page:2", 6)]
+    [TestCase(.25, "page:6", 6)]
+    public async Task MigrationPreservesLegacyPdfProgress(double fraction, string position, int expected)
+    {
+        await WithServicesAsync(async (_, context) =>
+        {
+            var db = (BookActivityContext)context;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = fraction };
+            db.ReaderFiles.Add(new ReaderFile
+            {
+                ActiveBook = active,
+                FileName = "book.pdf",
+                Content = [1],
+                PageCount = 8,
+                Position = position
+            });
+            await db.SaveChangesAsync();
+            await db.Database.MigrateAsync("20261213130433_SeparateUserNames");
+            await db.Database.MigrateAsync();
+
+            var file = await db.ReaderFiles.AsNoTracking().SingleAsync();
+            Assert.That(file.Position, Is.EqualTo(position));
+            Assert.That(file.FarthestPageRead, Is.EqualTo(expected));
+        });
+    }
+
     [Test]
     public async Task EpubProgressUsesFractionWithoutCountingPages()
     {

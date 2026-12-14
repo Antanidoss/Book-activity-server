@@ -139,6 +139,7 @@ namespace BookActivity.Domain.Interfaces
         Task SaveCommandChangesAsync(CancellationToken cancellationToken = default);
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
         void ClearChangeTracker();
+        bool IsBookTitleConflict(DbUpdateException exception);
         EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;
     }
 }

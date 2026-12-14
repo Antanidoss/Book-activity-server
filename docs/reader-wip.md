@@ -4,6 +4,8 @@ The reader stores one owner-only PDF or EPUB (maximum 50 MiB) per active book in
 
 Reading position is stored per file and the farthest reading fraction per active book. PDF uses page/total; EPUB uses a text-location fraction independent of layout. Reading events are stored in PostgreSQL in the same transaction as progress. Recreate the local database when switching to this version; old MongoDB events are not migrated.
 
+Replacing a PDF with another PDF preserves the last open page, even after paging backwards. The replacement must contain the farthest page reached. For older PDF files, the migration estimates that page from the stored fraction and page count and also considers the last saved position.
+
 For PDF files with a known page count, the server derives progress from the saved `page:N` position, validates its range and rejects a conflicting optional page number. EPUB progress remains supplied as a fraction.
 
 Reading an EPUB updates percentage progress only. Active books do not store page counts; a PDF's validated page count belongs to its file version.

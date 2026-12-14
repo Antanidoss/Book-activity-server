@@ -11,6 +11,37 @@ namespace BookActivity.Domain.Test;
 
 public class ReadingProgressStatisticTests : BaseTest
 {
+    [Test, Category("BackendLogicAudit")]
+    public async Task RemovingBookInvalidatesDayStatisticsRequestedWithTime()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            var day = new DateTime(2026, 5, 11, 0, 0, 0, DateTimeKind.Utc);
+            db.ReadingEvents.Add(new ReadingEvent
+            {
+                BookId = book.Id,
+                ActiveBookId = active.Id,
+                UserId = _currentUser.Id,
+                Timestamp = day.AddHours(10),
+                ProgressDelta = .25
+            });
+            await db.SaveChangesAsync();
+
+            var mediator = services.GetRequiredService<IMediatorHandler>();
+            var query = new GetActiveBooksStatisticByDayQuery(day.AddHours(12), _currentUser.Id);
+            Assert.That((await mediator.SendQueryAsync(query)).Single().Progress, Is.EqualTo(25));
+            var removal = await mediator.SendCommandAsync(
+                new BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook.RemoveActiveBookCommand(
+                    active.Id, _currentUser.Id));
+            Assert.That(removal.IsValid, Is.True);
+            Assert.That(await mediator.SendQueryAsync(new GetActiveBooksStatisticByDayQuery(day, _currentUser.Id)), Is.Empty);
+            Assert.That(await mediator.SendQueryAsync(query), Is.Empty);
+        });
+    }
+
     [Test]
     public async Task ProgressPerWeekUsesIsoWeekAndYear()
     {

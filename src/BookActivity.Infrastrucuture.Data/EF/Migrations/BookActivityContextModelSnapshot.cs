@@ -886,6 +886,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .IsRequired()
                         .HasColumnType("bytea");
 
+                    b.Property<int>("FarthestPageRead")
+                        .HasColumnType("integer");
+
                     b.Property<string>("FileName")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -1232,7 +1235,7 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasOne("BookActivity.Domain.Models.BookOpinion", "BookOpinion")
                         .WithMany("Dislikes")
                         .HasForeignKey("BookId", "UserIdOpinion")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("BookOpinion");
@@ -1250,7 +1253,7 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasOne("BookActivity.Domain.Models.BookOpinion", "BookOpinion")
                         .WithMany("Likes")
                         .HasForeignKey("BookId", "UserIdOpinion")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("BookOpinion");

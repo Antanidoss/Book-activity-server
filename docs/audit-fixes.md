@@ -47,3 +47,7 @@ API доступен по https://localhost:5001. Клиент запускае�
 Backend CI вызывает .NET workflow для тестов на PostgreSQL, затем проверяет сборку Docker image без публикации. Directory.Build.props копируется до docker restore, сборка Release, локальные build-artifacts не попадают в build context.
 
 Проверка Compose возможна без daemon: `docker compose config --quiet`. Реальная сборка и запуск требуют запущенного Docker daemon.
+
+## Изменения каталога
+
+Если название уже занято, создание или переименование книги возвращает HTTP 400 с кодом ошибки 4018. Удаление книги из каталога удаляет отзывы о ней вместе с их лайками и дизлайками в одной транзакции PostgreSQL.

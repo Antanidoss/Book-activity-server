@@ -1,5 +1,6 @@
 using System;
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Commands.BookCommands;
 using FluentValidation.Results;
 using System.Threading.Tasks;
 using System.Threading;
@@ -34,6 +35,15 @@ namespace BookActivity.Domain.Commands
             {
                 dbContext.ClearChangeTracker();
                 AddError("The record changed. Reload it and try again.");
+            }
+            catch (DbUpdateException exception) when (dbContext.IsBookTitleConflict(exception))
+            {
+                dbContext.ClearChangeTracker();
+                ValidationResult.Errors.Add(new ValidationFailure(nameof(BookCommand.Title),
+                    "A book with this title already exists.")
+                {
+                    ErrorCode = BookCommand.DuplicateTitleErrorCode.ToString()
+                });
             }
 
             return ValidationResult;
