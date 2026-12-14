@@ -20,9 +20,9 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseSorting]
         public Task<IQueryable<Book>> GetBooks(
             [Service] ISender mediator, int averageRatingFrom = BookOpinion.GradeMin,
-            int averageRatingTo = BookOpinion.GradeMax, CatalogBookSort? sort = null)
+            int averageRatingTo = BookOpinion.GradeMax, CatalogBookSort? sort = null, string search = null)
         {
-            return mediator.Send(new SearchBooks(averageRatingFrom, averageRatingTo, sort));
+            return mediator.Send(new SearchBooks(averageRatingFrom, averageRatingTo, sort, search));
         }
 
         [UseOffsetPaging(IncludeTotalCount = true)]

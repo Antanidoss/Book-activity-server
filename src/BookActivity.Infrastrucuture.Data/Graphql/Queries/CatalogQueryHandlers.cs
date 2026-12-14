@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BookActivity.Domain.Commands.BookCommands.Validations;
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Specifications.BookSpecs;
 using BookActivity.Infrastructure.Data.EF;
@@ -21,6 +22,19 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
         if (request.MinimumRating != BookOpinion.GradeMin || request.MaximumRating != BookOpinion.GradeMax)
         {
             books = books.Where(new BookByRatingRange(request.MinimumRating, request.MaximumRating));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim();
+            var text = term.ToLower();
+            var isbn = IsbnValidation.Normalize(term);
+            var matchIsbn = isbn.Length > 0 && IsbnValidation.IsValid(isbn);
+            books = books.Where(book =>
+                book.Title.ToLower().Contains(text) ||
+                book.BookAuthors.Any(link =>
+                    link.Author.FirstName.ToLower().Contains(text) || link.Author.Surname.ToLower().Contains(text)) ||
+                (matchIsbn && book.Isbn != null && book.Isbn.Replace("-", "").Replace(" ", "").ToUpper() == isbn));
         }
 
         books = request.Sort switch
