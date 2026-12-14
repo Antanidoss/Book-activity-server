@@ -39,4 +39,9 @@ public sealed class OpenLibraryImportState
     {
         get; set;
     }
+
+    public DateTime? TranslationRetryAt
+    {
+        get; set;
+    }
 }

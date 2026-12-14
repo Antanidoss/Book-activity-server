@@ -45,6 +45,8 @@ public partial class SessionTests
             using var invalid = await Create(true);
             Assert.That(await db.Books.CountAsync(), Is.EqualTo(count));
             Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            var error = await invalid.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(error.GetProperty("errorCode").GetInt32(), Is.EqualTo(checkTitle ? 4020 : 4021));
         });
     }
 

@@ -1,5 +1,4 @@
 using FluentValidation;
-using FluentValidation.Results;
 
 namespace BookActivity.Domain.Commands.BookNoteCommands.AddBookNote;
 
@@ -16,13 +15,11 @@ public sealed class AddBookNoteCommandValidation : AbstractValidator<AddBookNote
             .Must(location => location?.Contains('\0') != true)
             .WithMessage("Invalid note position.")
             .WithErrorCode(AddBookNoteCommand.InvalidLocationErrorCode.ToString());
-        RuleFor(command => command).Custom((command, context) =>
-        {
-            if ((command.QuoteFileVersion.HasValue || command.QuoteLocation != null) &&
-                (!command.IsQuote || !command.QuoteFileVersion.HasValue
-                    || string.IsNullOrWhiteSpace(command.QuoteLocation) ||
-                 command.QuoteLocation.Length > 2048))
-                context.AddFailure(new ValidationFailure("", "Invalid quote location or file version."));
-        });
+        RuleFor(command => command)
+            .Must(command => command.IsQuote && command.QuoteFileVersion.HasValue &&
+                !string.IsNullOrWhiteSpace(command.QuoteLocation) && command.QuoteLocation.Length <= 2048)
+            .When(command => command.QuoteFileVersion.HasValue || command.QuoteLocation != null)
+            .WithMessage("Invalid quote location or file version.")
+            .WithErrorCode(AddBookNoteCommand.InvalidLocationErrorCode.ToString());
     }
 }

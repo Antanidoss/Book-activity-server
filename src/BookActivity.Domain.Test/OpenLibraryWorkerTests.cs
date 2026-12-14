@@ -202,6 +202,10 @@ public class OpenLibraryWorkerTests : BaseTest
             Assert.That(attempts, Is.EqualTo(2));
 
             quota = false;
+            var retryAt = await db.OpenLibraryImportStates.Select(s => s.TranslationRetryAt).SingleAsync();
+            Assert.That(retryAt, Is.EqualTo(DateTime.UtcNow.AddDays(1)).Within(TimeSpan.FromMinutes(1)));
+            await db.OpenLibraryImportStates.ExecuteUpdateAsync(set =>
+                set.SetProperty(s => s.TranslationRetryAt, DateTime.UtcNow.AddSeconds(-1)));
             await CreateWorker().RunAsync(default);
             var updated = await db.Books.AsNoTracking().SingleAsync();
             Assert.That(updated.Description, Is.EqualTo("Путешественник посещает кафе. Путешественник посещает кафе."));

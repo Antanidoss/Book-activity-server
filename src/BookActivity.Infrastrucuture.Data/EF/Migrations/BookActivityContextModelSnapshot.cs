@@ -620,6 +620,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<int>("SearchOffset")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("TranslationRetryAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.ToTable("open_library_import_states");

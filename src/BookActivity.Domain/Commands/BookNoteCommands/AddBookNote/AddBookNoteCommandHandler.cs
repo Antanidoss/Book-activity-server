@@ -42,7 +42,10 @@ namespace BookActivity.Domain.Commands.BookNoteCommands.AddBookNote
                 f => f.ActiveBookId == request.ActiveBookId
                     && f.Version == request.QuoteFileVersion, cancellationToken))
             {
-                AddError("Invalid quote location or file version.");
+                ValidationResult.Errors.Add(new ValidationFailure(nameof(request.QuoteFileVersion), "Invalid quote location or file version.")
+                {
+                    ErrorCode = AddBookNoteCommand.InvalidLocationErrorCode.ToString()
+                });
                 return ValidationResult;
             }
 

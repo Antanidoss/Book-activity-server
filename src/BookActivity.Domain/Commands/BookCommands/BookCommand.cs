@@ -8,6 +8,8 @@ namespace BookActivity.Domain.Commands.BookCommands
     {
         public const int DuplicateTitleErrorCode = 4018;
         public const int MissingSelectionErrorCode = 4019;
+        public const int InvalidTitleErrorCode = 4020;
+        public const int InvalidDescriptionErrorCode = 4021;
 
         public Guid BookId
         {
