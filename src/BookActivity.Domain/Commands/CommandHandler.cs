@@ -17,9 +17,9 @@ namespace BookActivity.Domain.Commands
             ValidationResult = new ValidationResult();
         }
 
-        protected void AddError(string mensagem)
+        protected void AddError(string message, int? errorCode = null)
         {
-            ValidationResult.Errors.Add(new ValidationFailure(string.Empty, mensagem));
+            ValidationResult.Errors.Add(new ValidationFailure(string.Empty, message) { ErrorCode = errorCode?.ToString() });
         }
 
         protected Task<ValidationResult> Commit(IDbContext dbContext, CancellationToken cancellationToken = default) =>
@@ -48,10 +48,7 @@ namespace BookActivity.Domain.Commands
             catch (DbUpdateException exception) when (dbContext.IsMissingBookSelection(exception))
             {
                 dbContext.ClearChangeTracker();
-                ValidationResult.Errors.Add(new ValidationFailure(string.Empty, "Select available authors and categories.")
-                {
-                    ErrorCode = BookCommand.MissingSelectionErrorCode.ToString()
-                });
+                AddError("Select available authors and categories.", BookCommand.MissingSelectionErrorCode);
             }
 
             return ValidationResult;

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Web;
 
 namespace BookActivity.Api;
 
@@ -16,10 +17,14 @@ internal sealed class MyMemoryTranslation(HttpClient http)
     {
         var result = new StringBuilder();
         var language = "autodetect";
+        var endpoint = new UriBuilder(address);
+        var query = HttpUtility.ParseQueryString(endpoint.Query);
         foreach (var chunk in Split(original))
         {
-            var url = $"{address}?langpair={Uri.EscapeDataString(language)}%7Cru&q={Uri.EscapeDataString(chunk.Trim())}";
-            using var response = await http.GetAsync(url, ct);
+            query["langpair"] = $"{language}|ru";
+            query["q"] = chunk.Trim();
+            endpoint.Query = query.ToString();
+            using var response = await http.GetAsync(endpoint.Uri, ct);
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 QuotaFinished = true;

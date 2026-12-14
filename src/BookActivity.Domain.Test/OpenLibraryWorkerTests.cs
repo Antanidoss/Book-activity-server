@@ -24,7 +24,7 @@ public class OpenLibraryWorkerTests : BaseTest
         await WithServicesAsync(async (services, database) =>
         {
             var db = (BookActivityContext)database;
-            const string original = "A book about the sea.";
+            const string original = "A café by the sea: sand + water & sun.";
             const string translation = "Книга о море.";
             const string contact = "catalog@example.test";
             Uri translationRequest = null;
@@ -45,7 +45,7 @@ public class OpenLibraryWorkerTests : BaseTest
                         Content = JsonContent.Create(new { responseStatus = 200, responseData = new { translatedText = translation } })
                     });
                 });
-            var worker = Worker(services, api, translationUrl: "https://translator.test/get?de=catalog%40example.test",
+            var worker = Worker(services, api, translationUrl: "https://translator.test/get?de=catalog%40example.test&langpair=en%7Cde&q=old",
                 provider: "MyMemory");
             await worker.RunAsync(default);
             await db.OpenLibraryRecords.ExecuteUpdateAsync(set =>
