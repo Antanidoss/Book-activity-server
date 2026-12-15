@@ -38,7 +38,8 @@ internal sealed class OpenLibrarySearch(HttpClient http)
         var page = await QueryAsync($"language:rus AND ({string.Join(" OR ", clauses)})", 0, records.Count, ct);
         var editionsByWork = records.ToDictionary(r => r.WorkKey, r => r.EditionKey);
         var books = page.Docs.Where(d => d?.Key != null && editionsByWork.ContainsKey(d.Key))
-            .Select(d => d.ToBook(editionsByWork[d.Key])).OfType<OpenLibraryBook>().ToList();
+            .Select(d => d.ToBook(editionsByWork[d.Key])).OfType<OpenLibraryBook>()
+            .DistinctBy(b => b.WorkKey).ToList();
         await LoadDescriptionsAsync(books, ct);
         return books.ToArray();
     }

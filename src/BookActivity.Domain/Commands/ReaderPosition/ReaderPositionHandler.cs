@@ -84,6 +84,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                     b.UserId == request.UserId && b.ReadingFraction == file.ReadingFraction &&
                     b.ProgressRestorePending == file.ProgressRestorePending)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(b => b.ReadingFraction, fraction)
+                        .SetProperty(b => b.TimeOfUpdate, DateTime.UtcNow)
                         .SetProperty(b => b.ProgressRestorePending, false), ct);
                 if (progressUpdated != 1)
                     return new(ReaderPositionStatus.Conflict);

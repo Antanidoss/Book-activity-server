@@ -100,7 +100,8 @@ public static class ReaderFileValidation
             var references = spine.Elements().Where(e => e.Name.LocalName == "itemref").ToArray();
             if (references.Length == 0)
                 return false;
-            var packageUri = new Uri("https://epub.invalid/" + packageEntry.FullName);
+            var packagePathForUri = string.Join("/", packageEntry.FullName.Split('/').Select(Uri.EscapeDataString));
+            var packageUri = new Uri("https://epub.invalid/" + packagePathForUri);
             foreach (var reference in references)
             {
                 var id = reference.Attribute("idref")?.Value;
