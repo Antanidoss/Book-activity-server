@@ -62,15 +62,22 @@ public partial class SessionTests
             var active = new ActiveBook(book.Id, _currentUser.Id);
             var file = new ReaderFile
             {
-                ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(),
-                PositionVersion = Guid.NewGuid(), FileName = "book.pdf", Content = [1]
+                ActiveBook = active,
+                ActiveBookId = active.Id,
+                Version = Guid.NewGuid(),
+                PositionVersion = Guid.NewGuid(),
+                FileName = "book.pdf",
+                Content = [1]
             };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
             var quote = new CreateBookNoteDto
             {
-                ActiveBookId = active.Id, Note = "Selected text", IsQuote = true,
-                QuoteFileVersion = file.Version, QuoteLocation = "pdf:1:0:4"
+                ActiveBookId = active.Id,
+                Note = "Selected text",
+                IsQuote = true,
+                QuoteFileVersion = file.Version,
+                QuoteLocation = "pdf:1:0:4"
             };
             using var valid = await client.PostAsJsonAsync("/bookNote/add", quote);
             Assert.That(valid.StatusCode, Is.EqualTo(HttpStatusCode.OK));

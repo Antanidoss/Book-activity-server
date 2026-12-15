@@ -34,7 +34,11 @@ public partial class SessionTests
             var first = await DbDataCreator.CreateBookAsync(db, "First", authorIds: [], categoryIds: []);
             var second = await DbDataCreator.CreateBookAsync(db, "Second", authorIds: [], categoryIds: []);
 
-            using var response = await client.PutAsJsonAsync("/book/update", new { bookId = second.Id, title = first.Title });
+            using var response = await client.PutAsJsonAsync("/book/update", new
+            {
+                bookId = second.Id,
+                title = first.Title
+            });
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             var error = await response.Content.ReadFromJsonAsync<JsonElement>();

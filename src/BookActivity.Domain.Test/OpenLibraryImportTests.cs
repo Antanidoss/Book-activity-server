@@ -32,13 +32,21 @@ public class OpenLibraryImportTests : BaseTest
         await WithServicesAsync(async (_, database) =>
         {
             var db = (BookActivityContext)database;
-            var control = Document(1, "Первая") with { AuthorKeys = ["OL1A"], AuthorNames = ["Лев Толстой"] };
+            var control = Document(1, "Первая") with
+            {
+                AuthorKeys = ["OL1A"],
+                AuthorNames = ["Лев Толстой"]
+            };
             var first = await OpenLibraryCatalogImporter.ImportPageAsync(db, [control.ToBook()], [1], 1, default);
             await db.SaveChangesAsync();
             Assert.That(first.Added, Is.EqualTo(1));
             db.ChangeTracker.Clear();
 
-            var source = Document(2, "Вторая") with { AuthorKeys = ["OL1A"], AuthorNames = ["Лев\u00a0Толстой"] };
+            var source = Document(2, "Вторая") with
+            {
+                AuthorKeys = ["OL1A"],
+                AuthorNames = ["Лев\u00a0Толстой"]
+            };
             var (added, _) = await OpenLibraryCatalogImporter.ImportPageAsync(db, [source.ToBook()], [1], 1, default);
             await db.SaveChangesAsync();
 
