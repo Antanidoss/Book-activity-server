@@ -12,7 +12,7 @@ namespace BookActivity.Domain.Commands.BookOpinionCommads;
 internal static class BookOpinionReaction
 {
     public static async Task<ValidationResult> ChangeAsync(IDbContext db, Guid bookId, Guid authorId,
-        Guid userId, bool like, bool add, CancellationToken cancellationToken)
+        Guid userId, Guid? opinionId, bool like, bool add, CancellationToken cancellationToken)
     {
         var validation = new BookOpinionReactionValidation().Validate((bookId, authorId, userId));
         if (!validation.IsValid)
@@ -20,8 +20,17 @@ internal static class BookOpinionReaction
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.AcquireLockAsync($"reaction:{bookId}:{authorId}:{userId}", cancellationToken);
-        if (add && !await db.BookOpinions.AnyAsync(o => o.BookId == bookId && o.UserId == authorId, cancellationToken))
-            return new(new[] { new ValidationFailure("", "Review not found.") });
+        if (opinionId.HasValue)
+        {
+            await db.AcquireLockAsync(BookOpinion.LockKey(opinionId.Value), cancellationToken);
+        }
+
+        if ((add || opinionId.HasValue) && !await db.BookOpinions.AnyAsync(
+            o => o.BookId == bookId && o.UserId == authorId && (!opinionId.HasValue || o.Id == opinionId),
+            cancellationToken))
+        {
+            return new([new ValidationFailure("", "Review not found.") { ErrorCode = BookOpinion.UnavailableCode }]);
+        }
 
         var existingLike = await db.BookOpinionLikes.FirstOrDefaultAsync(
             r => r.BookId == bookId && r.UserIdOpinion == authorId && r.UserIdWhoLike == userId, cancellationToken);

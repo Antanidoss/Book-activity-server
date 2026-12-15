@@ -8,6 +8,8 @@ namespace BookActivity.Domain.Commands.BookOpinionCommads.RemoveLike
         public readonly Guid UserIdOpinion;
         public readonly Guid BookId;
 
+        public Guid? OpinionId { get; init; }
+
         public RemoveLikeCommand(Guid userIdWhoLike, Guid bookId, Guid userIdOpinion)
         {
             UserIdWhoLike = userIdWhoLike;

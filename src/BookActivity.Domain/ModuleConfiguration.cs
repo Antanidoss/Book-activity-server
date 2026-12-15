@@ -25,6 +25,7 @@ using BookActivity.Domain.Commands.BookCommands.RemoveBook;
 using BookActivity.Domain.Commands.BookCommands.UpdateBook;
 using BookActivity.Domain.Commands.BookNoteCommands.AddBookNote;
 using BookActivity.Domain.Commands.BookNoteCommands;
+using BookActivity.Domain.Commands.BookOpinionCommads;
 using BookActivity.Domain.Commands.BookOpinionCommads.AddBookOpinion;
 using BookActivity.Domain.Commands.BookOpinionCommads.AddDislike;
 using BookActivity.Domain.Commands.BookOpinionCommads.AddLike;
@@ -129,6 +130,8 @@ namespace BookActivity.Domain
 
             services.AddScoped<IRequestHandler<AddBookOpinionCommand, ValidationResult>,
                 AddBookOpinionCommandHandler>();
+            services.AddScoped<IRequestHandler<EditBookOpinion, ValidationResult>, BookOpinionAuthorHandler>();
+            services.AddScoped<IRequestHandler<DeleteBookOpinion, ValidationResult>, BookOpinionAuthorHandler>();
             services.AddScoped<IRequestHandler<AddDislikeCommand, ValidationResult>, AddDislikeCommandHandler>();
             services.AddScoped<IRequestHandler<AddLikeCommand, ValidationResult>, AddLikeCommandHandler>();
             services.AddScoped<IRequestHandler<RemoveDislikeCommand, ValidationResult>, RemoveDislikeCommandHandler>();
@@ -143,6 +146,7 @@ namespace BookActivity.Domain
             RegisterValidation<AddBookCommand, AddBookCommandValidation>(services);
             RegisterValidation<UpdateBookCommand, UpdateBookCommandValidation>(services);
             RegisterValidation<RemoveBookCommand, RemoveBookCommandValidation>(services);
+            RegisterValidation<EditBookOpinion, EditBookOpinionValidation>(services);
             RegisterValidation<AddBookOpinionCommand, AddBookOpinionCommandValidation>(services);
             RegisterValidation<SubscribeAppUserCommand, SubscribeAppUserCommandValidation>(services,
                 updateCommandResult: false);

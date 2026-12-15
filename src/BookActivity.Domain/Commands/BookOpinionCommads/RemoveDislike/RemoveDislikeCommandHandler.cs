@@ -11,5 +11,5 @@ internal sealed class RemoveDislikeCommandHandler(IDbContext db) : IRequestHandl
 {
     public Task<ValidationResult> Handle(RemoveDislikeCommand request, CancellationToken cancellationToken) =>
         BookOpinionReaction.ChangeAsync(db, request.BookId, request.UserIdOpinion, request.UserIdWhoDislike,
-            like: false, add: false, cancellationToken);
+            request.OpinionId, like: false, add: false, cancellationToken);
 }

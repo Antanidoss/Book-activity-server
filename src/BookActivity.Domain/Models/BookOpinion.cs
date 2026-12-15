@@ -41,6 +41,10 @@ namespace BookActivity.Domain.Models
 
         public const int GradeMin = 0;
         public const int GradeMax = 5;
+        public const int MaxDescriptionLength = 1000;
+        internal const string UnavailableCode = "4029";
+
+        internal static string LockKey(Guid id) => $"review:{id}";
 
         public BookOpinion(float grade, string description, Guid userId, Guid bookId)
         {

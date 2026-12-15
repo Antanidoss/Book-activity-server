@@ -10,5 +10,5 @@ internal sealed class AddLikeCommandHandler(IDbContext db) : IRequestHandler<Add
 {
     public Task<ValidationResult> Handle(AddLikeCommand request, CancellationToken cancellationToken) =>
         BookOpinionReaction.ChangeAsync(db, request.BookId, request.UserIdOpinion, request.UserIdWhoLike,
-            like: true, add: true, cancellationToken);
+            request.OpinionId, like: true, add: true, cancellationToken);
 }

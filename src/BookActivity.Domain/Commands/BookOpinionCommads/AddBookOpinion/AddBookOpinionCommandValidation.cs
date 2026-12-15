@@ -19,7 +19,7 @@ public sealed class AddBookOpinionCommandValidation : AbstractValidator<AddBookO
         });
         RuleFor(command => command.Descriptions).Custom((description, context) =>
         {
-            if (string.IsNullOrWhiteSpace(description) || description.Length > 1000)
+            if (string.IsNullOrWhiteSpace(description) || description.Length > Models.BookOpinion.MaxDescriptionLength)
                 context.AddFailure(nameof(AddBookOpinionCommand.Descriptions),
                     "Review must contain 1 to 1000 characters.");
         });

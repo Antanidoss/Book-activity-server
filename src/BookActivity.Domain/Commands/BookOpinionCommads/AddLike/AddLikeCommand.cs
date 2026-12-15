@@ -8,6 +8,8 @@ namespace BookActivity.Domain.Commands.BookOpinionCommads.AddLike
         public readonly Guid UserIdOpinion;
         public readonly Guid BookId;
 
+        public Guid? OpinionId { get; init; }
+
         public AddLikeCommand(Guid userWhoLikeId, Guid bookId, Guid userIdOpinion)
         {
             UserIdWhoLike = userWhoLikeId;
