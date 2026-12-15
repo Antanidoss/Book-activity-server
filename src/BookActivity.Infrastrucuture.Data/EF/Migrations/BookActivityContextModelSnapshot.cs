@@ -656,6 +656,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<int>("SearchOffset")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("TranslationRetryAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.ToTable("open_library_import_states");
@@ -921,6 +924,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<byte[]>("Content")
                         .IsRequired()
                         .HasColumnType("bytea");
+
+                    b.Property<int>("FarthestPageRead")
+                        .HasColumnType("integer");
 
                     b.Property<string>("FileName")
                         .IsRequired()
@@ -1228,6 +1234,7 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasOne("BookActivity.Domain.Models.BookNote", "BookNote")
                         .WithMany("Likes")
                         .HasForeignKey("BookNoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("BookActivity.Domain.Models.AppUser", "UserWhoLike")
@@ -1268,7 +1275,7 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasOne("BookActivity.Domain.Models.BookOpinion", "BookOpinion")
                         .WithMany("Dislikes")
                         .HasForeignKey("BookId", "UserIdOpinion")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("BookOpinion");
@@ -1286,7 +1293,7 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasOne("BookActivity.Domain.Models.BookOpinion", "BookOpinion")
                         .WithMany("Likes")
                         .HasForeignKey("BookId", "UserIdOpinion")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("BookOpinion");

@@ -8,6 +8,45 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryImportTests : BaseTest
 {
+    [Test, Category("ReaderCatalogSearchAudit")]
+    public async Task TrimsEditionTitleBeforeCheckingTheCatalogLengthLimit()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var title = new string('Я', Book.MaxTitleLength);
+            var control = Document(1, title).ToBook();
+            Assert.That(control?.Title, Is.EqualTo(title));
+            Assert.That(Document(3, $" {title}Я ").ToBook(), Is.Null);
+            var padded = Document(2, $" {title} ").ToBook();
+            var (added, _) = await OpenLibraryCatalogImporter.ImportPageAsync(db, [padded], [1], 1, default);
+            await db.SaveChangesAsync();
+            Assert.That(added, Is.EqualTo(1));
+            Assert.That(await db.Books.Select(b => b.Title).SingleAsync(), Is.EqualTo(title));
+        });
+    }
+
+    [Test, Category("FollowupAudit")]
+    public async Task ImportsRussianAuthorNameSeparatedByNonBreakingSpace()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var control = Document(1, "Первая") with { AuthorKeys = ["OL1A"], AuthorNames = ["Лев Толстой"] };
+            var first = await OpenLibraryCatalogImporter.ImportPageAsync(db, [control.ToBook()], [1], 1, default);
+            await db.SaveChangesAsync();
+            Assert.That(first.Added, Is.EqualTo(1));
+            db.ChangeTracker.Clear();
+
+            var source = Document(2, "Вторая") with { AuthorKeys = ["OL1A"], AuthorNames = ["Лев\u00a0Толстой"] };
+            var (added, _) = await OpenLibraryCatalogImporter.ImportPageAsync(db, [source.ToBook()], [1], 1, default);
+            await db.SaveChangesAsync();
+
+            Assert.That(added, Is.EqualTo(1));
+            Assert.That(await db.Authors.Select(a => a.Surname).SingleAsync(), Is.EqualTo("Толстой"));
+        });
+    }
+
     [Test]
     public async Task ImportsValidEditionIsbnAndFillsMissingValuesWithoutOverwriting()
     {

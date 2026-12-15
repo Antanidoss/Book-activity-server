@@ -18,6 +18,79 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryWorkerTests : BaseTest
 {
+    [Test, Category("FeedTranslationAudit")]
+    public async Task TranslationPreservesConfiguredContactAlongsideLanguageAndText()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            const string original = "A café by the sea: sand + water & sun.";
+            const string translation = "Книга о море.";
+            const string contact = "catalog@example.test";
+            Uri translationRequest = null;
+            var api = new SearchHandler((_, offset) => Page([OpenLibraryImportTests.Document(1, "Море")], offset, 1),
+                _ => new(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new[] { new { key = "/works/OL1W", description = original } })
+                },
+                request =>
+                {
+                    translationRequest = request.RequestUri;
+                    var query = QueryHelpers.ParseQuery(translationRequest.Query);
+                    if (query["de"] != contact || query["langpair"] != "autodetect|ru" || query["q"] != original)
+                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
+
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(new { responseStatus = 200, responseData = new { translatedText = translation } })
+                    });
+                });
+            var worker = Worker(services, api, translationUrl: "https://translator.test/get?de=catalog%40example.test&langpair=en%7Cde&q=old",
+                provider: "MyMemory");
+            await worker.RunAsync(default);
+            await db.OpenLibraryRecords.ExecuteUpdateAsync(set =>
+                set.SetProperty(record => record.LastCheckedAt, DateTime.UtcNow.AddDays(-2)));
+            await worker.RunAsync(default);
+
+            Assert.That(translationRequest, Is.Not.Null);
+            var saved = await db.Books.AsNoTracking().SingleAsync();
+            Assert.That(saved.Description, Is.EqualTo(translation), translationRequest.Query);
+        });
+    }
+
+    [Test, Category("CatalogFeedAudit")]
+    public async Task SecondWorkerHonorsDailyTranslationQuotaPause()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var attempts = 0;
+            var api = new SearchHandler((_, offset) => Page([OpenLibraryImportTests.Document(1, "Книга")], offset, 1),
+                _ => new(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new[] { new { key = "/works/OL1W", description = "An English description." } })
+                },
+                _ =>
+                {
+                    attempts++;
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+                });
+            OpenLibraryWorker Replica() => Worker(services, api, translationUrl: "https://translator.test/get", provider: "MyMemory");
+            var first = Replica();
+            var second = Replica();
+            await first.RunAsync(default);
+            Assert.That(attempts, Is.Zero);
+            await db.OpenLibraryRecords.ExecuteUpdateAsync(set =>
+                set.SetProperty(r => r.LastCheckedAt, DateTime.UtcNow.AddDays(-2)));
+            await first.RunAsync(default);
+            Assert.That(attempts, Is.EqualTo(1));
+            await first.RunAsync(default);
+            Assert.That(attempts, Is.EqualTo(1));
+            await second.RunAsync(default);
+            Assert.That(attempts, Is.EqualTo(1), "The other replica must share the active quota pause.");
+        });
+    }
+
     [Test]
     public async Task PrefersRussianEditionDescriptionAndFallsBackToRussianWorkText()
     {
@@ -169,6 +242,10 @@ public class OpenLibraryWorkerTests : BaseTest
             Assert.That(attempts, Is.EqualTo(2));
 
             quota = false;
+            var retryAt = await db.OpenLibraryImportStates.Select(s => s.TranslationRetryAt).SingleAsync();
+            Assert.That(retryAt, Is.EqualTo(DateTime.UtcNow.AddDays(1)).Within(TimeSpan.FromMinutes(1)));
+            await db.OpenLibraryImportStates.ExecuteUpdateAsync(set =>
+                set.SetProperty(s => s.TranslationRetryAt, DateTime.UtcNow.AddSeconds(-1)));
             await CreateWorker().RunAsync(default);
             var updated = await db.Books.AsNoTracking().SingleAsync();
             Assert.That(updated.Description, Is.EqualTo("Путешественник посещает кафе. Путешественник посещает кафе."));

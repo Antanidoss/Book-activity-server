@@ -23,7 +23,7 @@ namespace BookActivity.Domain.Commands.BookCommands.AddBook
 
             await _efContext.Books.AddAsync(request.CreateBook(), cancellationToken);
 
-            return await Commit(_efContext);
+            return await Commit(_efContext, cancellationToken);
         }
     }
 }

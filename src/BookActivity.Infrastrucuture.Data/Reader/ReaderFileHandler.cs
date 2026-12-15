@@ -162,17 +162,16 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         await using var transaction = db.Database.CurrentTransaction == null
             ? await db.Database.BeginTransactionAsync(ct) : null;
         var existing = await db.ReaderFiles.Where(f => f.ActiveBookId == activeBookId)
-            .Select(f => new { f.PositionVersion, f.PageCount }).SingleOrDefaultAsync(ct);
+            .Select(f => new { f.PositionVersion, f.PageCount, f.Position, f.FarthestPageRead }).SingleOrDefaultAsync(ct);
         if (createOnly && existing != null)
             return new(ReaderFileStatus.Conflict, "A file is already attached.");
 
         var version = Guid.NewGuid();
         var positionVersion = Guid.NewGuid();
-        var previousPage = existing?.PageCount is int previousCount
-            ? (int)Math.Ceiling(previousCount * activeBook.ReadingFraction - 1e-9) : 0;
-        if (totalPages.HasValue && previousPage > totalPages.Value)
+        var farthestPageRead = totalPages.HasValue && existing?.PageCount != null ? existing.FarthestPageRead : 0;
+        if (totalPages.HasValue && farthestPageRead > totalPages.Value)
             return new(ReaderFileStatus.Conflict, "The file has fewer pages than the saved progress.");
-        var position = totalPages.HasValue && previousPage > 0 ? $"page:{previousPage}" : null;
+        var position = totalPages.HasValue && existing?.PageCount != null ? existing.Position : null;
         if (existing != null)
         {
             var updated = await db.ReaderFiles.Where(f => f.ActiveBookId == activeBookId
@@ -182,6 +181,7 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
                     .SetProperty(f => f.Version, version)
                     .SetProperty(f => f.PositionVersion, positionVersion)
                     .SetProperty(f => f.PageCount, totalPages)
+                    .SetProperty(f => f.FarthestPageRead, farthestPageRead)
                     .SetProperty(f => f.Position, position), ct);
             if (updated != 1)
                 return new(ReaderFileStatus.Conflict);

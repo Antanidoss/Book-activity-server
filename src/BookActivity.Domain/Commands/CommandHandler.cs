@@ -1,5 +1,6 @@
 using System;
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Commands.BookCommands;
 using FluentValidation.Results;
 using System.Threading.Tasks;
 using System.Threading;
@@ -16,9 +17,9 @@ namespace BookActivity.Domain.Commands
             ValidationResult = new ValidationResult();
         }
 
-        protected void AddError(string mensagem)
+        protected void AddError(string message, int? errorCode = null)
         {
-            ValidationResult.Errors.Add(new ValidationFailure(string.Empty, mensagem));
+            ValidationResult.Errors.Add(new ValidationFailure(string.Empty, message) { ErrorCode = errorCode?.ToString() });
         }
 
         protected Task<ValidationResult> Commit(IDbContext dbContext, CancellationToken cancellationToken = default) =>
@@ -34,6 +35,20 @@ namespace BookActivity.Domain.Commands
             {
                 dbContext.ClearChangeTracker();
                 AddError("The record changed. Reload it and try again.");
+            }
+            catch (DbUpdateException exception) when (dbContext.IsBookTitleConflict(exception))
+            {
+                dbContext.ClearChangeTracker();
+                ValidationResult.Errors.Add(new ValidationFailure(nameof(BookCommand.Title),
+                    "A book with this title already exists.")
+                {
+                    ErrorCode = BookCommand.DuplicateTitleErrorCode.ToString()
+                });
+            }
+            catch (DbUpdateException exception) when (dbContext.IsMissingBookSelection(exception))
+            {
+                dbContext.ClearChangeTracker();
+                AddError("Select available authors and categories.", BookCommand.MissingSelectionErrorCode);
             }
 
             return ValidationResult;

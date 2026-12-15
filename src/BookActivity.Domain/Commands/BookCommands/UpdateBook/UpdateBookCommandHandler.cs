@@ -49,7 +49,7 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
             if (authorIds != null && await _efContext.Authors.CountAsync(
                 a => authorIds.Contains(a.Id), cancellationToken) != authorIds.Length)
             {
-                AddError("Select valid authors.");
+                AddError("Select valid authors.", BookCommand.MissingSelectionErrorCode);
                 return ValidationResult;
             }
 
@@ -61,7 +61,7 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
             if (categoryIds != null && await _efContext.Categories.CountAsync(
                 c => categoryIds.Contains(c.Id), cancellationToken) != categoryIds.Length)
             {
-                AddError("Select valid categories.");
+                AddError("Select valid categories.", BookCommand.MissingSelectionErrorCode);
                 return ValidationResult;
             }
 
@@ -121,7 +121,7 @@ namespace BookActivity.Domain.Commands.BookCommands.UpdateBook
             book.AddDomainEvent(new UpdateBookEvent(book.Id, book.Title, book.Description, request.AuthorIds,
                 request.UserId));
 
-            return await Commit(_efContext);
+            return await Commit(_efContext, cancellationToken);
         }
     }
 }

@@ -1,9 +1,12 @@
 using System.Text.Json;
 using BookActivity.Common.Test;
+using BookActivity.Domain.Commands.CategoryCommands.CreateCategory;
 using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Initialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using MediatR;
 
 namespace BookActivity.Domain.Test;
 
@@ -41,6 +44,39 @@ public class CatalogImportTests : BaseTest
 
     private void Write(string file, object data) => File.WriteAllText(Path.Combine(_directory, file), JsonSerializer.Serialize(data));
 
+    [Test, Category("ReaderCatalogSearchAudit")]
+    public async Task CatalogImportReportsCategoryIdCollisionRegardlessOfCase()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var context = (BookActivityContext)db;
+            var sender = services.GetRequiredService<ISender>();
+            var existing = await sender.Send(new CreateCategoryCommand("fiction"));
+            var match = await sender.Send(new CreateCategoryCommand("Fiction"));
+            Assert.That(match.Id, Is.EqualTo(existing.Id));
+
+            // The input catalog refers to "Fiction" using a different, stable ID.
+            var diagnostic = string.Empty;
+            try
+            {
+                await new CatalogImporter().ImportAsync(context, _directory);
+            }
+            catch (InvalidDataException error)
+            {
+                diagnostic = error.Message;
+            }
+
+            var categoryCount = await context.Categories.CountAsync();
+            var bookCount = await context.Books.CountAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(categoryCount, Is.EqualTo(1));
+                Assert.That(bookCount, Is.Zero);
+                Assert.That(diagnostic, Does.Contain(existing.Id.ToString()).And.Contain(_categoryId.ToString()));
+            });
+        });
+    }
+
     [Test]
     public async Task Import_IsAdditive_AndPreservesEditsAndSharedAuthors()
     {
@@ -71,6 +107,7 @@ public class CatalogImportTests : BaseTest
 
     [TestCase("reference")]
     [TestCase("duplicate")]
+    [TestCase("category-case")]
     [TestCase("missing")]
     [TestCase("empty")]
     [TestCase("path")]
@@ -85,6 +122,10 @@ public class CatalogImportTests : BaseTest
                 break;
             case "duplicate":
                 Write("books.json", new[] { Book(_bookId, "Book"), Book(_bookId, "Other") });
+                break;
+            case "category-case":
+                Write("categories.json", new[] { new { id = _categoryId, title = "Fiction" },
+                    new { id = Guid.NewGuid(), title = "FICTION" } });
                 break;
             case "missing":
                 Write("books.json", new[] { Book(_bookId, "Book", "missing.jpg") });

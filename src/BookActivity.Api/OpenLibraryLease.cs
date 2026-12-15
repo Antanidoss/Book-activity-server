@@ -58,12 +58,13 @@ internal static class OpenLibraryLease
         return state.LeaseId;
     }
 
-    public static async Task ReleaseAsync(BookActivityContext db, Guid leaseId, DateTime? retryAt)
+    public static async Task ReleaseAsync(BookActivityContext db, Guid leaseId, DateTime? retryAt, DateTime? translationRetryAt)
     {
         using var timeout = new CancellationTokenSource(ReleaseTimeout);
         await db.OpenLibraryImportStates.Where(x => x.Id == StateId && x.LeaseId == leaseId)
             .ExecuteUpdateAsync(x => x.SetProperty(s => s.LeaseId, (Guid?)null)
                 .SetProperty(s => s.LeaseUntil, (DateTime?)null)
+                .SetProperty(s => s.TranslationRetryAt, s => translationRetryAt ?? s.TranslationRetryAt)
                 .SetProperty(s => s.NextAttempt, retryAt), timeout.Token);
     }
 }

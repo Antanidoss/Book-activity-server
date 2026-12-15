@@ -8,6 +8,12 @@ public sealed class ReaderFile
     {
         get; set;
     }
+
+    public int FarthestPageRead
+    {
+        get; set;
+    }
+
     public Guid ActiveBookId
     {
         get; set;

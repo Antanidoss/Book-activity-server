@@ -61,9 +61,9 @@ namespace BookActivity.Domain.Cache
             return $"ActiveBookStatistic_{userId}";
         }
 
-        private string GetActiveBookStatisticByDayCacheKey(Guid userId, DateTime date)
+        private static (Guid, DateOnly) GetActiveBookStatisticByDayCacheKey(Guid userId, DateTime date)
         {
-            return $"ActiveBookStatisticByDay_{date}_{userId}";
+            return (userId, DateOnly.FromDateTime(date));
         }
     }
 }

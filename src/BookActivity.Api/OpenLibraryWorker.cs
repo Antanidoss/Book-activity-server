@@ -14,7 +14,6 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
     internal static readonly TimeSpan AttemptTimeout = TimeSpan.FromMinutes(10);
     private readonly DateTime? developmentStartup = environment.IsDevelopment() ? DateTime.UtcNow : null;
     private bool hasAcquiredLease;
-    private DateTime translationRetryAt;
 
     [AutomaticRetry(Attempts = 0)]
     public Task ExecuteAsync(PerformContext context, CancellationToken cancellationToken)
@@ -45,7 +44,7 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         var refreshOnly = lease == null;
         if (refreshOnly)
         {
-            if (manualJobId != null || !useMyMemory || translationRetryAt > DateTime.UtcNow || !await OpenLibraryMissingDescriptions.Pending(db).AnyAsync(ct))
+            if (manualJobId != null || !useMyMemory || !await OpenLibraryMissingDescriptions.Pending(db).AnyAsync(ct))
                 return;
 
             lease = await OpenLibraryLease.AcquireAsync(db, null, false, ct);
@@ -55,8 +54,16 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
 
         hasAcquiredLease = true;
         DateTime? retryAt = null;
+        OpenLibraryTranslation translator = null;
         try
         {
+            var translationPaused = useMyMemory && await db.OpenLibraryImportStates.AnyAsync(
+                state => state.Id == OpenLibraryLease.StateId && state.TranslationRetryAt > DateTime.UtcNow, ct);
+            if (refreshOnly && translationPaused)
+            {
+                return;
+            }
+
             using var http = clients.CreateClient(nameof(OpenLibrarySearch));
             http.DefaultRequestHeaders.UserAgent.ParseAdd("BookActivity/1.0");
             if (configuration["OpenLibrary:ContactEmail"] is { Length: > 0 } contact)
@@ -64,8 +71,7 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
             using var translationHttp = clients.CreateClient(nameof(OpenLibraryTranslation));
             var search = new OpenLibrarySearch(http);
             var endpoint = configuration["OpenLibrary:TranslationUrl"];
-            var translator = new OpenLibraryTranslation(translationHttp,
-                useMyMemory && translationRetryAt > DateTime.UtcNow ? null : endpoint, logger, useMyMemory);
+            translator = new OpenLibraryTranslation(translationHttp, translationPaused ? null : endpoint, logger, useMyMemory);
             if (refreshOnly)
             {
                 await OpenLibraryMissingDescriptions.FillAsync(db, search, translator, ct);
@@ -76,9 +82,6 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
                 var attempt = new OpenLibraryImportAttempt(db, search, translator, logger, translateDiscovery: !useMyMemory);
                 await attempt.RunAsync(lease.Value, limit, ct);
             }
-
-            if (translator.QuotaFinished)
-                translationRetryAt = DateTime.UtcNow.AddDays(1);
         }
         catch (OpenLibraryRetryException error)
         {
@@ -87,7 +90,8 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         }
         finally
         {
-            await OpenLibraryLease.ReleaseAsync(db, lease.Value, retryAt);
+            DateTime? translationRetryAt = translator?.QuotaFinished == true ? DateTime.UtcNow.AddDays(1) : null;
+            await OpenLibraryLease.ReleaseAsync(db, lease.Value, retryAt, translationRetryAt);
         }
     }
 }
