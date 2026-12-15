@@ -1,4 +1,6 @@
 using BookActivity.Api.Common.Extensions;
+using BookActivity.Api.Common.Constants;
+using BookActivity.Api.PasswordRecovery;
 using BookActivity.Api.Middleware;
 using BookActivity.Shared.Models;
 using Microsoft.OpenApi;
@@ -46,6 +48,10 @@ namespace BookActivity.Api
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly()));
             services.ConfigureModules(Configuration);
             ExternalAuthentication.Configure(services, Configuration);
+            services.AddHttpClient(nameof(PasswordRecoveryMail), client => client.Timeout = TimeSpan.FromSeconds(10))
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+            services.AddSingleton<PasswordRecoveryMail>();
+            services.AddHostedService(provider => provider.GetRequiredService<PasswordRecoveryMail>());
             services.AddHttpClient(nameof(OpenLibrarySearch))
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
                 {
@@ -63,7 +69,7 @@ namespace BookActivity.Api
             services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-                options.AddPolicy("account", context => RateLimitPartition.GetFixedWindowLimiter(
+                options.AddPolicy(ApiConstants.AccountRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {

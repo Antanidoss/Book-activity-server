@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using BookActivity.Api.Common.Constants;
 using BookActivity.Domain.Queries.AppUserQueries;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
@@ -35,7 +36,7 @@ public sealed class ExternalLoginController(IAuthenticationSchemeProvider scheme
             .ToArray();
 
     [HttpPost("{provider}/login")]
-    [EnableRateLimiting("account")]
+    [EnableRateLimiting(ApiConstants.AccountRateLimit)]
     public Task<IActionResult> Login(string provider, [FromForm] bool rememberMe, [FromForm] string returnTo)
     {
         var properties = new AuthenticationProperties();
@@ -51,7 +52,7 @@ public sealed class ExternalLoginController(IAuthenticationSchemeProvider scheme
 
     [Authorize]
     [HttpPost("{provider}/link")]
-    [EnableRateLimiting("account")]
+    [EnableRateLimiting(ApiConstants.AccountRateLimit)]
     public Task<IActionResult> Link(string provider)
     {
         var properties = new AuthenticationProperties();

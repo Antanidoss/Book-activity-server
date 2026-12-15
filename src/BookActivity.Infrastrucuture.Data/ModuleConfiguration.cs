@@ -59,9 +59,15 @@ namespace BookActivity.Infrastructure.Data
             services.AddScoped<IRequestHandler<GetUserSummaries, IReadOnlyDictionary<Guid, UserSummary>>,
                 GetUserSummariesHandler>();
 
+            services.Configure<DataProtectionTokenProviderOptions>(PasswordRecoveryTokenProvider.ProviderName, options =>
+            {
+                options.Name = PasswordRecoveryTokenProvider.ProviderName;
+                options.TokenLifespan = TimeSpan.FromMinutes(30);
+            });
             services.AddIdentity<AppUser, AppRole>(option =>
             {
                 option.User.RequireUniqueEmail = true;
+                option.Tokens.PasswordResetTokenProvider = PasswordRecoveryTokenProvider.ProviderName;
                 option.User.AllowedUserNameCharacters += "Редакция";
                 option.Password.RequireDigit = false;
                 option.Password.RequiredLength = 12;
@@ -70,7 +76,8 @@ namespace BookActivity.Infrastructure.Data
                 option.Password.RequireNonAlphanumeric = false;
                 option.Lockout.MaxFailedAccessAttempts = 5;
                 option.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-            }).AddEntityFrameworkStores<BookActivityContext>().AddDefaultTokenProviders();
+            }).AddEntityFrameworkStores<BookActivityContext>().AddDefaultTokenProviders()
+                .AddTokenProvider<PasswordRecoveryTokenProvider>(PasswordRecoveryTokenProvider.ProviderName);
 
             services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
             services.ConfigureApplicationCookie(options =>

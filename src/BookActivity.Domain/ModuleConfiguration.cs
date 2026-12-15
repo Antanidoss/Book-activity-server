@@ -8,6 +8,7 @@ using BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook;
 using BookActivity.Domain.Commands.AppUserCommands;
 using BookActivity.Domain.Commands.AppUserCommands.AddAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.Logout;
+using BookActivity.Domain.Commands.AppUserCommands.PasswordRecovery;
 using BookActivity.Domain.Commands.AppUserCommands.SubscribeAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.UnsubscribeAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser;
@@ -49,6 +50,7 @@ using FluentValidation.Results;
 using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using System;
 using System.Collections.Generic;
 
 namespace BookActivity.Domain
@@ -67,6 +69,10 @@ namespace BookActivity.Domain
 
         private void ConfigureCommandHandlers(IServiceCollection services)
         {
+            services.AddScoped<IRequestHandler<IssuePasswordResetLink, (Guid UserId, string Email, string Token)?>,
+                ReaderPasswordRecovery>();
+            services.AddScoped<IRequestHandler<ResetReaderPassword, ValidationResult>, ReaderPasswordRecovery>();
+            RegisterValidation<ResetReaderPassword, ResetReaderPasswordValidator>(services);
             services.AddScoped<IRequestHandler<SubmitBookRequest, bool>, BookRequestHandler>();
             services.AddScoped<IRequestHandler<PendingBookRequests, BookRequest[]>, BookRequestHandler>();
             services.AddScoped<IRequestHandler<ResolveBookRequest, ApiErrorCode?>, BookRequestHandler>();

@@ -39,6 +39,8 @@ Format C# with `dotnet format whitespace BookActivity.sln` and `dotnet format st
 
 # How to start a project locally
 
+Настройка почтового сервиса для восстановления пароля описана в [инструкции по аутентификации](docs/authentication.md#восстановление-пароля-читателя).
+
 #### 1. Clone the repository
 ---
 #### 2. Unit git submodule

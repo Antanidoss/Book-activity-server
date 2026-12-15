@@ -35,6 +35,8 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Path: /https/server.pfx
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${HTTPS_CERT_PASSWORD:-}
       OpenLibrary__TranslationUrl: ${OpenLibrary__TranslationUrl:-}
+      PasswordRecovery__From: ${PasswordRecovery__From:-}
+      PasswordRecovery__ApiKey: ${PasswordRecovery__ApiKey:-}
       ConnectionStrings__PostgresSQL: "Host=postgres_db;Port=5432;Database=BookActivity;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}"
       ClientAddress: ${CLIENT_ADDRESS:-http://localhost:3000}
       DataProtectionKeyPath: /keys

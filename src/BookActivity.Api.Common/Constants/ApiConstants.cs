@@ -2,6 +2,8 @@
 {
     public static class ApiConstants
     {
+        public const string AccountRateLimit = "account";
+
         //Services
         public const string ActiveBookService = "activeBook";
         public const string BookNoteService = "bookNote";

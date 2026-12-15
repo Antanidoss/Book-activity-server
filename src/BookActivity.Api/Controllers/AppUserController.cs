@@ -39,7 +39,7 @@ namespace BookActivity.Api.Controllers
         }
 
         [HttpPost(ApiConstants.AddUserMethod)]
-        [EnableRateLimiting("account")]
+        [EnableRateLimiting(ApiConstants.AccountRateLimit)]
         [DtoValidator]
         public async Task<IActionResult> AddAsync([FromForm] CreateUserDto createUserModel)
         {
@@ -48,7 +48,7 @@ namespace BookActivity.Api.Controllers
         }
 
         [HttpPost(ApiConstants.AuthenticationMethod)]
-        [EnableRateLimiting("account")]
+        [EnableRateLimiting(ApiConstants.AccountRateLimit)]
         public async Task<ApiResult<AuthenticationResult>> AuthenticationAsync(
             [FromBody] AuthenticationModel authenticationModel)
         {
