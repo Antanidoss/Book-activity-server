@@ -23,8 +23,14 @@ public sealed class CatalogImporter
             ValidateText(author.Surname, 50, $"Author {author.Id}: surname");
         }
 
-        foreach (var category in categories)
-            ValidateText(category.Title, 100, $"Category {category.Id}: title");
+        for (var index = 0; index < categories.Length; index++)
+        {
+            var category = categories[index];
+            var title = category.Title?.Trim();
+            ValidateText(title, 100, $"Category {category.Id}: title");
+            categories[index] = category with { Title = title! };
+        }
+
         ValidateUnique(categories.Select(c => c.Title), "category title", StringComparer.OrdinalIgnoreCase);
 
         var coverPaths = new Dictionary<Guid, string>();
@@ -60,7 +66,7 @@ public sealed class CatalogImporter
         var knownCategories = existingCategories.Select(c => c.Id).ToHashSet();
         var knownBooks = existingBooks.Select(b => b.Id).ToHashSet();
         var authorNames = existingAuthors.ToLookup(a => (a.FirstName, a.Surname));
-        var categoryNames = existingCategories.ToLookup(c => c.Title, StringComparer.OrdinalIgnoreCase);
+        var categoryNames = existingCategories.ToLookup(c => c.Title.Trim(), StringComparer.OrdinalIgnoreCase);
         var bookNames = existingBooks.ToLookup(b => b.Title);
 
         foreach (var author in authors.Where(a => !knownAuthors.Contains(a.Id)))

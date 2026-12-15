@@ -44,13 +44,16 @@ public class CatalogImportTests : BaseTest
 
     private void Write(string file, object data) => File.WriteAllText(Path.Combine(_directory, file), JsonSerializer.Serialize(data));
 
-    [Test, Category("ReaderCatalogSearchAudit")]
-    public async Task CatalogImportReportsCategoryIdCollisionRegardlessOfCase()
+    [TestCase("Fiction")]
+    [TestCase("  Fiction  ")]
+    [Category("ReaderCatalogSearchAudit")]
+    public async Task CatalogImportReportsCategoryIdCollision(string importedTitle)
     {
         await WithServicesAsync(async (services, db) =>
         {
             var context = (BookActivityContext)db;
             var sender = services.GetRequiredService<ISender>();
+            Write("categories.json", new[] { new { id = _categoryId, title = importedTitle } });
             var existing = await sender.Send(new CreateCategoryCommand("fiction"));
             var match = await sender.Send(new CreateCategoryCommand("Fiction"));
             Assert.That(match.Id, Is.EqualTo(existing.Id));
