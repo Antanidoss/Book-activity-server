@@ -29,8 +29,10 @@ public partial class SessionTests
 
             using var response = await client.PutAsJsonAsync("/book/update", new
             {
-                bookId = book.Id, title = "Edited title",
-                authorIds = new[] { author.Id }, categoryIds = new[] { category.Id }
+                bookId = book.Id,
+                title = "Edited title",
+                authorIds = new[] { author.Id },
+                categoryIds = new[] { category.Id }
             });
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             var title = await db.Books.Where(b => b.Id == book.Id).Select(b => b.Title).SingleAsync();
