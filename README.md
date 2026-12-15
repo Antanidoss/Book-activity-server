@@ -118,6 +118,8 @@ PostgreSQL table names use `snake_case`. Post-to-book links are stored in `post_
 
 ## Monitoring with Grafana
 
+Для проверки рекламного маршрута запустите [локальный нагрузочный тест](docs/ad-route-load.md).
+
 The optional local monitoring stack displays API availability, request rate, server errors, response-time p95, process memory and CPU. It uses Prometheus with 15-day retention and a provisioned Grafana dashboard. It does not collect logs, database metrics, or outbox metrics.
 
 From the server repository, prepare the HTTPS certificate as described in [the Compose instructions](docs/audit-fixes.md), then set a local Grafana password and the two required Production account credentials. On an existing database, use the same email addresses already configured for those accounts. Start both profiles:
