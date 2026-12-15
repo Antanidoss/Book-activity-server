@@ -124,8 +124,10 @@ public class OpenLibraryWorkerTests : BaseTest
         });
     }
 
-    [Test]
-    public async Task PrefersRussianEditionDescriptionAndFallsBackToRussianWorkText()
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("Foreign summary")]
+    public async Task PrefersRussianEditionDescriptionAndFallsBackToRussianWorkText(string firstEditionDescription)
     {
         await WithServicesAsync(async (services, database) =>
         {
@@ -135,13 +137,30 @@ public class OpenLibraryWorkerTests : BaseTest
                 using var json = JsonDocument.Parse(query);
                 var root = json.RootElement;
                 if (root.GetProperty("type").GetString() == "/type/edition")
+                {
+                    var descriptions = new List<object>();
+                    if (firstEditionDescription != null)
+                        descriptions.Add(new
+                        {
+                            key = "/books/OL1M",
+                            description = firstEditionDescription
+                        });
+                    else
+                        descriptions.Add(new
+                        {
+                            key = "/books/OL2M",
+                            description = "This description mentions «Москва» but is in English."
+                        });
+                    descriptions.Add(new
+                    {
+                        key = "/books/OL1M",
+                        description = "Русская аннотация издания."
+                    });
                     return new(HttpStatusCode.OK)
                     {
-                        Content = JsonContent.Create(new[] {
-                            new { key = "/books/OL1M", description = "Русская аннотация издания." },
-                            new { key = "/books/OL2M", description = "This description mentions «Москва» but is in English." }
-                        })
+                        Content = JsonContent.Create(descriptions)
                     };
+                }
 
                 Assert.That(root.GetProperty("key").EnumerateArray().Select(k => k.GetString()), Is.EqualTo(new[] { "/works/OL2W" }));
                 return new(HttpStatusCode.OK)
@@ -221,13 +240,15 @@ public class OpenLibraryWorkerTests : BaseTest
         });
     }
 
-    [Test]
-    public async Task FreeTranslationBackfillsMissingBooksWithoutRepeatingDiscoveryOrSavingPartialText()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task FreeTranslationBackfillsMissingBooksWithoutRepeatingDiscoveryOrSavingPartialText(bool splitBeforeSpace)
     {
         await WithServicesAsync(async (services, database) =>
         {
             var db = (BookActivityContext)database;
-            var original = string.Concat(Enumerable.Repeat("A traveller visits the café. ", 30)).Trim();
+            var original = splitBeforeSpace ? new string('a', 500) + " next"
+                : string.Concat(Enumerable.Repeat("A traveller visits the café. ", 30)).Trim();
             var attempts = 0;
             var discovered = 0;
             var quota = true;

@@ -83,6 +83,11 @@ internal sealed class MyMemoryTranslation(HttpClient http)
             if (end < text.Length && wordEnd > start)
                 end = sentenceEnd > start ? sentenceEnd : wordEnd;
 
+            // Keep the separator with the translated chunk even when it falls just beyond the byte limit.
+            // Only the trimmed text is sent to the provider.
+            while (end < text.Length && char.IsWhiteSpace(text[end]))
+                end++;
+
             var chunk = text[start..end];
             if (!string.IsNullOrWhiteSpace(chunk))
                 yield return chunk;

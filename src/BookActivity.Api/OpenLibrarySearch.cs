@@ -80,20 +80,16 @@ internal sealed class OpenLibrarySearch(HttpClient http)
         var descriptions = records.Where(r => r?.Key != null).ToLookup(r => r.Key, r => r.ReadText());
         foreach (var book in books)
         {
-            var description = descriptions[keyOf(book)].FirstOrDefault();
-            if (description == null)
+            var texts = descriptions[keyOf(book)];
+            var russian = texts.FirstOrDefault(OpenLibraryBook.HasRussianDescription);
+            if (russian != null)
             {
-                continue;
-            }
-
-            if (OpenLibraryBook.HasRussianDescription(description))
-            {
-                book.Description = description;
+                book.Description = russian;
                 book.ForeignDescription = null;
             }
-            else
+            else if (texts.FirstOrDefault(text => text != null) is { } foreign)
             {
-                book.ForeignDescription = description;
+                book.ForeignDescription = foreign;
             }
         }
     }
