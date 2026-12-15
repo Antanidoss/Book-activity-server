@@ -24,6 +24,7 @@ internal sealed class AdRouteMetrics
             {
                 throw new InvalidDataException($"Expected HTTP {(int)expectedStatus}, received {status}.");
             }
+
             if (validate != null)
             {
                 await validate(response);
