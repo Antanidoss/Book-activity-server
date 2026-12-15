@@ -25,8 +25,13 @@ public class ReaderPositionTests : BaseTest
             var active = new ActiveBook(book.Id, _currentUser.Id) { TimeOfCreation = yesterday, TimeOfUpdate = yesterday };
             var file = new ReaderFile
             {
-                ActiveBook = active, ActiveBookId = active.Id, Version = Guid.NewGuid(),
-                PositionVersion = Guid.NewGuid(), FileName = "book.pdf", PageCount = 10, Content = [1]
+                ActiveBook = active,
+                ActiveBookId = active.Id,
+                Version = Guid.NewGuid(),
+                PositionVersion = Guid.NewGuid(),
+                FileName = "book.pdf",
+                PageCount = 10,
+                Content = [1]
             };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();

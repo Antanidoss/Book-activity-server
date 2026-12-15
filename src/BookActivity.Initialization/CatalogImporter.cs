@@ -28,7 +28,10 @@ public sealed class CatalogImporter
             var category = categories[index];
             var title = category.Title?.Trim();
             ValidateText(title, 100, $"Category {category.Id}: title");
-            categories[index] = category with { Title = title! };
+            categories[index] = category with
+            {
+                Title = title!
+            };
         }
 
         ValidateUnique(categories.Select(c => c.Title), "category title", StringComparer.OrdinalIgnoreCase);
