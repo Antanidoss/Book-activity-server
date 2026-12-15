@@ -28,7 +28,12 @@ public partial class SessionTests
             db.BookOpinionDislikes.Add(new BookOpinionDislike(book.Id, own.UserId, own.UserId));
             await db.SaveChangesAsync();
             var url = $"/bookOpinion/{own.Id}";
-            var edit = new { grade = 4.5, description = "Updated", userId = other.Id };
+            var edit = new
+            {
+                grade = 4.5,
+                description = "Updated",
+                userId = other.Id
+            };
             using var anonymous = await client.DeleteAsync(url);
             Assert.That(anonymous.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             await Login(client);
@@ -43,9 +48,21 @@ public partial class SessionTests
             var otherUrl = $"/bookOpinion/{foreign.Id}";
             await CheckError(await client.PutAsJsonAsync(otherUrl, edit), 4029);
             await CheckError(await client.DeleteAsync(otherUrl), 4029);
-            await CheckError(await client.PutAsJsonAsync(url, new { grade = 6, description = "Bad" }), 4028);
-            await CheckError(await client.PutAsJsonAsync(url, new { grade = 0, description = " " }), 4028);
-            await CheckError(await client.PutAsJsonAsync(url, new { grade = 2, description = new string('x', 1001) }),
+            await CheckError(await client.PutAsJsonAsync(url, new
+            {
+                grade = 6,
+                description = "Bad"
+            }), 4028);
+            await CheckError(await client.PutAsJsonAsync(url, new
+            {
+                grade = 0,
+                description = " "
+            }), 4028);
+            await CheckError(await client.PutAsJsonAsync(url, new
+            {
+                grade = 2,
+                description = new string('x', 1001)
+            }),
                 4028);
             var original = await db.BookOpinions.AsNoTracking().SingleAsync(o => o.Id == own.Id);
             Assert.That(original.Description, Is.EqualTo("First"));
@@ -67,7 +84,12 @@ public partial class SessionTests
             await CheckError(await client.PutAsJsonAsync(url, edit), 4029);
 
             using var replacement = await client.PostAsJsonAsync("/bookOpinion/add",
-                new { bookId = book.Id, grade = 3, description = "Replacement" });
+                new
+                {
+                    bookId = book.Id,
+                    grade = 3,
+                    description = "Replacement"
+                });
             Assert.That(replacement.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var replacementId = await db.BookOpinions.AsNoTracking().Where(o => o.UserId == own.UserId)
                 .Select(o => o.Id).SingleAsync();

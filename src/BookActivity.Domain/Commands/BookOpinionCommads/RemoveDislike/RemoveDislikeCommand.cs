@@ -8,7 +8,10 @@ namespace BookActivity.Domain.Commands.BookOpinionCommads.RemoveDislike
         public readonly Guid UserIdOpinion;
         public readonly Guid BookId;
 
-        public Guid? OpinionId { get; init; }
+        public Guid? OpinionId
+        {
+            get; init;
+        }
 
         public RemoveDislikeCommand(Guid userIdWhoDislike, Guid bookId, Guid userIdOpinion)
         {
