@@ -19,5 +19,6 @@ public enum ApiErrorCode
     BookRequestClosed = 4021,
     RequestedBookMissing = 4022,
     InvalidRequestedBook = 4023,
-    RequestedTitleAlreadyExists = 4024
+    RequestedTitleAlreadyExists = 4024,
+    InvalidCatalogRatingRange = 4030
 }

@@ -10,6 +10,48 @@ namespace BookActivity.Domain.Test;
 public class CatalogBookSortTests : BaseTest
 {
     [Test]
+    public async Task FractionalRatingRangeFiltersBeforeCountingAndPaging()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            foreach (var rating in new[] { 4f, 4.5f, 5f })
+            {
+                var book = new Book($"Rating {rating}", "Description", [], []);
+                db.Books.Add(book);
+                db.BookOpinions.Add(new BookOpinion(rating, "Review", _currentUser.Id, book.Id));
+            }
+
+            await db.SaveChangesAsync();
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            const string query = """
+                query ($ratingRange: CatalogRatingRangeInput = { from: 4.5, to: 5 }) {
+                    books(ratingRange: $ratingRange, take: 1) { totalCount items { title } }
+                }
+                """;
+            var result = JObject.Parse((await executor.ExecuteAsync(query)).ToJson());
+            Assert.That(result["errors"], Is.Null, result.ToString());
+            Assert.That((int)result["data"]["books"]["totalCount"], Is.EqualTo(2));
+            Assert.That(result["data"]["books"]["items"].Count(), Is.EqualTo(1));
+        });
+    }
+
+    [TestCase("-0.5", "4")]
+    [TestCase("0", "5.5")]
+    [TestCase("4.5", "4")]
+    public async Task InvalidRatingRangeIsRejected(string from, string to)
+    {
+        await WithServicesAsync(async (services, _) =>
+        {
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            var query = $$"""
+                { books(ratingRange: { from: {{from}}, to: {{to}} }) { totalCount } }
+                """;
+            var result = JObject.Parse((await executor.ExecuteAsync(query)).ToJson());
+            Assert.That((int)result["errors"][0]["extensions"]["errorCode"], Is.EqualTo(4030));
+        });
+    }
+
+    [Test]
     public async Task CatalogSortsFilteredBooksBeforePaging()
     {
         await WithServicesAsync(async (services, db) =>

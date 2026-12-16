@@ -11,5 +11,5 @@ public enum CatalogBookSort
     Popular
 }
 
-internal sealed record SearchBooks(int MinimumRating, int MaximumRating, CatalogBookSort? Sort, string Search)
+internal sealed record SearchBooks(float MinimumRating, float MaximumRating, CatalogBookSort? Sort, string Search)
     : IRequest<IQueryable<Book>>;
