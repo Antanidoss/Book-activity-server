@@ -8,11 +8,20 @@ namespace BookActivity.Shared.Models
         {
             get; set;
         }
-        public string Email { get; set; }
+        public string Email
+        {
+            get; set;
+        }
 
-        public bool HasPassword { get; set; }
+        public bool HasPassword
+        {
+            get; set;
+        }
 
-        public bool IsDemo { get; set; }
+        public bool IsDemo
+        {
+            get; set;
+        }
 
         public string UserName
         {

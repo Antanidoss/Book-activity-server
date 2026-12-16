@@ -72,7 +72,10 @@ namespace BookActivity.Domain.Interfaces
         {
             get; set;
         }
-        DbSet<EmailChallenge> EmailChallenges { get; }
+        DbSet<EmailChallenge> EmailChallenges
+        {
+            get;
+        }
 
         DbSet<BookRequest> BookRequests
         {

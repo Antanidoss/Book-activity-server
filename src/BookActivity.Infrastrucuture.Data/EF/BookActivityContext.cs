@@ -74,7 +74,10 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             get; set;
         }
-        public DbSet<EmailChallenge> EmailChallenges { get; set; }
+        public DbSet<EmailChallenge> EmailChallenges
+        {
+            get; set;
+        }
 
         public DbSet<BookRequest> BookRequests
         {

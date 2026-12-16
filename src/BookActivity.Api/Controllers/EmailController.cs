@@ -46,7 +46,10 @@ public sealed class EmailController(ISender sender, IConfiguration configuration
         if (User.Identity?.IsAuthenticated == true || key == null || email == null || input == null ||
             pending.Properties?.Items.ContainsKey(ExternalAuthentication.PendingYandex) != true)
         {
-            return BadRequest(new { errorCode = (int)ApiErrorCode.ExternalLoginFailed });
+            return BadRequest(new
+            {
+                errorCode = (int)ApiErrorCode.ExternalLoginFailed
+            });
         }
 
         if (input.Code == null)
@@ -59,7 +62,10 @@ public sealed class EmailController(ISender sender, IConfiguration configuration
             !string.IsNullOrWhiteSpace(configuration["AdminAddress"]), input.Code), ct);
         if (result.HasValue)
         {
-            return BadRequest(new { errorCode = (int)result.Value });
+            return BadRequest(new
+            {
+                errorCode = (int)result.Value
+            });
         }
 
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);

@@ -111,9 +111,14 @@ public partial class SessionTests
                 Assert.That(signup.Headers.GetValues("Set-Cookie"), Has.None.StartsWith("__Host-BookActivity.Session="));
                 var pending = signup.Headers.GetValues("Set-Cookie").Single(x => x.StartsWith("__Host-BookActivity.Pending="));
                 client.DefaultRequestHeaders.Add("Cookie", pending.Split(';')[0]);
-                (await client.PostAsJsonAsync("/user/email/yandex", new { })).EnsureSuccessStatusCode();
+                (await client.PostAsJsonAsync("/user/email/yandex", new
+                {
+                })).EnsureSuccessStatusCode();
                 var code = await ReadCode(mail, backchannel.Email);
-                completed = await client.PostAsJsonAsync("/user/email/yandex", new { code });
+                completed = await client.PostAsJsonAsync("/user/email/yandex", new
+                {
+                    code
+                });
                 completed.EnsureSuccessStatusCode();
                 client.DefaultRequestHeaders.Remove("Cookie");
             }
@@ -133,9 +138,16 @@ public partial class SessionTests
             client.DefaultRequestHeaders.Add("Cookie", signupCookie.Split(';')[0]);
             Assert.That(await client.GetFromJsonAsync<string[]>(linkablePath), Is.EqualTo(new[] { otherProvider }));
             const string newEmail = "replacement@example.net";
-            (await client.PostAsJsonAsync(ChangeCode, new { email = newEmail })).EnsureSuccessStatusCode();
+            (await client.PostAsJsonAsync(ChangeCode, new
+            {
+                email = newEmail
+            })).EnsureSuccessStatusCode();
             var changeCode = await ReadCode(mail, newEmail);
-            (await client.PostAsJsonAsync(ConfirmChange, new { email = newEmail, code = changeCode }))
+            (await client.PostAsJsonAsync(ConfirmChange, new
+            {
+                email = newEmail,
+                code = changeCode
+            }))
                 .EnsureSuccessStatusCode();
             Assert.That((await mail.ReadAsync()).GetProperty("to")[0].GetString(), Is.EqualTo(backchannel.Email));
             await scope.ServiceProvider.GetRequiredService<BookActivity.Domain.Interfaces.IDbContext>()

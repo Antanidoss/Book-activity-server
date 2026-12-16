@@ -315,7 +315,10 @@ public partial class SessionTests : BaseTest
         {
             async Task<HttpResponseMessage> Register(string nickname, string email)
             {
-                (await client.PostAsJsonAsync(SignupCode, new { email })).EnsureSuccessStatusCode();
+                (await client.PostAsJsonAsync(SignupCode, new
+                {
+                    email
+                })).EnsureSuccessStatusCode();
                 using var form = new MultipartFormDataContent
                 {
                     { new StringContent(await ReadCode(mail, email)), "verificationCode" },

@@ -45,9 +45,15 @@ public partial class SessionTests
         {
             const string email = "new@example.org";
             Assert.That((await RegisterReader(client, email, "")).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-            (await client.PostAsJsonAsync(SignupCode, new { email })).EnsureSuccessStatusCode();
+            (await client.PostAsJsonAsync(SignupCode, new
+            {
+                email
+            })).EnsureSuccessStatusCode();
             var code = await ReadCode(mail, email);
-            Assert.That((await client.PostAsJsonAsync(SignupCode, new { email })).StatusCode,
+            Assert.That((await client.PostAsJsonAsync(SignupCode, new
+            {
+                email
+            })).StatusCode,
                 Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That((await RegisterReader(client, "other@example.org", code)).StatusCode,
                 Is.EqualTo(HttpStatusCode.BadRequest));
@@ -66,14 +72,20 @@ public partial class SessionTests
         await WithApi(async (client, services) =>
         {
             const string email = "expired@example.org";
-            (await client.PostAsJsonAsync(SignupCode, new { email })).EnsureSuccessStatusCode();
+            (await client.PostAsJsonAsync(SignupCode, new
+            {
+                email
+            })).EnsureSuccessStatusCode();
             var expired = await ReadCode(mail, email);
             using var scope = services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
             await db.EmailChallenges.ExecuteUpdateAsync(update =>
                 update.SetProperty(x => x.SentAt, DateTimeOffset.UtcNow.AddMinutes(-11)));
             await AssertRecoveryError(await RegisterReader(client, email, expired), ApiErrorCode.InvalidEmailCode);
-            (await client.PostAsJsonAsync(SignupCode, new { email })).EnsureSuccessStatusCode();
+            (await client.PostAsJsonAsync(SignupCode, new
+            {
+                email
+            })).EnsureSuccessStatusCode();
             var current = await ReadCode(mail, email);
             (await RegisterReader(client, email, current)).EnsureSuccessStatusCode();
             Assert.That(await db.EmailChallenges.AnyAsync(), Is.False);
@@ -86,7 +98,10 @@ public partial class SessionTests
         var mail = new RecoveryMailBackchannel(HttpStatusCode.UnprocessableEntity);
         await WithApi(async (client, _) =>
         {
-            Task<HttpResponseMessage> Request(string email) => client.PostAsJsonAsync(SignupCode, new { email });
+            Task<HttpResponseMessage> Request(string email) => client.PostAsJsonAsync(SignupCode, new
+            {
+                email
+            });
             await AssertRecoveryError(await Request("invalid"), ApiErrorCode.InvalidRecoveryEmail);
             await AssertRecoveryError(await Request(RecoveryEmail), ApiErrorCode.DuplicateAccount);
             await AssertRecoveryError(await Request("new@example.org"), ApiErrorCode.EmailDeliveryFailed);
@@ -100,7 +115,10 @@ public partial class SessionTests
         await WithApi(async (client, _) =>
         {
             const string email = "limit@example.org";
-            (await client.PostAsJsonAsync(SignupCode, new { email })).EnsureSuccessStatusCode();
+            (await client.PostAsJsonAsync(SignupCode, new
+            {
+                email
+            })).EnsureSuccessStatusCode();
             var code = await ReadCode(mail, email);
             for (var i = 0; i < 5; i++)
             {
@@ -120,13 +138,24 @@ public partial class SessionTests
         {
             const string email = "race@example.org";
             await Login(client);
-            (await client.PostAsJsonAsync(ChangeCode, new { email, password = "ValidPassword123!" }))
+            (await client.PostAsJsonAsync(ChangeCode, new
+            {
+                email,
+                password = "ValidPassword123!"
+            }))
                 .EnsureSuccessStatusCode();
             var change = await ReadCode(mail, email);
-            (await client.PostAsJsonAsync(SignupCode, new { email })).EnsureSuccessStatusCode();
+            (await client.PostAsJsonAsync(SignupCode, new
+            {
+                email
+            })).EnsureSuccessStatusCode();
             var signup = await ReadCode(mail, email);
             var responses = await Task.WhenAll(RegisterReader(client, email, signup),
-                client.PostAsJsonAsync(ConfirmChange, new { email, code = change }));
+                client.PostAsJsonAsync(ConfirmChange, new
+                {
+                    email,
+                    code = change
+                }));
             Assert.That(responses.Count(result => result.IsSuccessStatusCode), Is.EqualTo(1));
             await AssertRecoveryError(responses.Single(result => !result.IsSuccessStatusCode),
                 ApiErrorCode.DuplicateAccount);
@@ -143,10 +172,18 @@ public partial class SessionTests
         await WithApi(async (client, services) =>
         {
             const string email = "changed@example.org";
-            var input = new { email, password = "ValidPassword123!" };
+            var input = new
+            {
+                email,
+                password = "ValidPassword123!"
+            };
             Assert.That((await client.PostAsJsonAsync(ChangeCode, input)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             await Login(client);
-            Assert.That((await client.PostAsJsonAsync(ChangeCode, new { email, password = "wrong" })).StatusCode,
+            Assert.That((await client.PostAsJsonAsync(ChangeCode, new
+            {
+                email,
+                password = "wrong"
+            })).StatusCode,
                 Is.EqualTo(HttpStatusCode.BadRequest));
             (await client.PostAsJsonAsync(ChangeCode, input)).EnsureSuccessStatusCode();
             var code = await ReadCode(mail, email);
@@ -154,7 +191,11 @@ public partial class SessionTests
             using var scope = services.CreateScope();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
             Assert.That(await users.FindByEmailAsync(email), Is.Null);
-            (await client.PostAsJsonAsync(ConfirmChange, new { email, code })).EnsureSuccessStatusCode();
+            (await client.PostAsJsonAsync(ConfirmChange, new
+            {
+                email,
+                code
+            })).EnsureSuccessStatusCode();
             var notice = await mail.ReadAsync();
             Assert.That(notice.GetProperty("to")[0].GetString(), Is.EqualTo(RecoveryEmail));
             var reader = await users.FindByEmailAsync(email);

@@ -41,6 +41,9 @@ internal sealed class AuthenticationUserQueryHandler : IRequestHandler<Authentic
 
         await _signInManager.SignInAsync(user, LoginSession.Properties(request.RememberMe));
         return new AuthenticationResult(user.Id, user.UserName, user.Email, user.AvatarImage,
-            System.Linq.Enumerable.ToArray(roles)) { IsDemo = user.IsDemo };
+            System.Linq.Enumerable.ToArray(roles))
+        {
+            IsDemo = user.IsDemo
+        };
     }
 }

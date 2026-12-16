@@ -107,7 +107,13 @@ public sealed class PasswordRecoveryMail : BackgroundService, IAccountMail
             return false;
         }
 
-        var body = JsonSerializer.Serialize(new { from = _from, to = new[] { recipient }, subject, text });
+        var body = JsonSerializer.Serialize(new
+        {
+            from = _from,
+            to = new[] { recipient },
+            subject,
+            text
+        });
         using var client = _clients.CreateClient(nameof(PasswordRecoveryMail));
         var key = Guid.NewGuid().ToString("N");
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)

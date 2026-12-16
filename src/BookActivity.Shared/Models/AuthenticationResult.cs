@@ -12,7 +12,10 @@ namespace BookActivity.Shared.Models
         {
             get; set;
         }
-        public bool IsDemo { get; set; }
+        public bool IsDemo
+        {
+            get; set;
+        }
 
         public string Email
         {
