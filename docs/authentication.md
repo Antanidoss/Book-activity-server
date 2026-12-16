@@ -79,15 +79,15 @@
 | `Authentication__Google__ClientSecret` | Client secret этого клиента |
 | `Authentication__Yandex__ClientId` | ClientID приложения в Яндекс OAuth |
 | `Authentication__Yandex__ClientSecret` | Client secret того же приложения |
-| `ClientAddress` | `https://book-activity-client.onrender.com` |
+| `ClientAddress` | `https://book-activity.app` |
 
 Оба значения одной пары включают провайдера. Если убрать оба, его кнопки скрываются. Частично заполненная пара останавливает запуск с указанием недостающей конфигурации. Секреты храните в окружении API.
 
-Для клиента оставьте `VITE_SERVER_ADDRESS=https://book-activity-client.onrender.com/api`. Зарегистрируйте в Google адрес `https://book-activity-client.onrender.com/api/signin-google`, в Яндексе — `https://book-activity-client.onrender.com/api/signin-yandex`. Для Google используются права `openid email`, для Яндекса — `login:email`. Прокси должен передавать эти GET-запросы, а также `/api/user/external` и его подмаршруты в API со снятием внешнего префикса `/api`, сохраняя cookies и query string. Публичный адрес участвует и в начале авторизации, и при обмене кода на токен.
+Для клиента оставьте `VITE_SERVER_ADDRESS=/api`. Зарегистрируйте в Google адрес `https://book-activity.app/api/signin-google`, в Яндексе — `https://book-activity.app/api/signin-yandex`. Для Google используются права `openid email`, для Яндекса — `login:email`. Прокси должен передавать эти GET-запросы, а также `/api/user/external` и его подмаршруты в API со снятием внешнего префикса `/api`, сохраняя cookies и query string. Публичный адрес участвует и в начале авторизации, и при обмене кода на токен.
 
 На Render сервер строит адрес возврата из `ClientAddress`, префикса `/api` и пути провайдера. При локальном `ClientAddress` используется адрес прямого HTTPS-запроса к локальному API, включая его порт. Для стандартного профиля разработки зарегистрируйте `https://localhost:5001/signin-google` и `https://localhost:5001/signin-yandex`. Если API опубликован на отдельном домене или под другим префиксом, можно явно задать его базовый адрес через `Authentication__PublicApiUrl`.
 
-После развёртывания откройте `https://book-activity-client.onrender.com/api/user/external`: при настройке обоих провайдеров ответ содержит `["Google","Yandex"]`.
+После развёртывания откройте `https://book-activity.app/api/user/external`: при настройке обоих провайдеров ответ содержит `["Google","Yandex"]`.
 
 PostgreSQL применяет миграцию при запуске.
 
