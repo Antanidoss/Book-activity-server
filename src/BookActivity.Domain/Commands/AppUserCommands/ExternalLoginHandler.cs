@@ -1,3 +1,4 @@
+using BookActivity.Domain.Commands.AppUserCommands.EmailVerification;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using BookActivity.Shared.Models;
@@ -12,7 +13,7 @@ using System.Threading.Tasks;
 namespace BookActivity.Domain.Commands.AppUserCommands;
 
 internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInManager<AppUser> signIn,
-    IDbContext db) : IRequestHandler<ExternalLogin, ApiErrorCode?>
+    IDbContext db, EmailCodes codes) : IRequestHandler<ExternalLogin, ApiErrorCode?>
 {
     public async Task<ApiErrorCode?> Handle(ExternalLogin request, CancellationToken ct)
     {
@@ -39,6 +40,11 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
             return null;
         }
 
+        if (request.VerificationCode != null && owner != null)
+        {
+            return ApiErrorCode.ExternalLoginFailed;
+        }
+
         if (owner == null)
         {
             if (string.IsNullOrWhiteSpace(request.Email))
@@ -48,8 +54,23 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
             if (await users.FindByEmailAsync(request.Email) != null)
                 return ApiErrorCode.ExternalAccountNeedsLink;
 
+            if (request.Provider == "Yandex")
+            {
+                if (request.VerificationCode == null)
+                {
+                    return ApiErrorCode.ExternalEmailRequired;
+                }
+
+                if (!await codes.ConsumeAsync(EmailCodes.External(request.Key), users.NormalizeEmail(request.Email),
+                    request.VerificationCode, ct))
+                {
+                    await transaction.CommitAsync(ct);
+                    return ApiErrorCode.InvalidEmailCode;
+                }
+            }
+
             var suffix = Guid.NewGuid().ToString("N");
-            owner = new AppUser($"user_{suffix}", request.Email);
+            owner = new AppUser($"user_{suffix}", request.Email) { EmailConfirmed = true };
             if (!(await users.CreateAsync(owner)).Succeeded || !(await users.AddLoginAsync(owner, login)).Succeeded)
                 return ApiErrorCode.ExternalLoginFailed;
         }

@@ -1,3 +1,4 @@
+using BookActivity.Domain.Commands.AppUserCommands.EmailVerification;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Mail;
@@ -10,7 +11,7 @@ using MediatR;
 
 namespace BookActivity.Api.PasswordRecovery;
 
-public sealed class PasswordRecoveryMail : BackgroundService
+public sealed class PasswordRecoveryMail : BackgroundService, IAccountMail
 {
     private const int MaxAttempts = 3;
     private const string IdempotencyHeader = "Idempotency-Key";
@@ -85,15 +86,28 @@ public sealed class PasswordRecoveryMail : BackgroundService
 
         var (userId, recipient, token) = grant.Value;
         var link = $"{_resetUrl}#userId={userId:D}&token={Uri.EscapeDataString(token)}";
-        var body = JsonSerializer.Serialize(new
-        {
-            from = _from,
-            to = new[] { recipient },
-            subject = "Восстановление пароля Book Activity",
-            text = $"Для выбора нового пароля откройте ссылку:\n{link}\n\n" +
-                "Если вы не запрашивали восстановление, проигнорируйте письмо."
-        });
+        await SendAsync(recipient, "Восстановление пароля Book Activity",
+            $"Для выбора нового пароля откройте ссылку:\n{link}\n\n" +
+            "Если вы не запрашивали восстановление, проигнорируйте письмо.", cancellationToken);
+    }
 
+    public Task<bool> SendCodeAsync(string email, string code, bool change, CancellationToken ct) =>
+        SendAsync(email, change ? "Смена почты Book Activity" : "Регистрация в Book Activity",
+            $"Ваш код подтверждения: {code}\n\nОн действует 10 минут. Никому не сообщайте код. " +
+            "Если вы не запрашивали код, проигнорируйте письмо.", ct);
+
+    public Task NotifyChangedAsync(string previousEmail, CancellationToken ct) =>
+        SendAsync(previousEmail, "Почта Book Activity изменена",
+            "В вашем профиле изменили адрес электронной почты. Если это были не вы, обратитесь в поддержку.", ct);
+
+    private async Task<bool> SendAsync(string recipient, string subject, string text, CancellationToken cancellationToken)
+    {
+        if (_resetUrl == null)
+        {
+            return false;
+        }
+
+        var body = JsonSerializer.Serialize(new { from = _from, to = new[] { recipient }, subject, text });
         using var client = _clients.CreateClient(nameof(PasswordRecoveryMail));
         var key = Guid.NewGuid().ToString("N");
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)
@@ -109,22 +123,22 @@ public sealed class PasswordRecoveryMail : BackgroundService
                     cancellationToken);
                 if (response.IsSuccessStatusCode)
                 {
-                    return;
+                    return true;
                 }
 
-                _logger.LogWarning("Password recovery delivery attempt {Attempt} rejected (HTTP {StatusCode})",
+                _logger.LogWarning("Account mail delivery attempt {Attempt} rejected (HTTP {StatusCode})",
                     attempt, (int)response.StatusCode);
                 if (response.StatusCode is not (HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests) &&
                     (int)response.StatusCode < 500)
                 {
-                    return;
+                    return false;
                 }
 
                 var retryAfter = response.Headers.RetryAfter;
                 var requestedDelay = retryAfter?.Delta ?? retryAfter?.Date - DateTimeOffset.UtcNow;
                 if (requestedDelay > TimeSpan.FromSeconds(10))
                 {
-                    return;
+                    return false;
                 }
 
                 if (requestedDelay > delay)
@@ -135,7 +149,7 @@ public sealed class PasswordRecoveryMail : BackgroundService
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested &&
                 exception is HttpRequestException or OperationCanceledException)
             {
-                _logger.LogWarning("Password recovery delivery attempt {Attempt} failed ({FailureType})",
+                _logger.LogWarning("Account mail delivery attempt {Attempt} failed ({FailureType})",
                     attempt, exception.GetType().Name);
             }
 
@@ -144,5 +158,7 @@ public sealed class PasswordRecoveryMail : BackgroundService
                 await Task.Delay(delay, cancellationToken);
             }
         }
+
+        return false;
     }
 }

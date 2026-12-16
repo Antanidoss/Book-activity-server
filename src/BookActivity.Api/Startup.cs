@@ -51,6 +51,8 @@ namespace BookActivity.Api
             services.AddHttpClient(nameof(PasswordRecoveryMail), client => client.Timeout = TimeSpan.FromSeconds(10))
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
             services.AddSingleton<PasswordRecoveryMail>();
+            services.AddSingleton<BookActivity.Domain.Commands.AppUserCommands.EmailVerification.IAccountMail>(
+                provider => provider.GetRequiredService<PasswordRecoveryMail>());
             services.AddHostedService(provider => provider.GetRequiredService<PasswordRecoveryMail>());
             services.AddHttpClient(nameof(OpenLibrarySearch))
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
@@ -69,14 +71,18 @@ namespace BookActivity.Api
             services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-                options.AddPolicy(ApiConstants.AccountRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 10,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueLimit = 0
-                    }));
+                options.AddPolicy(ApiConstants.AccountRateLimit, AccountLimit);
+                options.AddPolicy(ApiConstants.EmailRateLimit, AccountLimit);
+
+                static RateLimitPartition<string> AccountLimit(HttpContext context) =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 10,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0
+                        });
             });
         }
 

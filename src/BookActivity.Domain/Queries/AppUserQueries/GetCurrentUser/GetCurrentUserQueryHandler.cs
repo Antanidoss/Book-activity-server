@@ -32,6 +32,9 @@ namespace BookActivity.Domain.Queries.AppUserQueries.GetCurrentUser
             var currentUser = new CurrentUser
             {
                 Id = user.Id,
+                Email = user.Email,
+                HasPassword = await _userManager.HasPasswordAsync(user),
+                IsDemo = user.IsDemo,
                 AvatarImage = user.AvatarImage,
                 UserName = user.UserName,
                 Roles = (await _userManager.GetRolesAsync(user)).ToArray()

@@ -74,6 +74,8 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             get; set;
         }
+        public DbSet<EmailChallenge> EmailChallenges { get; set; }
+
         public DbSet<BookRequest> BookRequests
         {
             get; set;
@@ -230,6 +232,8 @@ namespace BookActivity.Infrastructure.Data.EF
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            builder.Entity<EmailChallenge>().HasIndex(x => x.SentAt);
+
             var requests = builder.Entity<BookRequest>();
             requests.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
             requests.Property(r => r.Title).HasMaxLength(Book.MaxTitleLength);

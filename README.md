@@ -39,7 +39,7 @@ Format C# with `dotnet format whitespace BookActivity.sln` and `dotnet format st
 
 # How to start a project locally
 
-Настройка почтового сервиса для восстановления пароля описана в [инструкции по аутентификации](docs/authentication.md#восстановление-пароля-читателя).
+Для регистрации по email, первого входа через Яндекс ID, смены почты и восстановления пароля настройте [отправку писем через Resend](docs/authentication.md#настройка-отправки). Перед обновлением изучите [условия перехода](docs/authentication.md#подтверждение-и-смена-почты).
 
 #### 1. Clone the repository
 ---

@@ -540,6 +540,27 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.ToTable("categories");
                 });
 
+            modelBuilder.Entity("BookActivity.Domain.Models.EmailChallenge", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProtectedCode")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt");
+
+                    b.ToTable("email_challenges");
+                });
+
             modelBuilder.Entity("BookActivity.Domain.Models.FeedDelivery", b =>
                 {
                     b.Property<Guid>("UserId")

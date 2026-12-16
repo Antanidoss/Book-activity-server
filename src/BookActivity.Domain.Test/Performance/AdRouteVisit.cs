@@ -37,7 +37,7 @@ internal static class AdRouteVisit
         """;
 
     public static async Task<(Guid ActiveBookId, Guid BookId, Guid UserId)?> RunAsync(
-        HttpClient client, AdRouteMetrics metrics, string nickname, bool register, CancellationToken ct)
+        HttpClient client, AdRouteMetrics metrics, string nickname, bool register, CancellationToken ct, TestAccountMail mail = null)
     {
         if (!await metrics.Measure("guest", () => client.GetAsync("/user/getCurrentUser", ct),
                 expectedStatus: HttpStatusCode.Unauthorized))
@@ -89,8 +89,15 @@ internal static class AdRouteVisit
 
         var email = $"{nickname}@example.test";
         const string password = "RouteFixture123!";
+        if (!await metrics.Measure("code", () => client.PostAsJsonAsync("/user/email/registration", new { email }, ct),
+            expectedStatus: HttpStatusCode.NoContent))
+        {
+            return null;
+        }
+
         using var form = new MultipartFormDataContent
         {
+            { new StringContent(mail.Codes[email]), "verificationCode" },
             { new StringContent(nickname), "nickname" },
             { new StringContent(email), "email" },
             { new StringContent(password), "password" }

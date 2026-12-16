@@ -14,6 +14,7 @@ namespace BookActivity.Api;
 
 internal static class ExternalAuthentication
 {
+    internal const string PendingYandex = "pendingYandex";
     internal const string LinkUserId = "linkUserId";
     internal const string Remember = "remember";
     internal const string ReturnTo = "returnTo";
@@ -32,6 +33,14 @@ internal static class ExternalAuthentication
 
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
+        services.ConfigureExternalCookie(options =>
+        {
+            options.Cookie.Name = "__Host-BookActivity.Pending";
+            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SameSite = SameSiteMode.None;
+            options.Cookie.Path = "/";
+            options.SlidingExpiration = false;
+        });
         var authentication = services.AddAuthentication();
         foreach (var provider in new[] { "Google", "Yandex" })
         {
@@ -126,6 +135,22 @@ internal static class ExternalAuthentication
                 properties.ContainsKey(Remember), rejectAdmin);
             error = await context.HttpContext.RequestServices.GetRequiredService<ISender>()
                 .Send(command, context.HttpContext.RequestAborted);
+        }
+
+        if (error == ApiErrorCode.ExternalEmailRequired)
+        {
+            var pending = new AuthenticationProperties
+            {
+                ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(20),
+                AllowRefresh = false
+            };
+            pending.Items[PendingYandex] = "true";
+            if (properties.ContainsKey(Remember))
+            {
+                pending.Items[Remember] = "true";
+            }
+
+            await context.HttpContext.SignInAsync(IdentityConstants.ExternalScheme, context.Principal, pending);
         }
 
         context.Response.Redirect(Destination(client, context.Properties, error));

@@ -1,7 +1,8 @@
-﻿namespace BookActivity.Api.Common.Constants
+namespace BookActivity.Api.Common.Constants
 {
     public static class ApiConstants
     {
+        public const string EmailRateLimit = "email";
         public const string AccountRateLimit = "account";
 
         //Services

@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using BookActivity.Domain.Commands.AppUserCommands.EmailVerification;
 using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Cache;
 using BookActivity.Domain.Commands;
@@ -73,6 +74,12 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<IssuePasswordResetLink, (Guid UserId, string Email, string Token)?>,
                 ReaderPasswordRecovery>();
             services.AddScoped<IRequestHandler<ResetReaderPassword, ValidationResult>, ReaderPasswordRecovery>();
+            services.AddSingleton(TimeProvider.System);
+            services.AddScoped<EmailCodes>();
+            services.AddScoped<IRequestHandler<RequestEmailCode, ValidationResult>, EmailCommandHandler>();
+            services.AddScoped<IRequestHandler<ConfirmEmailChange, ValidationResult>, EmailCommandHandler>();
+            RegisterValidation<RequestEmailCode, RequestEmailCodeValidator>(services);
+            RegisterValidation<ConfirmEmailChange, ConfirmEmailChangeValidator>(services);
             RegisterValidation<ResetReaderPassword, ResetReaderPasswordValidator>(services);
             services.AddScoped<IRequestHandler<SubmitBookRequest, bool>, BookRequestHandler>();
             services.AddScoped<IRequestHandler<PendingBookRequests, BookRequest[]>, BookRequestHandler>();

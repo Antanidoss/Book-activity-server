@@ -15,6 +15,18 @@ namespace BookActivity.Domain.Test;
 
 public partial class SessionTests
 {
+    [Test]
+    public async Task GuestCannotLinkProvider()
+    {
+        await WithApi(async (client, _) =>
+        {
+            Assert.That((await client.GetAsync("/user/external/linkable")).StatusCode,
+                Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That((await client.PostAsync("/user/external/Google/link", null)).StatusCode,
+                Is.EqualTo(HttpStatusCode.Unauthorized));
+        });
+    }
+
     [TestCase("Google", null)]
     [TestCase("Yandex", null)]
     [TestCase("Google", "https://api.example/custom")]
@@ -23,6 +35,7 @@ public partial class SessionTests
         const string clientOrigin = "https://frontend.example";
         const string linkablePath = "/user/external/linkable";
         var otherProvider = provider == "Google" ? "Yandex" : "Google";
+        var mail = new RecoveryMailBackchannel();
         var backchannel = new ProviderBackchannel(provider, apiOverride ?? clientOrigin + "/api");
         await WithApi(async (client, services) =>
         {
@@ -30,9 +43,6 @@ public partial class SessionTests
             client.DefaultRequestHeaders.Add("Origin", clientOrigin);
             var providers = await client.GetFromJsonAsync<string[]>("/user/external");
             Assert.That(providers, Is.EquivalentTo(new[] { provider, otherProvider }));
-            Assert.That((await client.GetAsync(linkablePath)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-            Assert.That((await client.PostAsync($"/user/external/{provider}/link", null)).StatusCode,
-                Is.EqualTo(HttpStatusCode.Unauthorized));
 
             async Task<HttpResponseMessage> Complete(string action, bool correlation = true, bool sendSession = true)
             {
@@ -94,18 +104,50 @@ public partial class SessionTests
             Assert.That(missingEmail.Headers.Location.Query, Does.Contain("errorCode=1003"));
             backchannel.Email = "reader@example.net";
             using var signup = await Complete("login");
-            Assert.That(signup.Headers.Location.Query, Does.Contain("external=success"));
+            HttpResponseMessage completed = signup;
+            if (provider == "Yandex")
+            {
+                Assert.That(signup.Headers.Location.Query, Does.Contain("errorCode=1014"));
+                Assert.That(signup.Headers.GetValues("Set-Cookie"), Has.None.StartsWith("__Host-BookActivity.Session="));
+                var pending = signup.Headers.GetValues("Set-Cookie").Single(x => x.StartsWith("__Host-BookActivity.Pending="));
+                client.DefaultRequestHeaders.Add("Cookie", pending.Split(';')[0]);
+                (await client.PostAsJsonAsync("/user/email/yandex", new { })).EnsureSuccessStatusCode();
+                var code = await ReadCode(mail, backchannel.Email);
+                completed = await client.PostAsJsonAsync("/user/email/yandex", new { code });
+                completed.EnsureSuccessStatusCode();
+                client.DefaultRequestHeaders.Remove("Cookie");
+            }
+            else
+            {
+                Assert.That(signup.Headers.Location.Query, Does.Contain("external=success"));
+            }
+
             using var scope = services.CreateScope();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
             var reader = await users.FindByLoginAsync(provider, backchannel.Key);
             Assert.That(reader.Email, Is.EqualTo(backchannel.Email));
             Assert.That(await users.HasPasswordAsync(reader), Is.False);
-            var signupCookie = signup.Headers.GetValues("Set-Cookie")
+            Assert.That(reader.EmailConfirmed, Is.True);
+            var signupCookie = completed.Headers.GetValues("Set-Cookie")
                 .Single(value => value.StartsWith("__Host-BookActivity.Session="));
             client.DefaultRequestHeaders.Add("Cookie", signupCookie.Split(';')[0]);
             Assert.That(await client.GetFromJsonAsync<string[]>(linkablePath), Is.EqualTo(new[] { otherProvider }));
+            const string newEmail = "replacement@example.net";
+            (await client.PostAsJsonAsync(ChangeCode, new { email = newEmail })).EnsureSuccessStatusCode();
+            var changeCode = await ReadCode(mail, newEmail);
+            (await client.PostAsJsonAsync(ConfirmChange, new { email = newEmail, code = changeCode }))
+                .EnsureSuccessStatusCode();
+            Assert.That((await mail.ReadAsync()).GetProperty("to")[0].GetString(), Is.EqualTo(backchannel.Email));
+            await scope.ServiceProvider.GetRequiredService<BookActivity.Domain.Interfaces.IDbContext>()
+                .Entry(reader).ReloadAsync();
+            Assert.That(reader.Email, Is.EqualTo(newEmail));
             var secondLogin = new UserLoginInfo(otherProvider, "other-account", otherProvider);
             Assert.That((await users.AddLoginAsync(reader, secondLogin)).Succeeded, Is.True);
+            client.DefaultRequestHeaders.Remove("Cookie");
+            using var resumed = await Complete("login");
+            var resumedSession = resumed.Headers.GetValues("Set-Cookie")
+                .Single(value => value.StartsWith("__Host-BookActivity.Session="));
+            client.DefaultRequestHeaders.Add("Cookie", resumedSession.Split(';')[0]);
             Assert.That(await client.GetFromJsonAsync<string[]>(linkablePath), Is.Empty);
             Assert.That(await client.GetFromJsonAsync<string[]>("/user/external"), Is.EquivalentTo(providers));
             client.DefaultRequestHeaders.Remove("Cookie");
@@ -114,6 +156,7 @@ public partial class SessionTests
             Assert.That(locked.Headers.Location.Query, Does.Contain("errorCode=1003"));
         }, web =>
         {
+            mail.Configure(web);
             web.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string>
             {
                 ["ClientAddress"] = clientOrigin,

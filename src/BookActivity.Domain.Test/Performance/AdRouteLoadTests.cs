@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using BookActivity.Api;
+using BookActivity.Domain.Commands.AppUserCommands.EmailVerification;
 using BookActivity.Infrastructure.Data.EF;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -48,6 +49,7 @@ public sealed class AdRouteLoadTests
                     ["Monitoring:Enabled"] = "true"
                 }))
                 .ConfigureWebHostDefaults(web => web.UseTestServer().UseStartup<Startup>()
+                    .ConfigureServices(services => services.AddSingleton<IAccountMail, TestAccountMail>())
                     .UseSetting(WebHostDefaults.ApplicationKey, typeof(Startup).Assembly.FullName))
                 .Build();
             using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5));
@@ -106,7 +108,7 @@ public sealed class AdRouteLoadTests
         {
             using var client = CreateClient(host);
             var book = await AdRouteVisit.RunAsync(client, metrics, $"visitor_{concurrency}_{index}", index % 6 == 0,
-                token);
+                token, (TestAccountMail)host.Services.GetRequiredService<IAccountMail>());
             if (book.HasValue)
             {
                 saved.Add(book.Value);

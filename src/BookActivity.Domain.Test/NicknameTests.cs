@@ -1,4 +1,5 @@
 using BookActivity.Common.Test;
+using BookActivity.Domain.Commands.AppUserCommands.EmailVerification;
 using BookActivity.Domain.Commands.AppUserCommands.AddAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser;
 using BookActivity.Domain.Models;
@@ -15,14 +16,29 @@ namespace BookActivity.Domain.Test;
 
 public class NicknameTests : BaseTest
 {
+    private readonly TestAccountMail _mail = new();
+
+    protected override void ConfigureServices(IServiceCollection services) =>
+        services.AddSingleton<IAccountMail>(_mail);
+
     [Test]
     public async Task RegistrationAndUpdateEnforceNicknameButAllowRepeatedAndEmptyNames()
     {
         await WithServicesAsync(async (services, db) =>
         {
             var mediator = services.GetRequiredService<ISender>();
-            async Task<FluentValidation.Results.ValidationResult> Register(string nick, string email, string name) =>
-                await mediator.Send(new AddAppUserCommand { Nickname = nick, Email = email, Name = name, Password = "LongPassword123!" });
+            async Task<FluentValidation.Results.ValidationResult> Register(string nick, string email, string name)
+            {
+                await mediator.Send(new RequestEmailCode(email));
+                return await mediator.Send(new AddAppUserCommand
+                {
+                    Nickname = nick,
+                    Email = email,
+                    Name = name,
+                    Password = "LongPassword123!",
+                    VerificationCode = _mail.Codes[email]
+                });
+            }
 
             Assert.That((await Register("reader_one", "one@example.com", "Alex")).IsValid, Is.True);
             Assert.That((await Register("reader_two", "two@example.com", "Alex")).IsValid, Is.True);
@@ -41,8 +57,11 @@ public class NicknameTests : BaseTest
             async Task<FluentValidation.Results.ValidationResult> RegisterConcurrently(string email)
             {
                 using var scope = services.CreateScope();
-                return await scope.ServiceProvider.GetRequiredService<ISender>().Send(new AddAppUserCommand
+                var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+                await sender.Send(new RequestEmailCode(email));
+                return await sender.Send(new AddAppUserCommand
                 {
+                    VerificationCode = _mail.Codes[email],
                     Nickname = "race_nickname",
                     Email = email,
                     Password = "LongPassword123!"

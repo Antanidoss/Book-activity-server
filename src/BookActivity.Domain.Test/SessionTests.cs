@@ -310,12 +310,15 @@ public partial class SessionTests : BaseTest
     [Test]
     public async Task RegistrationRequiresUniqueNicknameAndAllowsEmptyNames()
     {
+        var mail = new RecoveryMailBackchannel();
         await WithApi(async (client, _) =>
         {
             async Task<HttpResponseMessage> Register(string nickname, string email)
             {
+                (await client.PostAsJsonAsync(SignupCode, new { email })).EnsureSuccessStatusCode();
                 using var form = new MultipartFormDataContent
                 {
+                    { new StringContent(await ReadCode(mail, email)), "verificationCode" },
                     { new StringContent(nickname), "nickname" },
                     { new StringContent(email), "email" },
                     { new StringContent("ValidPassword123!"), "password" }
@@ -333,7 +336,7 @@ public partial class SessionTests : BaseTest
             Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             var duplicateJson = await duplicate.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
             Assert.That(duplicateJson.GetProperty("errorCode").GetInt32(), Is.EqualTo(1005));
-        });
+        }, mail.Configure);
     }
 
     [Test]

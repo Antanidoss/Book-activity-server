@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace BookActivity.Shared.Models
 {
@@ -12,6 +12,8 @@ namespace BookActivity.Shared.Models
         {
             get; set;
         }
+        public bool IsDemo { get; set; }
+
         public string Email
         {
             get; set;
