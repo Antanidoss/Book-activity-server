@@ -19,8 +19,9 @@ public class ReadingMemoryTests : BaseTest
         services.AddSingleton(Mock.Of<TimeProvider>(clock => clock.GetUtcNow() == new DateTimeOffset(Today)));
     }
 
-    [Test]
-    public async Task OnlyOwnerGetsOnePrivateNoteWithAnniversaryFirst()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task OnlyOwnerGetsThreeDayOldMemoryWithAnniversaryFirst(bool isQuote)
     {
         await WithServicesAsync(async (services, db) =>
         {
@@ -28,13 +29,20 @@ public class ReadingMemoryTests : BaseTest
             var active = new ActiveBook(book.Id, _currentUser.Id);
             db.ActiveBooks.Add(active);
             var anniversary = Today.AddYears(-1);
-            db.BookNotes.Add(new BookNote("public", active.Id) { IsQuote = true, TimeOfCreation = anniversary });
-            db.BookNotes.Add(new BookNote("recent", active.Id) { TimeOfCreation = Today.AddDays(-29) });
+            db.BookNotes.Add(new BookNote("recent", active.Id)
+            {
+                IsQuote = isQuote,
+                TimeOfCreation = Today.AddDays(-2)
+            });
             await db.SaveChangesAsync();
             var controller = new FeedController(services.GetRequiredService<ISender>());
             Assert.That(await controller.Memory(_currentUser, default), Is.InstanceOf<NoContentResult>());
 
-            var note = new BookNote("private", active.Id) { TimeOfCreation = Today.AddDays(-30).AddHours(23) };
+            var note = new BookNote("memory", active.Id)
+            {
+                IsQuote = isQuote,
+                TimeOfCreation = Today.AddDays(-3).AddHours(23)
+            };
             db.BookNotes.Add(note);
             await db.SaveChangesAsync();
 
@@ -49,6 +57,7 @@ public class ReadingMemoryTests : BaseTest
             Assert.That(fallback.UserId, Is.EqualTo(_currentUser.Id));
             Assert.That(fallback.Day, Is.EqualTo(DateOnly.FromDateTime(Today)));
             Assert.That(fallback.Text, Is.EqualTo(note.Note));
+            Assert.That(fallback.IsQuote, Is.EqualTo(isQuote));
             Assert.That(fallback.IsAnniversary, Is.False);
             Assert.That(fallback.Book.Id, Is.EqualTo(book.Id));
             Assert.That(fallback.Authors, Is.Not.Empty);
@@ -64,6 +73,7 @@ public class ReadingMemoryTests : BaseTest
 
             var memory = await Load();
             Assert.That(memory.Text, Is.EqualTo("reader"));
+            Assert.That(memory.IsQuote, Is.False);
             Assert.That(memory.IsAnniversary, Is.True);
             Assert.That(memory.NoteDate, Is.EqualTo(DateOnly.FromDateTime(anniversary)));
             Assert.That((await Load()).Text, Is.EqualTo(memory.Text));

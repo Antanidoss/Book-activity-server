@@ -15,14 +15,14 @@ internal sealed class GetReadingMemoryHandler(IDbContext db, TimeProvider clock)
     {
         var today = clock.GetUtcNow().UtcDateTime.Date;
         var day = DateOnly.FromDateTime(today);
-        const int minimumAgeDays = 30;
+        const int minimumAgeDays = 3;
         var cutoff = today.AddDays(1 - minimumAgeDays);
         var notes = db.BookNotes
-            .Where(n => n.ActiveBook.UserId == request.UserId && !n.IsQuote && n.TimeOfCreation < cutoff)
-            .Select(n => new { n.Id, n.ActiveBook.BookId, Date = n.TimeOfCreation, Text = n.Note })
+            .Where(n => n.ActiveBook.UserId == request.UserId && n.TimeOfCreation < cutoff)
+            .Select(n => new { n.Id, n.ActiveBook.BookId, Date = n.TimeOfCreation, Text = n.Note, n.IsQuote })
             .Concat(db.ReaderNotes
                 .Where(n => n.ActiveBook.UserId == request.UserId && n.UpdatedAt < cutoff)
-                .Select(n => new { n.Id, n.ActiveBook.BookId, Date = n.UpdatedAt, n.Text }));
+                .Select(n => new { n.Id, n.ActiveBook.BookId, Date = n.UpdatedAt, n.Text, IsQuote = false }));
 
         var lastYear = today.AddYears(-1);
         var end = lastYear.AddDays(1);
@@ -63,7 +63,7 @@ internal sealed class GetReadingMemoryHandler(IDbContext db, TimeProvider clock)
         }
 
         var cover = book.ImageData == null ? null : Convert.ToBase64String(book.ImageData);
-        return new ReadingMemory(request.UserId, day, DateOnly.FromDateTime(note.Date), isAnniversary, note.Text,
-            new FeedBook(book.Id, book.Title, cover, book.OpenLibraryCoverId), book.Authors);
+        return new ReadingMemory(request.UserId, day, DateOnly.FromDateTime(note.Date), isAnniversary, note.IsQuote,
+            note.Text, new FeedBook(book.Id, book.Title, cover, book.OpenLibraryCoverId), book.Authors);
     }
 }
