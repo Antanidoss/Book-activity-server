@@ -20,6 +20,8 @@ public enum ApiErrorCode
     InvalidFeaturedAchievements = 4010,
     InvalidShelfName = 4204,
     MissingShelf = 4205,
+    ShelfLimitReached = 4206,
+    InvalidShelfOrder = 4207,
     InvalidReadingGoals = 4201,
     ReadingConflict = 4202,
     InvalidReadingDeadline = 4203,

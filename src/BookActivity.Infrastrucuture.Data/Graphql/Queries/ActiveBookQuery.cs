@@ -18,6 +18,21 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseProjection]
         [UseFiltering]
         [UseSorting]
+        public Task<IQueryable<LibraryBook>> GetLibraryBooks(
+            [Service] ISender mediator, [Service] CurrentUser curUser, Guid? shelfId,
+            bool withFullRead = true, bool? completed = null)
+        {
+            if (curUser == null)
+                throw new GraphQLException(ErrorBuilder.New()
+                    .SetMessage("Sign in to continue.").SetCode("UNAUTHENTICATED").Build());
+
+            return mediator.Send(new SearchLibraryBooks(curUser.Id, shelfId, withFullRead, completed));
+        }
+
+        [UseOffsetPaging(IncludeTotalCount = true)]
+        [UseProjection]
+        [UseFiltering]
+        [UseSorting]
         public Task<IQueryable<ActiveBook>> GetActiveBooks(
             [Service] ISender mediator, [Service] CurrentUser curUser, Guid? userId,
             bool withFullRead = true, bool? completed = null)

@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Models;
+using BookActivity.Domain.Models;
 using BookActivity.Domain.Specifications.BookSpecs;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Shared.Models;
@@ -9,6 +9,7 @@ using System.Linq;
 using System;
 using System.Threading.Tasks;
 using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries
 {
@@ -40,8 +41,9 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
 
         [UseOffsetPaging(IncludeTotalCount = true)]
         [UseProjection]
-        public Task<IQueryable<Book>> GetWantedBooks([Service] ISender mediator, Guid userId) =>
-            mediator.Send(new SearchWantedBooks(userId));
+        public Task<IQueryable<Book>> GetWantedBooks([Service] ISender mediator, [Service] IServiceProvider services,
+            Guid userId) =>
+            mediator.Send(new SearchWantedBooks(userId, services.GetService<CurrentUser>()?.Id == userId));
 
         [UseProjection]
         public IQueryable<Book> GetBookById([Service] BookActivityContext context, Guid bookId)

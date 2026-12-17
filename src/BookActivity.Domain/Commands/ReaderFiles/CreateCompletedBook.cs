@@ -1,7 +1,6 @@
 using System;
-using System.IO;
 using MediatR;
 
 namespace BookActivity.Domain.Commands.ReaderFiles;
 
-public sealed record CreateCompletedBook(Guid BookId, Guid UserId) : IRequest<ReaderFileResult>;
+public sealed record CreateCompletedBook(Guid BookId, Guid UserId, Guid[] ShelfIds = null) : IRequest<ReaderFileResult>;

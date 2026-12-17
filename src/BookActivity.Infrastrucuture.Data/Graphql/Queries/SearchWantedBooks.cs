@@ -9,4 +9,4 @@ using MediatR;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries;
 
-internal sealed record SearchWantedBooks(Guid UserId) : IRequest<IQueryable<Book>>;
+internal sealed record SearchWantedBooks(Guid UserId, bool IncludePrivate) : IRequest<IQueryable<Book>>;

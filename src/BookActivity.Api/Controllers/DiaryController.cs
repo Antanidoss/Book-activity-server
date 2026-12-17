@@ -15,6 +15,15 @@ public sealed class DiaryController(ISender mediator, CurrentUser user) : Contro
     [HttpGet]
     public Task<DiarySummary> Get(CancellationToken ct) => mediator.Send(new GetDiary(user.Id), ct);
 
+    [HttpPut("time-zone")]
+    public async Task<IActionResult> TimeZone([FromBody] string timeZone, CancellationToken ct) =>
+        await mediator.Send(new SaveReadingTimeZone(user.Id, timeZone), ct)
+            ? NoContent()
+            : BadRequest(new
+            {
+                errorCode = (int)ApiErrorCode.InvalidReadingGoals
+            });
+
     [HttpPut("goals")]
     public async Task<IActionResult> Goals([FromBody] GoalsInput input, CancellationToken ct) =>
         await mediator.Send(new SaveGoals(user.Id, input), ct)

@@ -12,40 +12,60 @@ using System.Threading.Tasks;
 namespace BookActivity.Domain.Diary;
 
 internal sealed class DiaryCommands(IDbContext db, ActiveBookStatisticCache cache) :
-    IRequestHandler<SaveGoals, bool>, IRequestHandler<Reread, bool>, IRequestHandler<SetDeadline, bool>
+    IRequestHandler<SaveGoals, bool>, IRequestHandler<SaveReadingTimeZone, bool>,
+    IRequestHandler<Reread, bool>, IRequestHandler<SetDeadline, bool>
 {
-    public async Task<bool> Handle(SaveGoals request, CancellationToken ct)
+    public Task<bool> Handle(SaveGoals request, CancellationToken ct) =>
+        SaveAsync(request.UserId, request.Input, zoneOnly: false, ct);
+
+    public Task<bool> Handle(SaveReadingTimeZone request, CancellationToken ct) =>
+        SaveAsync(request.UserId, new GoalsInput(null, null, null, null, request.TimeZone), zoneOnly: true, ct);
+
+    private async Task<bool> SaveAsync(Guid userId, GoalsInput input, bool zoneOnly, CancellationToken ct)
     {
-        var input = request.Input;
-        if (input == null || !(await new GoalsValidation().ValidateAsync(input, ct)).IsValid)
+        if (input == null || !(await new GoalsValidation(zoneOnly).ValidateAsync(input, ct)).IsValid)
         {
             return false;
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.AcquireLockAsync($"goals:{request.UserId}", ct);
-        var goals = await db.ReadingGoals.SingleOrDefaultAsync(g => g.UserId == request.UserId, ct);
+        await db.AcquireLockAsync($"goals:{userId}", ct);
+        var goals = await db.ReadingGoals.SingleOrDefaultAsync(g => g.UserId == userId, ct);
         if (goals == null)
         {
-            goals = new ReadingGoal { UserId = request.UserId };
+            goals = new ReadingGoal { UserId = userId };
             db.ReadingGoals.Add(goals);
         }
 
-        var changedZone = goals.TimeZone != input.TimeZone;
-        goals.Pages = input.Pages;
-        goals.Minutes = input.Minutes;
-        goals.Days = input.Days;
-        goals.Books = input.Books;
-        goals.TimeZone = input.TimeZone;
+        if (!zoneOnly)
+        {
+            // Legacy clients submit the page goal and time zone together, including an explicit page reset.
+            if (input.TimeZone != null || input.Pages.HasValue)
+            {
+                goals.Pages = input.Pages;
+            }
+
+            goals.Minutes = input.Minutes;
+            goals.Days = input.Days;
+            goals.Books = input.Books;
+        }
+
+        var zone = input.TimeZone ?? goals.TimeZone ?? TimeZoneInfo.Utc.Id;
+        var changedZone = goals.TimeZone != zone;
+        goals.TimeZone = zone;
         await db.SaveChangesAsync(ct);
         if (changedZone)
         {
-            var record = await ReadingDays.RecordAsync(db, request.UserId, ct);
-            await AchievementAwards.AwardStreakAsync(db, request.UserId, record, ct);
+            var record = await ReadingDays.RecordAsync(db, userId, ct);
+            await AchievementAwards.AwardStreakAsync(db, userId, record, ct);
         }
 
         await transaction.CommitAsync(ct);
-        cache.RemoveActiveBookStatistic(request.UserId);
+        if (changedZone)
+        {
+            cache.RemoveActiveBookStatistic(userId);
+        }
+
         return true;
     }
 

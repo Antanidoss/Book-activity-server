@@ -78,6 +78,11 @@ namespace BookActivity.Domain.Interfaces
             get; set;
         }
 
+        DbSet<LibraryPlan> LibraryPlans
+        {
+            get; set;
+        }
+
         DbSet<BookShelf> BookShelves
         {
             get; set;

@@ -15,6 +15,51 @@ public partial class SessionTests
     private const string ShelvesUrl = "/shelves";
 
     [Test]
+    public async Task LibraryLayoutPreservesOrderRejectsForeignIdsAndLimitsConcurrentCreates()
+    {
+        await WithApi(async (client, _) =>
+        {
+            await Login(client);
+            for (var index = 0; index < 9; index++)
+                (await client.PostAsJsonAsync(ShelvesUrl, new
+                {
+                    name = $"Shelf {index}"
+                })).EnsureSuccessStatusCode();
+
+            var creations = await Task.WhenAll(Enumerable.Range(0, 2)
+                .Select(i => client.PostAsJsonAsync(ShelvesUrl, new { name = $"Last {i}" })));
+            Assert.That(creations.Count(c => c.IsSuccessStatusCode), Is.EqualTo(1));
+            var error = await creations.Single(c => !c.IsSuccessStatusCode).Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(error.GetProperty("errorCode").GetInt32(), Is.EqualTo(4206));
+
+            var layout = await client.GetFromJsonAsync<JsonElement>("/shelves/layout");
+            var order = layout.GetProperty("order").Deserialize<string[]>();
+            Assert.That(order, Has.Length.EqualTo(13));
+            Assert.That(order.Take(3), Is.EqualTo(new[] { "Reading", "Finished", "Want to read" }));
+            Array.Reverse(order);
+            (await client.PutAsJsonAsync("/shelves/order", order)).EnsureSuccessStatusCode();
+            (await client.PutAsJsonAsync($"/shelves/{order[0]}", new
+            {
+                name = " New name "
+            })).EnsureSuccessStatusCode();
+            foreach (var bad in new[] { "All", order[1], Guid.NewGuid().ToString() })
+            {
+                var invalid = order.ToArray();
+                invalid[0] = bad;
+                Assert.That((await client.PutAsJsonAsync("/shelves/order", invalid)).IsSuccessStatusCode, Is.False);
+            }
+
+            layout = await client.GetFromJsonAsync<JsonElement>("/shelves/layout");
+            Assert.That(layout.GetProperty("order").Deserialize<string[]>(), Is.EqualTo(order));
+            Assert.That(layout.GetProperty("shelves").EnumerateArray()
+                .Single(s => s.GetProperty("id").GetString() == order[0]).GetProperty("name").GetString(), Is.EqualTo("New name"));
+            (await client.DeleteAsync($"/shelves/{order[0]}")).EnsureSuccessStatusCode();
+            layout = await client.GetFromJsonAsync<JsonElement>("/shelves/layout");
+            Assert.That(layout.GetProperty("order").Deserialize<string[]>(), Is.EqualTo(order.Skip(1)));
+        });
+    }
+
+    [Test]
     public async Task ShelvesArePrivateAndRejectInvalidNames()
     {
         await WithApi(async (client, services) =>
@@ -46,6 +91,11 @@ public partial class SessionTests
             var url = $"{ShelvesUrl}/{shelf.Id}";
             Assert.That(await client.GetFromJsonAsync<JsonElement[]>(ShelvesUrl), Is.Empty);
             Assert.That((await client.GetAsync($"{url}/books")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            Assert.That((await client.PutAsJsonAsync(url, new
+            {
+                name = "Other"
+            })).StatusCode,
+                Is.EqualTo(HttpStatusCode.NotFound));
             var itemUrl = $"{url}/books/{book.Id}";
             Assert.That((await client.PutAsync(itemUrl, null)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
             Assert.That((await client.DeleteAsync(itemUrl)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));

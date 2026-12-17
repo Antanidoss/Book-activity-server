@@ -1,4 +1,6 @@
 using BookActivity.Domain.Events.ActiveBookEvent;
+using BookActivity.Domain.Commands.Shelves;
+using System.Linq;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using FluentValidation.Results;
@@ -32,12 +34,28 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook
                 return ValidationResult;
             }
 
+            await using var transaction = await _efContext.Database.BeginTransactionAsync(cancellationToken);
+            var userId = request.UserId;
+            var bookId = activeBook.BookId;
+            await _efContext.AcquireLockAsync($"reader-create:{userId}:{bookId}", cancellationToken);
             _efContext.ActiveBooks.Remove(activeBook);
 
             RemoveActiveBookEvent removeActiveBookEvent = new(activeBook.Id, request.UserId);
             activeBook.AddDomainEvent(removeActiveBookEvent);
 
-            return await Commit(_efContext, cancellationToken);
+            var result = await Commit(_efContext, cancellationToken);
+            if (!result.IsValid)
+                return result;
+
+            if (await _efContext.BookShelves.AnyAsync(s => s.UserId == userId &&
+                s.Items.Any(i => i.BookId == bookId), cancellationToken))
+            {
+                await LibraryPlans.PlanAsync(_efContext, userId, bookId, cancellationToken);
+                await _efContext.SaveChangesAsync(cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return result;
         }
     }
 }

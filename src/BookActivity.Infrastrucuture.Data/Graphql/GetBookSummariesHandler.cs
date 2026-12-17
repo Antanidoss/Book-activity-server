@@ -30,7 +30,8 @@ internal sealed class GetBookSummariesHandler(BookActivityContext db)
                     b.BookOpinions.Count,
                     userId != null && b.ActiveBooks.Any(a => a.UserId == userId),
                     userId != null && b.BookOpinions.Any(o => o.UserId == userId),
-                    userId != null && db.Users.Any(u => u.Id == userId && u.WantedBooks.Any(w => w.Id == b.Id)))
+                    userId != null && (db.Users.Any(u => u.Id == userId && u.WantedBooks.Any(w => w.Id == b.Id)) ||
+                        db.LibraryPlans.Any(p => p.UserId == userId && p.BookId == b.Id)))
             }).ToListAsync(cancellationToken);
             foreach (var summary in summaries)
                 result[new(summary.Id, userId)] = summary.Summary;

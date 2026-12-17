@@ -128,6 +128,78 @@ public class DiaryTests : BaseTest
     }
 
     [Test]
+    public async Task GoalsStillWorkInUtcWhenNoDeviceZoneCanBeSaved()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var user = _currentUser.Id;
+            var api = services.GetRequiredService<ISender>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, user);
+            db.ActiveBooks.Add(active);
+            var today = DateTime.UtcNow.Date;
+            db.ReadingEvents.AddRange(Enumerable.Range(1, 3).Select(day => new ReadingEvent
+            {
+                UserId = user,
+                ActiveBookId = active.Id,
+                BookId = book.Id,
+                ProgressDelta = .1,
+                Timestamp = today.AddDays(-day)
+            }));
+            await db.SaveChangesAsync();
+
+            Assert.That(await api.Send(new SaveReadingTimeZone(user, null)), Is.False);
+            var goals = new GoalsInput(null, 15, null, null);
+            Assert.That(await api.Send(new SaveGoals(user, goals)), Is.True);
+            var summary = await api.Send(new GetDiary(user));
+            Assert.That(summary.Goals, Is.EqualTo(goals with
+            {
+                TimeZone = "UTC"
+            }));
+            var awards = await db.AchievementProfiles.AsNoTracking().SingleAsync(p => p.UserId == user);
+            Assert.That(awards.EarnedIds, Does.Contain("streak-3"));
+        });
+    }
+
+    [Test]
+    public async Task ChangingOnlyTheZoneRebuildsTheCalendarAndPreservesEarnedStreaks()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var user = _currentUser.Id;
+            var api = services.GetRequiredService<ISender>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, user);
+            db.ActiveBooks.Add(active);
+            var day = DateTime.UtcNow.Date.AddDays(-7);
+            foreach (var hour in new[] { 12, 23, 47 })
+            {
+                db.ReadingEvents.Add(new ReadingEvent
+                {
+                    UserId = user,
+                    ActiveBookId = active.Id,
+                    BookId = book.Id,
+                    ProgressDelta = .1,
+                    Timestamp = day.AddHours(hour)
+                });
+            }
+
+            await db.SaveChangesAsync();
+            var calendar = new GetActiveBookStatisticQuery(user);
+            Assert.That((await api.Send(calendar)).ReadingProgressCalendar.Count(), Is.EqualTo(2));
+            var minsk = new SaveReadingTimeZone(user, "Europe/Minsk");
+            Assert.That(await api.Send(minsk), Is.True);
+            Assert.That(await api.Send(minsk), Is.True);
+            Assert.That((await api.Send(calendar)).ReadingProgressCalendar.Count(), Is.EqualTo(3));
+            Assert.That((await api.Send(new GetDiary(user))).Record, Is.EqualTo(3));
+            Assert.That(await api.Send(new SaveReadingTimeZone(user, "UTC")), Is.True);
+            Assert.That((await api.Send(new GetDiary(user))).Record, Is.EqualTo(2));
+            var awards = await db.AchievementProfiles.AsNoTracking().SingleAsync(p => p.UserId == user);
+            Assert.That(awards.EarnedIds, Does.Contain("streak-3"));
+        });
+    }
+
+    [Test]
     public async Task RereadingResetsOnlyThePositionAndRejectsPreviousSaves()
     {
         await WithServicesAsync(async (services, db) =>

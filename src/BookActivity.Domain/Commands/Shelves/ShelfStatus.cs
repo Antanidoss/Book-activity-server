@@ -5,5 +5,7 @@ public enum ShelfStatus
     Ok,
     InvalidName,
     MissingShelf,
+    LimitReached,
+    InvalidOrder,
     MissingBook
 }

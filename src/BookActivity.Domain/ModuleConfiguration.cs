@@ -90,11 +90,15 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<ResolveBookRequest, ApiErrorCode?>, BookRequestHandler>();
             services.AddScoped<IRequestHandler<GetDiary, DiarySummary>, DiaryQuery>();
             services.AddScoped<IRequestHandler<SaveGoals, bool>, DiaryCommands>();
+            services.AddScoped<IRequestHandler<SaveReadingTimeZone, bool>, DiaryCommands>();
             services.AddScoped<IRequestHandler<Reread, bool>, DiaryCommands>();
             services.AddScoped<IRequestHandler<SetDeadline, bool>, DiaryCommands>();
             services.AddScoped<IRequestHandler<GetAchievements, ProfileAchievements>, AchievementsHandler>();
             services.AddScoped<IRequestHandler<SetFeaturedAchievements, ProfileAchievements>, AchievementsHandler>();
             services.AddScoped<IRequestHandler<SetWantedBook, bool>, SetWantedBookHandler>();
+            services.AddScoped<IRequestHandler<GetShelfLayout, ShelfLayout>, ShelfHandler>();
+            services.AddScoped<IRequestHandler<RenameShelf, ShelfStatus>, ShelfHandler>();
+            services.AddScoped<IRequestHandler<SaveShelfOrder, ShelfStatus>, ShelfHandler>();
             services.AddScoped<IRequestHandler<ListShelves, ShelfSummary[]>, ShelfHandler>();
             services.AddScoped<IRequestHandler<ListShelfBooks, FeedBook[]>, ShelfHandler>();
             services.AddScoped<IRequestHandler<CreateShelf, ShelfStatus>, ShelfHandler>();

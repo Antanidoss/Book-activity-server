@@ -12,10 +12,11 @@ namespace BookActivity.Api.Controllers;
 public sealed class PaperBooksController(ISender mediator, CurrentUser currentUser) : ControllerBase
 {
     [HttpPost]
-    public async Task<IActionResult> Create(CreatePaperBookInput input, CancellationToken ct)
+    public async Task<IActionResult> Create(
+        CreatePaperBookInput input, CancellationToken ct, [FromQuery] Guid[] shelfIds = null)
     {
         var result = await mediator.Send(new CreatePaperBook(input.BookId, currentUser.Id, input.TotalPages,
-            input.CurrentPage), ct);
+            input.CurrentPage, shelfIds), ct);
         return result.Status == ReaderFileStatus.Ok ? Ok(new
         {
             result.ActiveBookId
@@ -39,6 +40,7 @@ public sealed class PaperBooksController(ISender mediator, CurrentUser currentUs
         ReaderFileStatus.Invalid => BadRequest(new { errorCode = (int)ApiErrorCode.InvalidPaperPages }),
         ReaderFileStatus.Conflict => Conflict(new { errorCode = (int)ApiErrorCode.PaperBookConflict }),
         ReaderFileStatus.NotFound => NotFound(new { errorCode = (int)ApiErrorCode.PaperBookNotFound }),
+        ReaderFileStatus.MissingShelf => NotFound(new { errorCode = (int)ApiErrorCode.MissingShelf }),
         _ => throw new InvalidOperationException("Unexpected paper book result.")
     };
 }

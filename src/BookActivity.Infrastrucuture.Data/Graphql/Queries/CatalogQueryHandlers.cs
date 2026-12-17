@@ -13,6 +13,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries;
 
 internal sealed class CatalogQueryHandlers(BookActivityContext context) : IRequestHandler<SearchBooks,
     IQueryable<Book>>,
+    IRequestHandler<SearchLibraryBooks, IQueryable<LibraryBook>>,
     IRequestHandler<SearchUsers, IQueryable<AppUser>>, IRequestHandler<SearchActiveBooks, IQueryable<ActiveBook>>,
     IRequestHandler<SearchFollowUsers, IQueryable<AppUser>>, IRequestHandler<SearchWantedBooks, IQueryable<Book>>
 {
@@ -72,6 +73,38 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
         return Task.FromResult(users);
     }
 
+    public Task<IQueryable<LibraryBook>> Handle(SearchLibraryBooks request, CancellationToken cancellationToken)
+    {
+        var active = context.ActiveBooks.Where(a => a.UserId == request.UserId);
+        var planned = context.LibraryPlans.Where(p => p.UserId == request.UserId);
+        var shelves = context.BookShelves.Where(s => s.UserId == request.UserId);
+        if (request.ShelfId.HasValue)
+            shelves = shelves.Where(s => s.Id == request.ShelfId);
+
+        var ids = shelves.SelectMany(s => s.Items).Select(i => i.BookId);
+        if (!request.ShelfId.HasValue)
+            ids = ids.Union(active.Select(a => a.BookId)).Union(planned.Select(p => p.BookId));
+
+        var books = from book in context.Books.Where(b => ids.Contains(b.Id))
+                    from reading in active.Where(a => a.BookId == book.Id).DefaultIfEmpty()
+                    from plan in planned.Where(p => p.BookId == book.Id).DefaultIfEmpty()
+                    select new LibraryBook
+                    {
+                        Id = (Guid?)reading.Id,
+                        Book = book,
+                        ReadingFraction = (double?)reading.ReadingFraction ?? 0,
+                        PaperPageCount = reading.PaperPageCount,
+                        TimeOfCreation = (DateTime?)reading.TimeOfCreation ?? (DateTime?)plan.AddedAt ?? book.TimeOfCreation,
+                        TimeOfUpdate = (DateTime?)reading.TimeOfUpdate ?? (DateTime?)plan.AddedAt ?? book.TimeOfUpdate
+                    };
+        if (!request.WithFullRead || request.Completed == false)
+            books = books.Where(b => b.Id != null && b.ReadingFraction < 1);
+        if (request.Completed == true)
+            books = books.Where(b => b.Id != null && b.ReadingFraction >= 1);
+
+        return Task.FromResult(books);
+    }
+
     public Task<IQueryable<ActiveBook>> Handle(SearchActiveBooks request, CancellationToken cancellationToken)
     {
         var query = context.ActiveBooks.Where(a => a.UserId == request.UserId);
@@ -87,7 +120,9 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
     }
 
     public Task<IQueryable<Book>> Handle(SearchWantedBooks request, CancellationToken cancellationToken) =>
-        Task.FromResult(context.Users.Where(u => u.Id == request.UserId).SelectMany(u => u.WantedBooks)
+        Task.FromResult(context.Books.Where(b =>
+            context.Users.Any(u => u.Id == request.UserId && u.WantedBooks.Any(w => w.Id == b.Id)) ||
+            (request.IncludePrivate && context.LibraryPlans.Any(p => p.UserId == request.UserId && p.BookId == b.Id)))
             .OrderBy(b => b.Id).AsQueryable());
 
     public Task<IQueryable<AppUser>> Handle(SearchFollowUsers request, CancellationToken cancellationToken)

@@ -1,4 +1,4 @@
-﻿using BookActivity.Domain.Core;
+using BookActivity.Domain.Core;
 using Microsoft.AspNetCore.Identity;
 using System;
 using System.Collections.Generic;
@@ -53,6 +53,11 @@ namespace BookActivity.Domain.Models
         {
             get; set;
         }
+        public string[] ShelfOrder
+        {
+            get; set;
+        }
+
         public ICollection<Book> WantedBooks { get; set; } = new List<Book>();
 
         public ICollection<Category> FavoriteCategories { get; set; } = new List<Category>();

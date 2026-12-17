@@ -80,6 +80,11 @@ namespace BookActivity.Infrastructure.Data.EF
             get; set;
         }
 
+        public DbSet<LibraryPlan> LibraryPlans
+        {
+            get; set;
+        }
+
         public DbSet<BookShelf> BookShelves
         {
             get; set;
@@ -366,6 +371,12 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<ReadingGoal>().Property(g => g.TimeZone).IsRequired().HasMaxLength(100);
 
             builder.ApplyConfiguration(new ReadingSessionConfiguration());
+            builder.Entity<LibraryPlan>(plan =>
+            {
+                plan.HasKey(p => new { p.UserId, p.BookId });
+                plan.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+                plan.HasOne<Book>().WithMany().HasForeignKey(p => p.BookId).OnDelete(DeleteBehavior.Cascade);
+            });
             builder.ApplyConfiguration(new BookShelfConfiguration());
             builder.ApplyConfiguration(new BookShelfItemConfiguration());
             builder.ApplyConfiguration(new AppUserConfiguration());

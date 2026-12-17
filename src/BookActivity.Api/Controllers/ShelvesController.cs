@@ -28,9 +28,28 @@ public sealed class ShelvesController(ISender sender, CurrentUser user) : Contro
         return books == null ? NotFound() : Ok(books);
     }
 
+    [HttpGet("layout")]
+    public async Task<IActionResult> Layout(CancellationToken ct) =>
+        Ok(await sender.Send(new GetShelfLayout(user.Id), ct));
+
+    [HttpPut("order")]
+    public async Task<IActionResult> Order([FromBody] string[] order, CancellationToken ct) =>
+        Result(await sender.Send(new SaveShelfOrder(user.Id, order), ct));
+
+    [HttpPut("{shelfId:guid}")]
+    public async Task<IActionResult> Rename(Guid shelfId, [FromBody] CreateShelfInput input, CancellationToken ct) =>
+        Result(await sender.Send(new RenameShelf(user.Id, shelfId, input.Name), ct));
+
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateShelfInput input, CancellationToken ct) =>
-        Result(await sender.Send(new CreateShelf(user.Id, input.Name, input.BookId), ct));
+    public async Task<IActionResult> Create([FromBody] CreateShelfInput input, CancellationToken ct)
+    {
+        var command = new CreateShelf(user.Id, input.Name, input.BookId);
+        var status = await sender.Send(command, ct);
+        return status == ShelfStatus.Ok ? Ok(new
+        {
+            command.Id
+        }) : Result(status);
+    }
 
     [HttpDelete("{shelfId:guid}")]
     public async Task<IActionResult> Delete(Guid shelfId, CancellationToken ct) =>
@@ -47,6 +66,8 @@ public sealed class ShelvesController(ISender sender, CurrentUser user) : Contro
     private IActionResult Result(ShelfStatus status) => status switch
     {
         ShelfStatus.Ok => NoContent(),
+        ShelfStatus.LimitReached => Conflict(new { errorCode = (int)ApiErrorCode.ShelfLimitReached }),
+        ShelfStatus.InvalidOrder => Conflict(new { errorCode = (int)ApiErrorCode.InvalidShelfOrder }),
         ShelfStatus.InvalidName => BadRequest(new { errorCode = (int)ApiErrorCode.InvalidShelfName }),
         ShelfStatus.MissingShelf => NotFound(new { errorCode = (int)ApiErrorCode.MissingShelf }),
         ShelfStatus.MissingBook => NotFound(new { errorCode = (int)ApiErrorCode.RequestedBookMissing }),

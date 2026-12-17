@@ -8,6 +8,51 @@ namespace BookActivity.Domain.Test;
 public partial class SessionTests
 {
     [Test]
+    public async Task DeviceZoneAndGoalSavesPreserveEachOther()
+    {
+        const string diary = "/api/diary";
+        const string zone = diary + "/time-zone";
+        const string goals = diary + "/goals";
+        const string minsk = "Europe/Minsk";
+        await WithApi(async (client, _) =>
+        {
+            var guest = await client.PutAsJsonAsync(zone, minsk);
+            Assert.That(guest.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            await Login(client);
+
+            async Task<GoalsInput> ReadGoals()
+            {
+                var summary = await client.GetFromJsonAsync<JsonElement>(diary);
+                return summary.GetProperty("goals").Deserialize<GoalsInput>(JsonSerializerOptions.Web);
+            }
+
+            (await client.PutAsJsonAsync(zone, minsk)).EnsureSuccessStatusCode();
+            Assert.That(await ReadGoals(), Is.EqualTo(new GoalsInput(null, null, null, null, minsk)));
+            var legacy = new GoalsInput(10, 5, 3, 20, minsk);
+            (await client.PutAsJsonAsync(goals, legacy)).EnsureSuccessStatusCode();
+            (await client.PutAsJsonAsync(zone, "UTC")).EnsureSuccessStatusCode();
+            Assert.That(await ReadGoals(), Is.EqualTo(legacy with
+            {
+                TimeZone = "UTC"
+            }));
+
+            var invalid = await client.PutAsJsonAsync(zone, "bad/zone");
+            Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            var error = await invalid.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(error.GetProperty("errorCode").GetInt32(), Is.EqualTo(4201));
+
+            var draft = new
+            {
+                minutes = 7,
+                days = (int?)null,
+                books = 24
+            };
+            (await client.PutAsJsonAsync(goals, draft)).EnsureSuccessStatusCode();
+            Assert.That(await ReadGoals(), Is.EqualTo(new GoalsInput(10, 7, null, 24, "UTC")));
+        });
+    }
+
+    [Test]
     public async Task DiaryRequiresLoginAndReturnsLocalizedErrorCodes()
     {
         const string url = "/api/diary";

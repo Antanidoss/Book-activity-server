@@ -11,12 +11,17 @@ using Microsoft.EntityFrameworkCore;
 namespace BookActivity.Domain.Commands.Shelves;
 
 internal sealed class ShelfHandler(IDbContext db) :
+    IRequestHandler<GetShelfLayout, ShelfLayout>,
+    IRequestHandler<RenameShelf, ShelfStatus>,
+    IRequestHandler<SaveShelfOrder, ShelfStatus>,
     IRequestHandler<ListShelves, ShelfSummary[]>,
     IRequestHandler<ListShelfBooks, FeedBook[]>,
     IRequestHandler<CreateShelf, ShelfStatus>,
     IRequestHandler<SetShelfBook, ShelfStatus>,
     IRequestHandler<DeleteShelf, ShelfStatus>
 {
+    private const int ShelfLimit = 10;
+    private static readonly string[] DefaultOrder = ["Reading", "Finished", "Want to read"];
     private const int PageSize = 40;
 
     private IQueryable<BookShelf> Owned(Guid userId) => db.BookShelves.Where(s => s.UserId == userId);
@@ -32,6 +37,48 @@ internal sealed class ShelfHandler(IDbContext db) :
             .Select(s => new ShelfSummary(s.Id, s.Name, s.Items.Count,
                 request.BookId.HasValue && s.Items.Any(i => i.BookId == request.BookId)))
             .ToArrayAsync(ct);
+
+    public async Task<ShelfLayout> Handle(GetShelfLayout request, CancellationToken ct)
+    {
+        var shelves = await Handle(new ListShelves(request.UserId, null), ct);
+        var saved = await db.Users.Where(u => u.Id == request.UserId).Select(u => u.ShelfOrder).SingleAsync(ct);
+        var keys = DefaultOrder.Concat(shelves.Select(s => s.Id.ToString())).ToArray();
+        var order = (saved ?? []).Intersect(keys).Union(keys).ToArray();
+        return new ShelfLayout(shelves, order);
+    }
+
+    public async Task<ShelfStatus> Handle(SaveShelfOrder request, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.AcquireLockAsync($"shelves:{request.UserId}", ct);
+        var ids = await Owned(request.UserId).Select(s => s.Id).ToArrayAsync(ct);
+        var keys = DefaultOrder.Concat(ids.Select(id => id.ToString())).ToHashSet();
+        if (request.Order?.Length != keys.Count || !keys.SetEquals(request.Order))
+            return ShelfStatus.InvalidOrder;
+
+        var user = await db.Users.SingleAsync(u => u.Id == request.UserId, ct);
+        user.ShelfOrder = request.Order;
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return ShelfStatus.Ok;
+    }
+
+    public async Task<ShelfStatus> Handle(RenameShelf request, CancellationToken ct)
+    {
+        var input = new CreateShelf(request.UserId, request.Name?.Trim(), null);
+        if (!(await new CreateShelfValidator().ValidateAsync(input, ct)).IsValid)
+            return ShelfStatus.InvalidName;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var shelf = await LockShelf(request.UserId, request.ShelfId, ct);
+        if (shelf == null)
+            return ShelfStatus.MissingShelf;
+
+        shelf.Name = input.Name;
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return ShelfStatus.Ok;
+    }
 
     public async Task<FeedBook[]> Handle(ListShelfBooks request, CancellationToken ct)
     {
@@ -54,23 +101,40 @@ internal sealed class ShelfHandler(IDbContext db) :
         if (!(await new CreateShelfValidator().ValidateAsync(trimmed, ct)).IsValid)
             return ShelfStatus.InvalidName;
 
-        var shelf = new BookShelf { UserId = request.UserId, Name = trimmed.Name, CreatedAt = DateTime.UtcNow };
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.AcquireLockAsync($"shelves:{request.UserId}", ct);
+        if (await Owned(request.UserId).CountAsync(ct) >= ShelfLimit)
+            return ShelfStatus.LimitReached;
+
+        var shelf = new BookShelf
+        {
+            Id = request.Id,
+            UserId = request.UserId,
+            Name = trimmed.Name,
+            CreatedAt = DateTime.UtcNow
+        };
         if (request.BookId is Guid bookId)
         {
             if (!await db.Books.AnyAsync(b => b.Id == bookId, ct))
                 return ShelfStatus.MissingBook;
 
+            await db.AcquireLockAsync($"reader-create:{request.UserId}:{bookId}", ct);
+            await LibraryPlans.PlanAsync(db, request.UserId, bookId, ct);
             shelf.Items.Add(new BookShelfItem { BookId = bookId });
         }
 
         db.BookShelves.Add(shelf);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return ShelfStatus.Ok;
     }
 
     public async Task<ShelfStatus> Handle(SetShelfBook request, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (request.Add)
+            await db.AcquireLockAsync($"reader-create:{request.UserId}:{request.BookId}", ct);
+
         if (await LockShelf(request.UserId, request.ShelfId, ct) == null)
             return ShelfStatus.MissingShelf;
 
@@ -81,6 +145,7 @@ internal sealed class ShelfHandler(IDbContext db) :
             if (!await db.Books.AnyAsync(b => b.Id == request.BookId, ct))
                 return ShelfStatus.MissingBook;
 
+            await LibraryPlans.PlanAsync(db, request.UserId, request.BookId, ct);
             db.BookShelfItems.Add(new BookShelfItem { ShelfId = request.ShelfId, BookId = request.BookId });
         }
         else if (!request.Add && item != null)
@@ -96,6 +161,7 @@ internal sealed class ShelfHandler(IDbContext db) :
     public async Task<ShelfStatus> Handle(DeleteShelf request, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.AcquireLockAsync($"shelves:{request.UserId}", ct);
         var shelf = await LockShelf(request.UserId, request.ShelfId, ct);
         if (shelf == null)
             return ShelfStatus.MissingShelf;

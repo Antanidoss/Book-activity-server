@@ -5,10 +5,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
 using BookActivity.Domain.Commands.ReaderFiles;
+using BookActivity.Domain.Commands.Shelves;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using UglyToad.PdfPig;
 
@@ -44,9 +46,12 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
             await using var input = request.Upload.OpenReadStream();
             using var supplied = new MemoryStream();
             await input.CopyToAsync(supplied, ct);
-            return content.AsSpan().SequenceEqual(supplied.ToArray())
-                ? new(ReaderFileStatus.Ok, ActiveBookId: existing.Id)
-                : new(ReaderFileStatus.Conflict, "The book is already active with a different file.");
+            if (!content.AsSpan().SequenceEqual(supplied.ToArray()))
+            {
+                return new(ReaderFileStatus.Conflict, "The book is already active with a different file.");
+            }
+
+            return await FinishStart(transaction, request.UserId, request.BookId, existing.Id, request.ShelfIds, ct);
         }
 
         var command = new AddActiveBookCommand
@@ -62,18 +67,17 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         if (uploaded.Status != ReaderFileStatus.Ok)
             return uploaded;
 
-        await transaction.CommitAsync(ct);
-        return new(ReaderFileStatus.Ok, ActiveBookId: command.Id);
+        return await FinishStart(transaction, request.UserId, request.BookId, command.Id, request.ShelfIds, ct);
     }
 
     public Task<ReaderFileResult> Handle(CreateCompletedBook request, CancellationToken ct) =>
-        CreateWithoutFile(request.BookId, request.UserId, null, 0, ct);
+        CreateWithoutFile(request.BookId, request.UserId, null, 0, request.ShelfIds, ct);
 
     public Task<ReaderFileResult> Handle(CreatePaperBook request, CancellationToken ct) =>
-        CreateWithoutFile(request.BookId, request.UserId, request.TotalPages, request.CurrentPage, ct);
+        CreateWithoutFile(request.BookId, request.UserId, request.TotalPages, request.CurrentPage, request.ShelfIds, ct);
 
     private async Task<ReaderFileResult> CreateWithoutFile(Guid bookId, Guid userId, int? totalPages,
-        int currentPage, CancellationToken ct)
+        int currentPage, Guid[] shelfIds, CancellationToken ct)
     {
         if (totalPages.HasValue && (totalPages <= 0 || currentPage < 0 || currentPage > totalPages))
         {
@@ -94,9 +98,12 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
                 ? existing.PaperPageCount == totalPages &&
                     existing.ReadingFraction >= (double)currentPage / totalPages.Value
                 : existing.ReadingFraction >= 1;
-            return sameBook
-                ? new(ReaderFileStatus.Ok, ActiveBookId: existing.Id)
-                : new(ReaderFileStatus.Conflict, "The book is already active.");
+            if (!sameBook)
+            {
+                return new(ReaderFileStatus.Conflict, "The book is already active.");
+            }
+
+            return await FinishStart(transaction, userId, bookId, existing.Id, shelfIds, ct);
         }
 
         var command = new AddActiveBookCommand
@@ -111,8 +118,42 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         if (!result.IsValid)
             return new(ReaderFileStatus.Invalid, Errors: result.Errors.Select(error => error.ErrorMessage).ToArray());
 
+        return await FinishStart(transaction, userId, bookId, command.Id, shelfIds, ct);
+    }
+
+    private async Task<ReaderFileResult> FinishStart(
+        IDbContextTransaction transaction, Guid userId, Guid bookId, Guid activeBookId, Guid[] shelfIds,
+        CancellationToken ct)
+    {
+        if (shelfIds is { Length: > 0 })
+        {
+            var ids = shelfIds.Distinct().Order().ToArray();
+            foreach (var id in ids)
+            {
+                await db.AcquireLockAsync($"shelf:{userId}:{id}", ct);
+            }
+
+            var shelves = await db.BookShelves
+                .Where(s => s.UserId == userId && ids.Contains(s.Id))
+                .Select(s => new { s.Id, ContainsBook = s.Items.Any(i => i.BookId == bookId) })
+                .ToArrayAsync(ct);
+            if (shelves.Length != ids.Length)
+            {
+                return new(ReaderFileStatus.MissingShelf);
+            }
+
+            foreach (var shelf in shelves.Where(s => !s.ContainsBook))
+            {
+                db.BookShelfItems.Add(new BookShelfItem { ShelfId = shelf.Id, BookId = bookId });
+            }
+
+            await db.SaveChangesAsync(ct);
+        }
+
+        await LibraryPlans.RemoveAsync(db, userId, bookId, ct);
         await transaction.CommitAsync(ct);
-        return new(ReaderFileStatus.Ok, ActiveBookId: command.Id);
+
+        return new(ReaderFileStatus.Ok, ActiveBookId: activeBookId);
     }
 
     public Task<ReaderFileResult> Handle(UploadReaderFile request, CancellationToken ct) =>

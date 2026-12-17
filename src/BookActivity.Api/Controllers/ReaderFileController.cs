@@ -14,9 +14,10 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
 {
     [HttpPost("/api/reader")]
     [RequestSizeLimit(ReaderFileValidation.MaxBytes + 65536)]
-    public async Task<IActionResult> Create([FromForm] Guid bookId, IFormFile file, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create(
+        [FromForm] Guid bookId, IFormFile file, CancellationToken cancellationToken, [FromQuery] Guid[] shelfIds = null)
     {
-        var result = await mediator.Send(new CreateReaderBook(bookId, currentUser.Id, ToUpload(file)),
+        var result = await mediator.Send(new CreateReaderBook(bookId, currentUser.Id, ToUpload(file), shelfIds),
             cancellationToken);
         return result.Status == ReaderFileStatus.Ok ? Ok(new
         {
@@ -25,9 +26,10 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
     }
 
     [HttpPost("/api/reader/completed")]
-    public async Task<IActionResult> CreateCompleted([FromBody] Guid bookId, CancellationToken cancellationToken)
+    public async Task<IActionResult> CreateCompleted(
+        [FromBody] Guid bookId, CancellationToken cancellationToken, [FromQuery] Guid[] shelfIds = null)
     {
-        var result = await mediator.Send(new CreateCompletedBook(bookId, currentUser.Id), cancellationToken);
+        var result = await mediator.Send(new CreateCompletedBook(bookId, currentUser.Id, shelfIds), cancellationToken);
         return result.Status == ReaderFileStatus.Ok ? Ok(new
         {
             result.ActiveBookId
@@ -80,6 +82,7 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
     private IActionResult Error(ReaderFileResult result) => result.Status switch
     {
         ReaderFileStatus.NotFound => NotFound(),
+        ReaderFileStatus.MissingShelf => NotFound(new { errorCode = (int)ApiErrorCode.MissingShelf }),
         ReaderFileStatus.Invalid when result.Errors != null => BadRequest(result.Errors),
         ReaderFileStatus.Invalid when result.Message != null => BadRequest(result.Message),
         ReaderFileStatus.Invalid => BadRequest(),

@@ -49,6 +49,7 @@ namespace BookActivity.Infrastructure.Data
             services.AddScoped<IRequestHandler<SearchWantedBooks, System.Linq.IQueryable<Book>>,
                 CatalogQueryHandlers>();
             services.AddScoped<IRequestHandler<SearchUsers, System.Linq.IQueryable<AppUser>>, CatalogQueryHandlers>();
+            services.AddScoped<IRequestHandler<SearchLibraryBooks, IQueryable<LibraryBook>>, CatalogQueryHandlers>();
             services.AddScoped<IRequestHandler<SearchActiveBooks, System.Linq.IQueryable<ActiveBook>>,
                 CatalogQueryHandlers>();
             services.AddScoped<IRequestHandler<SearchFollowUsers, System.Linq.IQueryable<AppUser>>,
