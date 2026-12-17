@@ -24,7 +24,7 @@ internal sealed class GetUserSummariesHandler(BookActivityContext db)
             u.Id,
             Summary = new UserSummary(
                 u.Subscribers.Count, u.Subscriptions.Count, u.BookOpinions.Count(), u.ActiveBooks.Count,
-                u.ActiveBooks.Count(book => book.ReadingFraction >= 1),
+                u.ActiveBooks.Count(book => book.ReadingFraction >= 1 || book.ReadingNumber > 1),
                 viewerId != null && viewerId != u.Id && u.Subscribers.Any(s => s.UserIdWhoSubscribed == viewerId),
                 viewerId != null && viewerId != u.Id && u.Subscriptions.Any(s => s.SubscribedUserId == viewerId))
         }).ToDictionaryAsync(u => u.Id, u => u.Summary, cancellationToken);

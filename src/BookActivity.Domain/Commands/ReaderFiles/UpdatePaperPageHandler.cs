@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Achievements;
+using BookActivity.Domain.Diary;
 using BookActivity.Domain.Events.ActiveBookEvent;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
@@ -19,7 +20,7 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var ownedBook = db.ActiveBooks.Where(book => book.Id == request.ActiveBookId && book.UserId == request.UserId);
         var book = await ownedBook
-            .Select(book => new { book.BookId, book.PaperPageCount, book.ReadingFraction, book.TimeOfUpdate })
+            .Select(book => new { book.BookId, book.ReadingNumber, book.PaperPageCount, book.ReadingFraction, book.TimeOfUpdate })
             .SingleOrDefaultAsync(ct);
         if (book?.PaperPageCount is not int total)
         {
@@ -37,10 +38,10 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
             return new(ReaderFileStatus.Ok);
         }
 
-        // Older clients omit the timestamp and can only advance.
+        // An unversioned retry cannot distinguish the current reading from an earlier one.
         var staleUpdate = request.ExpectedUpdate is DateTimeOffset expectedUpdate
             ? expectedUpdate.UtcDateTime != book.TimeOfUpdate
-            : fraction < book.ReadingFraction;
+            : book.ReadingNumber > 1 || fraction < book.ReadingFraction;
         if (staleUpdate)
         {
             return new(ReaderFileStatus.Conflict);
@@ -59,9 +60,22 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
 
         var progress = new UpdateActiveBookEvent(request.ActiveBookId, fraction - book.ReadingFraction,
             request.UserId, book.BookId);
+        ReadingEvent entry = null;
         if (fraction > book.ReadingFraction)
         {
-            db.ReadingEvents.Add(new ReadingEvent(progress));
+            entry = new ReadingEvent(progress)
+            {
+                ReadingNumber = book.ReadingNumber,
+                Pages = request.CurrentPage - (int)Math.Round(book.ReadingFraction * total)
+            };
+            db.ReadingEvents.Add(entry);
+        }
+
+        if (fraction == 1 || book.ReadingFraction == 1)
+        {
+            DateTime? finished = fraction == 1 ? updateTime : null;
+            await db.BookReadings.Where(r => r.ActiveBookId == request.ActiveBookId && r.Number == book.ReadingNumber)
+                .ExecuteUpdateAsync(set => set.SetProperty(r => r.FinishedAt, finished), ct);
         }
 
         if (request.CurrentPage == total)
@@ -71,6 +85,11 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
         else
         {
             await db.SaveChangesAsync(ct);
+        }
+
+        if (entry != null)
+        {
+            await ReadingDays.CheckAwardAsync(db, entry, ct);
         }
 
         await transaction.CommitAsync(ct);

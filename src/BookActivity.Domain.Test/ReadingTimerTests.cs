@@ -1,0 +1,102 @@
+using BookActivity.Api.Controllers;
+using BookActivity.Common.Test;
+using BookActivity.Domain.Commands.ReaderFiles;
+using BookActivity.Domain.Commands.ReadingTimers;
+using BookActivity.Domain.Models;
+using BookActivity.Shared.Models;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+
+namespace BookActivity.Domain.Test;
+
+public class ReadingTimerTests : BaseTest
+{
+    private DateTimeOffset now;
+
+    protected override void ConfigureServices(IServiceCollection services)
+    {
+        now = DateTimeOffset.UtcNow;
+        var clock = new Mock<TimeProvider>();
+        clock.Setup(c => c.GetUtcNow()).Returns(() => now);
+        services.AddSingleton(clock.Object);
+    }
+
+    [Test]
+    public async Task RestoresOneOwnedSessionAndExcludesPausesFromSavedDigitalProgress()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var sender = services.GetRequiredService<ISender>();
+            var timer = new ReadingTimerController(sender, _currentUser);
+            var other = new ReadingTimerController(sender, new CurrentUser { Id = Guid.NewGuid() });
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = .1, ReadingNumber = 2 };
+            db.ActiveBooks.Add(active);
+            await db.SaveChangesAsync();
+            Assert.That(await other.Start(active.Id, default), Is.TypeOf<NotFoundObjectResult>());
+            var session = Read(await timer.Start(active.Id, default));
+            Assert.That(await timer.Start(active.Id, default), Is.TypeOf<ConflictObjectResult>());
+            Assert.That(await other.Current(default), Is.TypeOf<NoContentResult>());
+            Assert.That(await other.Cancel(session.Id, session.Version, default), Is.TypeOf<ConflictObjectResult>());
+
+            now = now.AddSeconds(30);
+            var paused = Read(await timer.Pause(session.Id, session.Version, default));
+            db.ClearChangeTracker();
+            now = now.AddMinutes(4);
+            var restored = Read(await timer.Current(default));
+            Assert.That(restored.Paused, Is.True);
+            Assert.That(restored.ElapsedSeconds, Is.EqualTo(30));
+            var resumed = Read(await timer.Resume(session.Id, paused.Version, default));
+            Assert.That(await timer.Finish(session.Id, paused.Version, default), Is.TypeOf<ConflictObjectResult>());
+
+            now = now.AddSeconds(15);
+            await db.ActiveBooks.ExecuteUpdateAsync(set => set.SetProperty(b => b.ReadingFraction, .25));
+            var finished = Read(await timer.Finish(session.Id, resumed.Version, default));
+            Assert.That(finished.ElapsedSeconds, Is.EqualTo(45));
+            Assert.That(finished.Progress, Is.EqualTo(.25));
+            Assert.That(await timer.Current(default), Is.TypeOf<NoContentResult>());
+            var saved = await db.ReadingSessions.AsNoTracking().SingleAsync();
+            Assert.That(saved.ReadingNumber, Is.EqualTo(2));
+            Assert.That(saved.StartProgress, Is.EqualTo(.1));
+            Assert.That(saved.EndProgress, Is.EqualTo(.25));
+            Assert.That(saved.DurationSeconds, Is.EqualTo(45));
+            Assert.That(await db.ReadingEvents.AnyAsync(), Is.False);
+            var next = Read(await timer.Start(active.Id, default));
+            Assert.That(await timer.Cancel(next.Id, next.Version, default), Is.TypeOf<NoContentResult>());
+            Assert.That(await db.ReadingSessions.CountAsync(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task PaperFinishRequiresCurrentVersionAndRecordsOnlyOneAdvance()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var sender = services.GetRequiredService<ISender>();
+            var timer = new ReadingTimerController(sender, _currentUser);
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = await sender.Send(new CreatePaperBook(book.Id, _currentUser.Id, 100, 10));
+            var start = Read(await timer.Start(active.ActiveBookId, default));
+            var stale = start.BookUpdatedAt;
+            await sender.Send(new UpdatePaperPage(start.ActiveBookId, _currentUser.Id, 20, stale));
+            Assert.That(await timer.Finish(start.Id, start.Version, default, 50, stale),
+                Is.TypeOf<ConflictObjectResult>());
+            var current = Read(await timer.Current(default));
+            Assert.That(await timer.Finish(start.Id, start.Version, default, 101, current.BookUpdatedAt),
+                Is.TypeOf<BadRequestObjectResult>());
+            Assert.That(await timer.Finish(start.Id, start.Version, default, 50, current.BookUpdatedAt),
+                Is.TypeOf<OkObjectResult>());
+            Assert.That(await timer.Finish(start.Id, start.Version, default, 70, current.BookUpdatedAt),
+                Is.TypeOf<ConflictObjectResult>());
+            Assert.That(await db.ReadingEvents.CountAsync(), Is.EqualTo(2));
+            Assert.That(await db.ActiveBooks.Select(b => b.ReadingFraction).SingleAsync(), Is.EqualTo(.5));
+            Assert.That(await db.ReadingSessions.Select(s => s.EndProgress).SingleAsync(), Is.EqualTo(.5));
+            Assert.That(await db.ReadingSessions.Select(s => s.PageCount).SingleAsync(), Is.EqualTo(100));
+        });
+    }
+
+    private static TimerSnapshot Read(IActionResult result) => (TimerSnapshot)((OkObjectResult)result).Value!;
+}

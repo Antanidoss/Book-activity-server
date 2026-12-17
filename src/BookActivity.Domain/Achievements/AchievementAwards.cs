@@ -26,14 +26,20 @@ public static class AchievementAwards
     public static Task ReconcileImportedUserAsync(IDbContext db, Guid userId, CancellationToken ct = default) =>
         RefreshAsync(db, userId, null, ct);
 
+    public static Task AwardStreakAsync(IDbContext db, Guid userId, int record, CancellationToken ct) =>
+        record < AchievementCatalog.Streaks[0].Threshold
+            ? Task.CompletedTask
+            : RefreshAsync(db, userId, AchievementCatalog.Streak, ct, record);
+
     internal static async Task<AchievementProfile> RefreshAsync(IDbContext db, Guid userId, string activity,
-        CancellationToken ct)
+        CancellationToken ct, int? record = null)
     {
         await db.AcquireLockAsync($"achievements:{userId}", ct);
         var existing = await db.AchievementProfiles.AsNoTracking().SingleOrDefaultAsync(p => p.UserId == userId, ct);
         var profile = existing ?? new AchievementProfile { UserId = userId };
         var previousHistory = profile.ContributionIds;
-        var counts = await AchievementCounts.UpdateAsync(db, profile, existing == null ? null : activity, ct);
+        var counts = await AchievementCounts.UpdateAsync(db, profile, existing == null ? null : activity, record, ct);
+
         var earned = profile.EarnedIds.ToHashSet(StringComparer.Ordinal);
         var awards = AchievementCatalog.All.Where(r => counts.GetValueOrDefault(r.Metric) >= r.Threshold)
             .Select(r => r.Id).Where(earned.Add).ToArray();

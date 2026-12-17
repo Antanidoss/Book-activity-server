@@ -1,3 +1,4 @@
+using BookActivity.Domain.Diary;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using System;
@@ -14,21 +15,36 @@ internal static class AchievementCounts
 {
     private const string GenrePrefix = "genre:";
 
-    private static readonly Dictionary<string, AchievementRule> Highest = All
+    private static readonly Dictionary<string, AchievementRule> Highest = All.Where(rule => rule.Metric != Streak)
         .GroupBy(r => r.Metric).ToDictionary(g => g.Key, g => g.MaxBy(r => r.Threshold));
     private static readonly int MaxThreshold = Highest.Values.Max(r => r.Threshold);
 
     private static bool IsCurrentCount(string metric) => metric is Wanted or Following
         or LikedPosts or LikedReviews or LikedQuotes or LikedComments;
 
-    public static async Task<Dictionary<string, int>> UpdateAsync(IDbContext db, AchievementProfile profile,
-        string activity, CancellationToken ct)
+    public static bool HasCheckedStreak(AchievementProfile profile)
     {
-        var current = await db.ReadAchievementContributionsAsync(profile.UserId, activity, MaxThreshold, ct);
+        using var history = JsonDocument.Parse(profile.ContributionIds);
 
+        return history.RootElement.TryGetProperty(Streak, out _);
+    }
+
+    public static async Task<Dictionary<string, int>> UpdateAsync(IDbContext db, AchievementProfile profile,
+        string activity, int? record, CancellationToken ct)
+    {
         var history = JsonSerializer.Deserialize<Dictionary<string, HashSet<Guid>>>(profile.ContributionIds);
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         var changed = false;
+        if (activity is null or Streak)
+        {
+            counts[Streak] = record ?? await ReadingDays.RecordAsync(db, profile.UserId, ct);
+            // An empty set marks the one-time backfill even for readers below the first threshold.
+            changed = history.TryAdd(Streak, []);
+        }
+
+        var current = activity == Streak
+            ? []
+            : await db.ReadAchievementContributionsAsync(profile.UserId, activity, MaxThreshold, ct);
         var groups = current.GroupBy(row => row.Metric.StartsWith(GenrePrefix, StringComparison.Ordinal)
             ? GenreMetric(row.Metric[GenrePrefix.Length..]) : row.Metric);
         foreach (var group in groups.Where(g => g.Key != null))

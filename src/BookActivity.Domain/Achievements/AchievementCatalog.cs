@@ -9,6 +9,7 @@ namespace BookActivity.Domain.Achievements;
 public static class AchievementCatalog
 {
     public const string Finished = "finished";
+    public const string Streak = "streak";
     public const string Authors = "authors";
     public const string Categories = "categories";
     public const string Wanted = "wanted";
@@ -53,12 +54,15 @@ public static class AchievementCatalog
         .SelectMany(genre => genre.CategoryTitles.Select(title => (Title: title, genre.Metric)))
         .ToDictionary(category => category.Title, category => category.Metric, StringComparer.OrdinalIgnoreCase);
 
+    internal static IReadOnlyList<AchievementRule> Streaks { get; } = Milestones(Streak, 3, 7, 30, 100, 365).ToArray();
+
     public static IReadOnlyList<AchievementRule> All
     {
         get;
     } = Array.AsReadOnly<AchievementRule>(
     [
         .. Milestones(Finished, 1, 3, 5, 10, 20, 50, 100, 200),
+        .. Streaks,
         .. Milestones(Authors, 3, 5, 10, 20),
         .. Milestones(Categories, 3, 5, 10, 15),
         .. Milestones(Wanted, 1, 5, 10, 20, 50),

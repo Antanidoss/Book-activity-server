@@ -63,6 +63,31 @@ namespace BookActivity.Domain.Interfaces
         {
             get; set;
         }
+        DbSet<BookReading> BookReadings
+        {
+            get; set;
+        }
+
+        DbSet<ReadingGoal> ReadingGoals
+        {
+            get; set;
+        }
+
+        DbSet<ReadingSession> ReadingSessions
+        {
+            get; set;
+        }
+
+        DbSet<BookShelf> BookShelves
+        {
+            get; set;
+        }
+
+        DbSet<BookShelfItem> BookShelfItems
+        {
+            get; set;
+        }
+
         DbSet<ReadingEvent> ReadingEvents
         {
             get; set;

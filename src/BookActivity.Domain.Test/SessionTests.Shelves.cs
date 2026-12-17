@@ -1,0 +1,114 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using BookActivity.Common.Test;
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
+using BookActivity.Shared.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BookActivity.Domain.Test;
+
+public partial class SessionTests
+{
+    private const string ShelvesUrl = "/shelves";
+
+    [Test]
+    public async Task ShelvesArePrivateAndRejectInvalidNames()
+    {
+        await WithApi(async (client, services) =>
+        {
+            Assert.That((await client.GetAsync(ShelvesUrl)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            await Login(client);
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var other = new AppUser("OtherReader", "other@example.test");
+            db.Users.Add(other);
+            await db.SaveChangesAsync();
+            var shelf = new BookShelf { UserId = other.Id, Name = "Private", CreatedAt = DateTime.UtcNow };
+            shelf.Items.Add(new BookShelfItem { BookId = book.Id });
+            db.BookShelves.Add(shelf);
+            await db.SaveChangesAsync();
+
+            foreach (var name in new[] { "  ", "Two\nlines", new string('a', BookShelf.MaxNameLength + 1) })
+            {
+                var invalid = await client.PostAsJsonAsync(ShelvesUrl, new
+                {
+                    name
+                });
+                Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+                var error = await invalid.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.That(error.GetProperty("errorCode").GetInt32(), Is.EqualTo(4204));
+            }
+
+            var url = $"{ShelvesUrl}/{shelf.Id}";
+            Assert.That(await client.GetFromJsonAsync<JsonElement[]>(ShelvesUrl), Is.Empty);
+            Assert.That((await client.GetAsync($"{url}/books")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            var itemUrl = $"{url}/books/{book.Id}";
+            Assert.That((await client.PutAsync(itemUrl, null)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            Assert.That((await client.DeleteAsync(itemUrl)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            var missing = await client.DeleteAsync(url);
+            Assert.That(missing.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            var missingError = await missing.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(missingError.GetProperty("errorCode").GetInt32(), Is.EqualTo(4205));
+            Assert.That(await db.BookShelves.CountAsync(), Is.EqualTo(1));
+            Assert.That(await db.BookShelfItems.AnyAsync(i => i.ShelfId == shelf.Id && i.BookId == book.Id), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task ShelvesAllowTheSameUnreadBookAndPreserveReadingAfterRemoval()
+    {
+        await WithApi(async (client, services) =>
+        {
+            await Login(client);
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var first = await client.PostAsJsonAsync(ShelvesUrl, new
+            {
+                name = "  Summer ",
+                bookId = book.Id
+            });
+            first.EnsureSuccessStatusCode();
+            var second = await client.PostAsJsonAsync(ShelvesUrl, new
+            {
+                name = "Classics"
+            });
+            second.EnsureSuccessStatusCode();
+            var listUrl = $"{ShelvesUrl}?bookId={book.Id}";
+            var shelves = await client.GetFromJsonAsync<JsonElement[]>(listUrl);
+            Assert.That(shelves.Select(s => s.GetProperty("name").GetString()),
+                Is.EqualTo(new[] { "Summer", "Classics" }));
+            Assert.That(shelves.Select(s => s.GetProperty("containsBook").GetBoolean()),
+                Is.EqualTo(new[] { true, false }));
+
+            var firstUrl = $"{ShelvesUrl}/{shelves[0].GetProperty("id").GetGuid()}";
+            var secondUrl = $"{ShelvesUrl}/{shelves[1].GetProperty("id").GetGuid()}/books";
+            var missing = await client.PutAsync($"{secondUrl}/{Guid.NewGuid()}", null);
+            Assert.That(missing.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            var error = await missing.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(error.GetProperty("errorCode").GetInt32(), Is.EqualTo((int)ApiErrorCode.RequestedBookMissing));
+            var itemUrl = $"{secondUrl}/{book.Id}";
+            var adds = await Task.WhenAll(client.PutAsync(itemUrl, null), client.PutAsync(itemUrl, null));
+            Assert.That(adds.Select(a => a.StatusCode), Is.All.EqualTo(HttpStatusCode.NoContent));
+            var books = await client.GetFromJsonAsync<JsonElement[]>(secondUrl);
+            Assert.That(books.Single().GetProperty("id").GetGuid(), Is.EqualTo(book.Id));
+            Assert.That(await client.GetFromJsonAsync<JsonElement[]>($"{secondUrl}?skip=1"), Is.Empty);
+            Assert.That(await db.BookShelfItems.CountAsync(), Is.EqualTo(2));
+            Assert.That(await db.ActiveBooks.AnyAsync(), Is.False);
+
+            db.ActiveBooks.Add(new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.5 });
+            await db.SaveChangesAsync();
+            Assert.That((await client.DeleteAsync(itemUrl)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That(await client.GetFromJsonAsync<JsonElement[]>(secondUrl), Is.Empty);
+            Assert.That(await client.GetFromJsonAsync<JsonElement[]>($"{firstUrl}/books"), Has.Length.EqualTo(1));
+            Assert.That((await client.DeleteAsync(firstUrl)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That(await db.BookShelfItems.AnyAsync(), Is.False);
+            Assert.That(await db.Books.AnyAsync(b => b.Id == book.Id), Is.True);
+            Assert.That((await db.ActiveBooks.AsNoTracking().SingleAsync()).ReadingFraction, Is.EqualTo(0.5));
+        });
+    }
+}

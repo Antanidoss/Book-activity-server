@@ -22,6 +22,97 @@ namespace BookActivity.Domain.Test;
 public class AchievementTests : BaseTest
 {
     [Test]
+    public async Task StreaksUnlockEveryReachedThresholdOnceAndSurviveAShorterRecord()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var user = _currentUser.Id;
+            var sender = services.GetRequiredService<ISender>();
+            string[] awards = ["streak-3", "streak-7", "streak-30", "streak-100", "streak-365"];
+            (int Record, int Count)[] milestones =
+                [(2, 0), (3, 1), (6, 1), (99, 3), (100, 4), (364, 4), (365, 5), (365, 5), (3, 5)];
+
+            foreach (var (record, count) in milestones)
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync();
+                await AchievementAwards.AwardStreakAsync(db, user, record, CancellationToken.None);
+                await transaction.CommitAsync();
+
+                var profile = await sender.Send(new GetAchievements(user));
+                Assert.That(profile.EarnedIds, Is.EqualTo(awards.Take(count)));
+            }
+        });
+    }
+
+    [Test]
+    public async Task PaperProgressOnTheThirdDayAwardsTheStreakBeforeTheProfileIsOpened()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var user = _currentUser.Id;
+            var sender = services.GetRequiredService<ISender>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, user) { PaperPageCount = 100, ReadingFraction = .02 };
+            db.ActiveBooks.Add(active);
+            var today = DateTime.UtcNow.Date;
+            db.ReadingEvents.AddRange(Enumerable.Range(1, 2).Select(day => new ReadingEvent
+            {
+                UserId = user,
+                ActiveBookId = active.Id,
+                BookId = book.Id,
+                Timestamp = today.AddDays(-day).AddHours(12),
+                ProgressDelta = .01
+            }));
+            await db.SaveChangesAsync();
+
+            var update = await sender.Send(new UpdatePaperPage(active.Id, user, 3, null));
+            Assert.That(update.Status, Is.EqualTo(ReaderFileStatus.Ok));
+            await db.ReadingEvents.Where(e => e.UserId == user).ExecuteDeleteAsync();
+
+            var profile = await sender.Send(new GetAchievements(user));
+            Assert.That(profile.EarnedIds, Is.EqualTo(new[] { "streak-3" }));
+        });
+    }
+
+    [Test]
+    public async Task OpeningAnExistingProfileAwardsPastStreaksAndPreservesFeaturedBadges()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var user = _currentUser.Id;
+            var sender = services.GetRequiredService<ISender>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, user);
+            db.ActiveBooks.Add(active);
+            db.AchievementProfiles.Add(new AchievementProfile
+            {
+                UserId = user,
+                EarnedIds = ["posts-1"],
+                FeaturedIds = ["posts-1"]
+            });
+            var first = DateTime.UtcNow.Date.AddDays(-30).AddHours(12);
+            db.ReadingEvents.AddRange(Enumerable.Range(0, 7).Select(day => new ReadingEvent
+            {
+                UserId = user,
+                ActiveBookId = active.Id,
+                BookId = book.Id,
+                Timestamp = first.AddDays(day),
+                ProgressDelta = .01
+            }));
+            await db.SaveChangesAsync();
+
+            var backfilled = await sender.Send(new GetAchievements(user));
+            Assert.That(backfilled.EarnedIds, Is.EqualTo(new[] { "posts-1", "streak-3", "streak-7" }));
+            Assert.That(backfilled.FeaturedIds, Is.EqualTo(new[] { "posts-1" }));
+            await db.ReadingEvents.Where(e => e.UserId == user).ExecuteDeleteAsync();
+            Assert.That(await sender.Send(new SetFeaturedAchievements(user, ["streak-30"])), Is.Null);
+            var selected = await sender.Send(new SetFeaturedAchievements(user, ["streak-7"]));
+            Assert.That(selected.FeaturedIds, Is.EqualTo(new[] { "streak-7" }));
+            Assert.That(selected.EarnedIds, Is.EqualTo(backfilled.EarnedIds));
+        });
+    }
+
+    [Test]
     public async Task BackfillCountsDistinctCompletedBooksAndGenreAliasesForTheirOwner()
     {
         await WithServicesAsync(async (services, db) =>

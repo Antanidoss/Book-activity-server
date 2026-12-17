@@ -6,6 +6,8 @@ namespace BookActivity.Domain.Models
 {
     public sealed class ActiveBook : BaseEntity
     {
+        public int ReadingNumber { get; set; } = 1;
+
         public double ReadingFraction
         {
             get; set;

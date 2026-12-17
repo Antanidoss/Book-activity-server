@@ -65,6 +65,31 @@ namespace BookActivity.Infrastructure.Data.EF
             get; set;
         }
 
+        public DbSet<BookReading> BookReadings
+        {
+            get; set;
+        }
+
+        public DbSet<ReadingGoal> ReadingGoals
+        {
+            get; set;
+        }
+
+        public DbSet<ReadingSession> ReadingSessions
+        {
+            get; set;
+        }
+
+        public DbSet<BookShelf> BookShelves
+        {
+            get; set;
+        }
+
+        public DbSet<BookShelfItem> BookShelfItems
+        {
+            get; set;
+        }
+
         public DbSet<ReadingEvent> ReadingEvents
         {
             get; set;
@@ -330,6 +355,19 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<OutboxMessage>().Property(m => m.LastError).HasMaxLength(1000);
             builder.Entity<OutboxMessage>().HasIndex(m => new { m.StreamKey, m.Id });
 
+            builder.Entity<ActiveBook>().Property(b => b.ReadingNumber).HasDefaultValue(1);
+            builder.Entity<ReadingEvent>().Property(e => e.ReadingNumber).HasDefaultValue(1);
+            builder.Entity<BookReading>().HasKey(r => new { r.ActiveBookId, r.Number });
+            builder.Entity<BookReading>().HasOne<ActiveBook>().WithMany()
+                .HasForeignKey(r => r.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<ReadingGoal>().HasKey(g => g.UserId);
+            builder.Entity<ReadingGoal>().HasOne<AppUser>().WithMany()
+                .HasForeignKey(g => g.UserId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<ReadingGoal>().Property(g => g.TimeZone).IsRequired().HasMaxLength(100);
+
+            builder.ApplyConfiguration(new ReadingSessionConfiguration());
+            builder.ApplyConfiguration(new BookShelfConfiguration());
+            builder.ApplyConfiguration(new BookShelfItemConfiguration());
             builder.ApplyConfiguration(new AppUserConfiguration());
             builder.ApplyConfiguration(new SubscriptionConfiguration());
             builder.ApplyConfiguration(new BookConfiguration());
@@ -378,10 +416,21 @@ namespace BookActivity.Infrastructure.Data.EF
         private void UpdateCreationAndUpdateTime()
         {
             var now = DateTime.UtcNow;
-            foreach (var entry in ChangeTracker.Entries<BaseEntity>())
+            foreach (var entry in ChangeTracker.Entries<BaseEntity>().ToArray())
             {
                 if (entry.State == EntityState.Added && entry.Entity.TimeOfCreation == default)
                     entry.Entity.TimeOfCreation = now;
+                if (entry.State == EntityState.Added && entry.Entity is ActiveBook book)
+                {
+                    BookReadings.Add(new BookReading
+                    {
+                        ActiveBookId = book.Id,
+                        Number = book.ReadingNumber,
+                        StartedAt = book.TimeOfCreation,
+                        FinishedAt = book.ReadingFraction >= 1 ? book.TimeOfCreation : null
+                    });
+                }
+
                 if (entry.State == EntityState.Modified)
                     entry.Entity.TimeOfUpdate = now;
             }

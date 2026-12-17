@@ -10,6 +10,13 @@ public sealed class ReadingEvent
         get; set;
     } = Guid.NewGuid();
 
+    public int ReadingNumber { get; set; } = 1;
+
+    public int? Pages
+    {
+        get; set;
+    }
+
     public Guid ActiveBookId
     {
         get; set;

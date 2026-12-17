@@ -5,6 +5,11 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
 {
     public sealed class ActiveBooksStatistic
     {
+        public DateOnly Today
+        {
+            get; set;
+        }
+
         public IEnumerable<BookReadingStatistic> Books { get; set; } = Array.Empty<BookReadingStatistic>();
         public IEnumerable<ReadingProgressPerDay> ReadingProgressCalendar
         {

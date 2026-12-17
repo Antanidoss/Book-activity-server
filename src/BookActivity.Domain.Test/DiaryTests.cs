@@ -1,0 +1,241 @@
+using BookActivity.Common.Test;
+using BookActivity.Domain.Commands.ReaderFiles;
+using BookActivity.Domain.Commands.ReaderPosition;
+using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatistic;
+using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay;
+using BookActivity.Domain.Diary;
+using BookActivity.Domain.Models;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BookActivity.Domain.Test;
+
+public class DiaryTests : BaseTest
+{
+    [Test]
+    public async Task CompletedMinutesAndSpeedSurviveFileRemoval()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var api = services.GetRequiredService<ISender>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var user = _currentUser.Id;
+            var active = new ActiveBook(book.Id, user);
+            db.ActiveBooks.Add(active);
+            db.ReadingSessions.Add(new ReadingSession
+            {
+                UserId = user,
+                ActiveBookId = active.Id,
+                ReadingNumber = 1,
+                StartedAt = DateTime.UtcNow.AddMinutes(-30),
+                FinishedAt = DateTime.UtcNow,
+                DurationSeconds = 1800,
+                PageCount = 200,
+                StartProgress = .2,
+                EndProgress = .3
+            });
+            await db.SaveChangesAsync();
+
+            var summary = await api.Send(new GetDiary(user));
+            Assert.That(summary.Minutes, Is.EqualTo(30));
+            Assert.That(summary.PagesPerHour, Is.EqualTo(40));
+            Assert.That(summary.Entries.Single().History.Single().Seconds, Is.EqualTo(1800));
+            Assert.That(summary.Streak, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task MigrationKeepsTheOriginalProgressAndCompletionDate()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 1 };
+            var completed = DateTime.UtcNow.Date.AddDays(-5);
+            db.ActiveBooks.Add(active);
+            db.ReadingEvents.Add(new ReadingEvent
+            {
+                UserId = _currentUser.Id,
+                ActiveBookId = active.Id,
+                BookId = book.Id,
+                ProgressDelta = .5,
+                Timestamp = completed
+            });
+            await db.SaveChangesAsync();
+            await db.Database.MigrateAsync("20261216082146_AddEmailChallenges");
+            await db.Database.MigrateAsync();
+
+            var diary = await services.GetRequiredService<ISender>().Send(new GetDiary(_currentUser.Id));
+            Assert.That(diary.Entries.Single().History.Single().Finished, Is.EqualTo(DateOnly.FromDateTime(completed)));
+            Assert.That(diary.TotalReadings, Is.EqualTo(1));
+            Assert.That(await db.ReadingEvents.AsNoTracking().Select(e => e.ReadingNumber).SingleAsync(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task LocalCalendarAndForecastIncludeBreaksButNotDuplicateDays()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var user = _currentUser.Id;
+            var api = services.GetRequiredService<ISender>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Minsk");
+            var today = ReadingDays.Local(DateTime.UtcNow, zone);
+            var midnight = TimeZoneInfo.ConvertTimeToUtc(today.ToDateTime(TimeOnly.MinValue), zone);
+            var active = new ActiveBook(book.Id, user)
+            {
+                TimeOfCreation = midnight.AddDays(-4),
+                ReadingFraction = .5,
+                PaperPageCount = 100
+            };
+            db.ActiveBooks.Add(active);
+            foreach (var offset in new[] { -4, -2, -1, -1 })
+            {
+                db.ReadingEvents.Add(new ReadingEvent
+                {
+                    UserId = user,
+                    ActiveBookId = active.Id,
+                    BookId = book.Id,
+                    ProgressDelta = .125,
+                    Timestamp = midnight.AddDays(offset).AddMinutes(15)
+                });
+            }
+
+            await db.SaveChangesAsync();
+            await api.Send(new SaveGoals(user, new GoalsInput(null, null, 5, null, zone.Id)));
+            var summary = await api.Send(new GetDiary(user));
+            Assert.That(summary.Streak, Is.EqualTo(2));
+            Assert.That(summary.ReadToday, Is.False);
+            Assert.That(summary.Entries.Single().Forecast, Is.EqualTo(today.AddDays(5)));
+            var day = today.AddDays(-1).ToDateTime(TimeOnly.MinValue);
+            var stats = await api.Send(new GetActiveBookStatisticQuery(user));
+            Assert.That(stats.ReadingProgressCalendar.Last().Date, Is.EqualTo(day.ToString("dd-MM-yyyy")));
+            var detail = await api.Send(new GetActiveBooksStatisticByDayQuery(day, user));
+            Assert.That(detail.Single().Progress, Is.EqualTo(25));
+
+            var input = new DeadlineInput(1, today.AddDays(3));
+            Assert.That(await api.Send(new SetDeadline(Guid.NewGuid(), active.Id, input)), Is.False);
+            Assert.That(await api.Send(new SetDeadline(user, active.Id, input with
+            {
+                Deadline = today.AddDays(-1)
+            })),
+                Is.False);
+            Assert.That(await api.Send(new SetDeadline(user, active.Id, input)), Is.True);
+            Assert.That((await api.Send(new GetDiary(user))).Entries.Single().Deadline, Is.EqualTo(input.Deadline));
+        });
+    }
+
+    [Test]
+    public async Task RereadingResetsOnlyThePositionAndRejectsPreviousSaves()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var api = services.GetRequiredService<ISender>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 1 };
+            db.ActiveBooks.Add(active);
+            var file = new ReaderFile
+            {
+                ActiveBookId = active.Id,
+                FileName = "book.pdf",
+                Content = [1],
+                PageCount = 70,
+                Position = "page:70",
+                FarthestPageRead = 70,
+                Version = Guid.NewGuid(),
+                PositionVersion = Guid.NewGuid()
+            };
+            db.ReaderFiles.Add(file);
+            db.ReaderNotes.Add(new ReaderNote { ActiveBookId = active.Id, Text = "Keep me" });
+            await db.SaveChangesAsync();
+
+            var command = new Reread(_currentUser.Id, active.Id, 1);
+            Assert.That(await api.Send(command), Is.True);
+            var next = await db.ReaderFiles.AsNoTracking().SingleAsync();
+            var state = await api.Send(new GetReaderPosition(active.Id, _currentUser.Id));
+            Assert.That(state.Data.ReadingNumber, Is.EqualTo(2));
+            Assert.That(next.Position, Is.Null);
+            Assert.That(next.FarthestPageRead, Is.Zero);
+            Assert.That(next.Version, Is.EqualTo(file.Version));
+            Assert.That(await db.ReaderNotes.CountAsync(), Is.EqualTo(1));
+            var input = new ReaderPositionInput(file.Version, file.PositionVersion, "page:70", 1, 70);
+            var stale = await api.Send(new UpdateReaderPosition(active.Id, _currentUser.Id, input));
+            Assert.That(stale.Status, Is.EqualTo(ReaderPositionStatus.Conflict));
+            var current = input with
+            {
+                PositionVersion = next.PositionVersion,
+                Page = 7,
+                Position = "page:7"
+            };
+            await api.Send(new UpdateReaderPosition(active.Id, _currentUser.Id, current));
+            Assert.That((await api.Send(new GetDiary(_currentUser.Id))).Pages, Is.EqualTo(7));
+        });
+    }
+
+    [Test]
+    public async Task RereadingPreservesCompletionsAndSeparatesProgress()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var user = _currentUser.Id;
+            var api = services.GetRequiredService<ISender>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, user) { PaperPageCount = 100 };
+            db.ActiveBooks.Add(active);
+            await db.SaveChangesAsync();
+            var id = active.Id;
+            Assert.That(await api.Send(new Reread(user, id, 1)), Is.False);
+            await api.Send(new UpdatePaperPage(id, user, 100, null));
+            Assert.That(await api.Send(new Reread(Guid.NewGuid(), id, 1)), Is.False);
+            Assert.That(await api.Send(new Reread(user, id, 1)), Is.True);
+            Assert.That(await api.Send(new Reread(user, id, 1)), Is.False);
+            var diary = await api.Send(new GetDiary(user));
+            Assert.That(diary.Books, Is.EqualTo(1));
+            Assert.That(diary.Entries.Single().Number, Is.EqualTo(2));
+            Assert.That(diary.Entries.Single().History.Count, Is.EqualTo(2));
+            var stale = await api.Send(new UpdatePaperPage(id, user, 100, null));
+            Assert.That(stale.Status, Is.EqualTo(ReaderFileStatus.Conflict));
+            var version = await db.ActiveBooks.Select(b => b.TimeOfUpdate).SingleAsync();
+            await api.Send(new UpdatePaperPage(id, user, 100, new DateTimeOffset(version)));
+            diary = await api.Send(new GetDiary(user));
+            Assert.That(diary.TotalReadings, Is.EqualTo(2));
+            Assert.That(diary.Books, Is.EqualTo(1));
+            Assert.That(diary.Pages, Is.EqualTo(200));
+            Assert.That(await db.ReadingEvents.Select(e => e.ReadingNumber).ToArrayAsync(),
+                Is.EquivalentTo(new[] { 1, 2 }));
+        });
+    }
+
+    [Test]
+    public async Task GoalsArePrivateAndValidatedAndCanBeDisabled()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var api = services.GetRequiredService<ISender>();
+            var user = _currentUser.Id;
+            var goals = new GoalsInput(20, 15, 5, 24, "Europe/Minsk");
+            Assert.That(await api.Send(new SaveGoals(user, goals with
+            {
+                Days = 8
+            })), Is.False);
+            Assert.That(await api.Send(new SaveGoals(user, goals with
+            {
+                Pages = 0
+            })), Is.False);
+            Assert.That(await api.Send(new SaveGoals(user, goals with
+            {
+                TimeZone = "bad/zone"
+            })), Is.False);
+            Assert.That(await api.Send(new SaveGoals(user, goals)), Is.True);
+            Assert.That((await api.Send(new GetDiary(user))).Goals, Is.EqualTo(goals));
+            Assert.That((await api.Send(new GetDiary(Guid.NewGuid()))).Goals.Pages, Is.Null);
+            Assert.That(await api.Send(new SaveGoals(user, goals with
+            {
+                Pages = null
+            })), Is.True);
+            Assert.That((await api.Send(new GetDiary(user))).Goals.Pages, Is.Null);
+        });
+    }
+}

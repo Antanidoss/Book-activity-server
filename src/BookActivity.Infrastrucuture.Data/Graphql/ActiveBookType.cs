@@ -10,5 +10,6 @@ public sealed class ActiveBookType : ObjectType<ActiveBook>
     protected override void Configure(IObjectTypeDescriptor<ActiveBook> descriptor)
     {
         descriptor.Ignore(book => book.BookNotes);
+        descriptor.Ignore(book => book.ReadingNumber);
     }
 }

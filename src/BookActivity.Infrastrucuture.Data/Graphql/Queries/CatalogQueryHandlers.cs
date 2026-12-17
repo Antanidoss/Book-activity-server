@@ -65,7 +65,7 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
         if (!string.IsNullOrWhiteSpace(request.CompletedBook))
         {
             var search = request.CompletedBook.Trim().ToLower();
-            users = users.Where(u => u.ActiveBooks.Any(b => b.ReadingFraction >= 1
+            users = users.Where(u => u.ActiveBooks.Any(b => (b.ReadingFraction >= 1 || b.ReadingNumber > 1)
                 && b.Book.Title.ToLower().Contains(search)));
         }
 

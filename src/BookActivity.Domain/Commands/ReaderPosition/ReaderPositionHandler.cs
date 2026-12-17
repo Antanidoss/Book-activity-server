@@ -1,4 +1,5 @@
 using BookActivity.Domain.Achievements;
+using BookActivity.Domain.Diary;
 using System;
 using System.Linq;
 using System.Threading;
@@ -20,7 +21,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
         var state = await db.ReaderFiles.AsNoTracking()
             .Where(f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId)
             .Select(f => new ReaderPositionData(f.Version, f.FileName, f.Position, f.PositionVersion,
-                f.ActiveBook.ProgressRestorePending))
+                f.ActiveBook.ProgressRestorePending, f.ActiveBook.ReadingNumber))
             .SingleOrDefaultAsync(ct);
         return state == null ? new(ReaderPositionStatus.NotFound) : new(ReaderPositionStatus.Ok, state);
     }
@@ -42,6 +43,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                 f.PageCount,
                 f.FarthestPageRead,
                 f.ActiveBook.ReadingFraction,
+                f.ActiveBook.ReadingNumber,
                 f.ActiveBook.ProgressRestorePending,
                 f.ActiveBook.BookId
             })
@@ -78,6 +80,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
             if (updated != 1)
                 return new(ReaderPositionStatus.Conflict);
 
+            ReadingEvent entry = null;
             if (file.ProgressRestorePending || fraction > file.ReadingFraction)
             {
                 var progressUpdated = await db.ActiveBooks.Where(b => b.Id == request.ActiveBookId &&
@@ -92,15 +95,32 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                 {
                     var progressEvent = new UpdateActiveBookEvent(
                         request.ActiveBookId, fraction - file.ReadingFraction, request.UserId, file.BookId);
-                    db.ReadingEvents.Add(new ReadingEvent(progressEvent));
+                    entry = new ReadingEvent(progressEvent)
+                    {
+                        ReadingNumber = file.ReadingNumber,
+                        Pages = file.PageCount is int total ? (int)Math.Round(progressEvent.ProgressDelta.Value * total) : null
+                    };
+                    db.ReadingEvents.Add(entry);
                     await mediator.PublishEventsAsync(new[] { progressEvent }, ct);
                 }
             }
 
             if (fraction >= 1 && (file.ReadingFraction < 1 || file.ProgressRestorePending))
+            {
+                await db.BookReadings.Where(r => r.ActiveBookId == request.ActiveBookId && r.Number == file.ReadingNumber)
+                    .ExecuteUpdateAsync(set => set.SetProperty(r => r.FinishedAt, DateTime.UtcNow), ct);
                 await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.Finished, ct);
+            }
             else
+            {
                 await db.SaveChangesAsync(ct);
+            }
+
+            if (entry != null)
+            {
+                await ReadingDays.CheckAwardAsync(db, entry, ct);
+            }
+
             await transaction.CommitAsync(ct);
             return new(ReaderPositionStatus.Ok, PositionVersion: positionVersion);
         }

@@ -1,0 +1,108 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using BookActivity.Domain.Commands.Feed;
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace BookActivity.Domain.Commands.Shelves;
+
+internal sealed class ShelfHandler(IDbContext db) :
+    IRequestHandler<ListShelves, ShelfSummary[]>,
+    IRequestHandler<ListShelfBooks, FeedBook[]>,
+    IRequestHandler<CreateShelf, ShelfStatus>,
+    IRequestHandler<SetShelfBook, ShelfStatus>,
+    IRequestHandler<DeleteShelf, ShelfStatus>
+{
+    private const int PageSize = 40;
+
+    private IQueryable<BookShelf> Owned(Guid userId) => db.BookShelves.Where(s => s.UserId == userId);
+
+    private async Task<BookShelf> LockShelf(Guid userId, Guid shelfId, CancellationToken ct)
+    {
+        await db.AcquireLockAsync($"shelf:{userId}:{shelfId}", ct);
+        return await Owned(userId).SingleOrDefaultAsync(s => s.Id == shelfId, ct);
+    }
+
+    public Task<ShelfSummary[]> Handle(ListShelves request, CancellationToken ct) =>
+        Owned(request.UserId).OrderBy(s => s.CreatedAt).ThenBy(s => s.Id)
+            .Select(s => new ShelfSummary(s.Id, s.Name, s.Items.Count,
+                request.BookId.HasValue && s.Items.Any(i => i.BookId == request.BookId)))
+            .ToArrayAsync(ct);
+
+    public async Task<FeedBook[]> Handle(ListShelfBooks request, CancellationToken ct)
+    {
+        var shelf = Owned(request.UserId).Where(s => s.Id == request.ShelfId);
+        if (!await shelf.AnyAsync(ct))
+            return null;
+
+        return await shelf.SelectMany(s => s.Items).Select(i => i.Book)
+            .OrderBy(b => b.Title).ThenBy(b => b.Id).Skip(request.Skip).Take(PageSize)
+            .Select(b => new FeedBook(b.Id, b.Title, Convert.ToBase64String(b.ImageData), b.OpenLibraryCoverId))
+            .ToArrayAsync(ct);
+    }
+
+    public async Task<ShelfStatus> Handle(CreateShelf request, CancellationToken ct)
+    {
+        var trimmed = request with
+        {
+            Name = request.Name?.Trim()
+        };
+        if (!(await new CreateShelfValidator().ValidateAsync(trimmed, ct)).IsValid)
+            return ShelfStatus.InvalidName;
+
+        var shelf = new BookShelf { UserId = request.UserId, Name = trimmed.Name, CreatedAt = DateTime.UtcNow };
+        if (request.BookId is Guid bookId)
+        {
+            if (!await db.Books.AnyAsync(b => b.Id == bookId, ct))
+                return ShelfStatus.MissingBook;
+
+            shelf.Items.Add(new BookShelfItem { BookId = bookId });
+        }
+
+        db.BookShelves.Add(shelf);
+        await db.SaveChangesAsync(ct);
+        return ShelfStatus.Ok;
+    }
+
+    public async Task<ShelfStatus> Handle(SetShelfBook request, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (await LockShelf(request.UserId, request.ShelfId, ct) == null)
+            return ShelfStatus.MissingShelf;
+
+        var item = await db.BookShelfItems.SingleOrDefaultAsync(
+            i => i.ShelfId == request.ShelfId && i.BookId == request.BookId, ct);
+        if (request.Add && item == null)
+        {
+            if (!await db.Books.AnyAsync(b => b.Id == request.BookId, ct))
+                return ShelfStatus.MissingBook;
+
+            db.BookShelfItems.Add(new BookShelfItem { ShelfId = request.ShelfId, BookId = request.BookId });
+        }
+        else if (!request.Add && item != null)
+        {
+            db.BookShelfItems.Remove(item);
+        }
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return ShelfStatus.Ok;
+    }
+
+    public async Task<ShelfStatus> Handle(DeleteShelf request, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var shelf = await LockShelf(request.UserId, request.ShelfId, ct);
+        if (shelf == null)
+            return ShelfStatus.MissingShelf;
+
+        db.BookShelves.Remove(shelf);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return ShelfStatus.Ok;
+    }
+}

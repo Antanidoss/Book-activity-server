@@ -1,4 +1,5 @@
 using BookActivity.Domain.Cache;
+using BookActivity.Domain.Diary;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using Microsoft.EntityFrameworkCore;
@@ -37,12 +38,19 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             var usersReadInfos = await _dbContext.ReadingEvents.AsNoTracking()
                 .Where(e => e.UserId == request.AppUserId).ToArrayAsync(cancellationToken);
 
+            var zone = await ReadingDays.ZoneAsync(_dbContext, request.AppUserId, cancellationToken);
+            var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone).Date;
+            foreach (var entry in usersReadInfos)
+            {
+                entry.Timestamp = TimeZoneInfo.ConvertTimeFromUtc(entry.Timestamp, zone);
+            }
+
             var books = await _dbContext.ActiveBooks.Where(b => b.UserId == request.AppUserId)
-                .Select(b => new { b.Id, b.BookId, b.Book.Title, b.ReadingFraction }).ToListAsync(cancellationToken);
-            var totals = usersReadInfos.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.ToArray());
+                .Select(b => new { b.Id, b.BookId, b.Book.Title, b.ReadingFraction, b.ReadingNumber }).ToListAsync(cancellationToken);
+            var totals = usersReadInfos.GroupBy(e => (e.ActiveBookId, e.ReadingNumber)).ToDictionary(g => g.Key, g => g.ToArray());
             var bookStatistics = books.Select(book =>
             {
-                totals.TryGetValue(book.BookId, out var events);
+                totals.TryGetValue((book.Id, book.ReadingNumber), out var events);
                 events ??= Array.Empty<ReadingEvent>();
                 return new BookReadingStatistic
                 {
@@ -65,14 +73,15 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             if (!usersReadInfos.Any())
                 return new()
                 {
+                    Today = DateOnly.FromDateTime(today),
                     Books = bookStatistics
                 };
 
             var progress = usersReadInfos.Where(e => e.ProgressDelta.HasValue && e.ProgressDelta > 0).ToArray();
-            var today = DateTime.UtcNow.Date;
 
             activeBookStatistics = new()
             {
+                Today = DateOnly.FromDateTime(today),
                 Books = bookStatistics,
                 ReadingProgressCalendar = progress.GroupBy(e => e.Timestamp.Date).OrderBy(g => g.Key)
                     .Select(g => new ReadingProgressPerDay

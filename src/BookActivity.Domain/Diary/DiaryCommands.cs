@@ -1,0 +1,107 @@
+using BookActivity.Domain.Achievements;
+using BookActivity.Domain.Cache;
+using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace BookActivity.Domain.Diary;
+
+internal sealed class DiaryCommands(IDbContext db, ActiveBookStatisticCache cache) :
+    IRequestHandler<SaveGoals, bool>, IRequestHandler<Reread, bool>, IRequestHandler<SetDeadline, bool>
+{
+    public async Task<bool> Handle(SaveGoals request, CancellationToken ct)
+    {
+        var input = request.Input;
+        if (input == null || !(await new GoalsValidation().ValidateAsync(input, ct)).IsValid)
+        {
+            return false;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.AcquireLockAsync($"goals:{request.UserId}", ct);
+        var goals = await db.ReadingGoals.SingleOrDefaultAsync(g => g.UserId == request.UserId, ct);
+        if (goals == null)
+        {
+            goals = new ReadingGoal { UserId = request.UserId };
+            db.ReadingGoals.Add(goals);
+        }
+
+        var changedZone = goals.TimeZone != input.TimeZone;
+        goals.Pages = input.Pages;
+        goals.Minutes = input.Minutes;
+        goals.Days = input.Days;
+        goals.Books = input.Books;
+        goals.TimeZone = input.TimeZone;
+        await db.SaveChangesAsync(ct);
+        if (changedZone)
+        {
+            var record = await ReadingDays.RecordAsync(db, request.UserId, ct);
+            await AchievementAwards.AwardStreakAsync(db, request.UserId, record, ct);
+        }
+
+        await transaction.CommitAsync(ct);
+        cache.RemoveActiveBookStatistic(request.UserId);
+        return true;
+    }
+
+    public async Task<bool> Handle(SetDeadline request, CancellationToken ct)
+    {
+        var input = request.Input;
+        if (input == null || input.Deadline < ReadingDays.Local(DateTime.UtcNow,
+            await ReadingDays.ZoneAsync(db, request.UserId, ct)))
+        {
+            return false;
+        }
+
+        return await db.BookReadings
+            .Where(r => r.ActiveBookId == request.ActiveBookId && r.Number == input.Number &&
+                db.ActiveBooks.Any(b => b.Id == r.ActiveBookId && b.UserId == request.UserId &&
+                    b.ReadingNumber == r.Number && b.ReadingFraction < 1))
+            .ExecuteUpdateAsync(set => set.SetProperty(r => r.Deadline, input.Deadline), ct) == 1;
+    }
+
+    public async Task<bool> Handle(Reread request, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var id = request.ActiveBookId;
+        var userId = request.UserId;
+        await db.AcquireLockAsync($"reading-timer:{userId}", ct);
+        var owned = db.ActiveBooks.Where(b => b.UserId == userId && b.Id == id &&
+            b.ReadingNumber == request.Number && b.ReadingFraction == 1);
+        if (!await owned.AnyAsync(ct) ||
+            await db.ReadingSessions.AnyAsync(s => s.ActiveBookId == id && s.FinishedAt == null, ct))
+        {
+            return false;
+        }
+
+        // Match the reader's lock order and invalidate saves from tabs still on the last page.
+        var version = Guid.NewGuid();
+        await db.ReaderFiles.Where(f => f.ActiveBookId == id).ExecuteUpdateAsync(set => set
+            .SetProperty(f => f.Position, (string)null)
+            .SetProperty(f => f.FarthestPageRead, 0)
+            .SetProperty(f => f.PositionVersion, version), ct);
+
+        var now = DateTime.UtcNow;
+        var next = request.Number + 1;
+        var updated = await owned.ExecuteUpdateAsync(set => set
+            .SetProperty(b => b.ReadingNumber, next)
+            .SetProperty(b => b.ReadingFraction, 0d)
+            .SetProperty(b => b.ProgressRestorePending, false)
+            .SetProperty(b => b.TimeOfUpdate, now), ct);
+        if (updated != 1)
+        {
+            return false;
+        }
+
+        db.BookReadings.Add(new BookReading { ActiveBookId = id, Number = next, StartedAt = now });
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        cache.RemoveActiveBookStatistic(userId);
+        return true;
+    }
+}

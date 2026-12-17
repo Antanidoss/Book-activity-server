@@ -14,17 +14,20 @@ internal sealed class AchievementsHandler(IDbContext db) :
 {
     public async Task<ProfileAchievements> Handle(GetAchievements request, CancellationToken ct)
     {
-        var profile = await db.AchievementProfiles.Where(p => p.UserId == request.UserId)
-            .Select(p => new AchievementProfile { EarnedIds = p.EarnedIds, FeaturedIds = p.FeaturedIds })
-            .SingleOrDefaultAsync(ct);
-        if (profile != null)
+        var profile = await db.AchievementProfiles.AsNoTracking()
+            .SingleOrDefaultAsync(p => p.UserId == request.UserId, ct);
+        if (profile != null && AchievementCounts.HasCheckedStreak(profile))
+        {
             return ToResponse(profile);
+        }
 
-        if (!await db.Users.AnyAsync(u => u.Id == request.UserId, ct))
+        if (profile == null && !await db.Users.AnyAsync(u => u.Id == request.UserId, ct))
+        {
             return null;
+        }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        profile = await AchievementAwards.RefreshAsync(db, request.UserId, null, ct);
+        profile = await AchievementAwards.RefreshAsync(db, request.UserId, AchievementCatalog.Streak, ct);
         await transaction.CommitAsync(ct);
         return ToResponse(profile);
     }
