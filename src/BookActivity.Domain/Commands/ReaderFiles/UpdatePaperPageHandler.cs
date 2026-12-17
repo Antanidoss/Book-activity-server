@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,7 +18,8 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var ownedBook = db.ActiveBooks.Where(book => book.Id == request.ActiveBookId && book.UserId == request.UserId);
-        var book = await ownedBook.Select(book => new { book.BookId, book.PaperPageCount, book.ReadingFraction })
+        var book = await ownedBook
+            .Select(book => new { book.BookId, book.PaperPageCount, book.ReadingFraction, book.TimeOfUpdate })
             .SingleOrDefaultAsync(ct);
         if (book?.PaperPageCount is not int total)
         {
@@ -35,13 +37,21 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
             return new(ReaderFileStatus.Ok);
         }
 
-        if (fraction < book.ReadingFraction)
+        // Older clients omit the timestamp and can only advance.
+        var staleUpdate = request.ExpectedUpdate is DateTimeOffset expectedUpdate
+            ? expectedUpdate.UtcDateTime != book.TimeOfUpdate
+            : fraction < book.ReadingFraction;
+        if (staleUpdate)
         {
             return new(ReaderFileStatus.Conflict);
         }
 
-        var changed = await ownedBook.Where(row => row.ReadingFraction == book.ReadingFraction)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.ReadingFraction, fraction), ct);
+        // PostgreSQL stores timestamps at microsecond precision.
+        var updateTime = new DateTime(Math.Max(DateTime.UtcNow.Ticks, book.TimeOfUpdate.Ticks + 10), DateTimeKind.Utc);
+        var changed = await ownedBook
+            .Where(row => row.TimeOfUpdate == book.TimeOfUpdate && row.ReadingFraction == book.ReadingFraction)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.ReadingFraction, fraction)
+                .SetProperty(row => row.TimeOfUpdate, updateTime), ct);
         if (changed != 1)
         {
             return new(ReaderFileStatus.Conflict);
@@ -49,8 +59,11 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
 
         var progress = new UpdateActiveBookEvent(request.ActiveBookId, fraction - book.ReadingFraction,
             request.UserId, book.BookId);
-        db.ReadingEvents.Add(new ReadingEvent(progress));
-        await mediator.PublishEventsAsync(new[] { progress }, ct);
+        if (fraction > book.ReadingFraction)
+        {
+            db.ReadingEvents.Add(new ReadingEvent(progress));
+        }
+
         if (request.CurrentPage == total)
         {
             await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.Finished, ct);
@@ -61,6 +74,8 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
         }
 
         await transaction.CommitAsync(ct);
+        await mediator.PublishEventsAsync(new[] { progress }, CancellationToken.None);
+
         return new(ReaderFileStatus.Ok);
     }
 }

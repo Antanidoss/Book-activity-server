@@ -23,9 +23,14 @@ public sealed class PaperBooksController(ISender mediator, CurrentUser currentUs
     }
 
     [HttpPut("{activeBookId:guid}/page")]
-    public async Task<IActionResult> Update(Guid activeBookId, [FromBody] int currentPage, CancellationToken ct)
+    public async Task<IActionResult> Update(
+        Guid activeBookId,
+        [FromBody] int currentPage,
+        CancellationToken ct,
+        [FromQuery] DateTimeOffset? expectedUpdate = null)
     {
-        var result = await mediator.Send(new UpdatePaperPage(activeBookId, currentUser.Id, currentPage), ct);
+        var result = await mediator.Send(
+            new UpdatePaperPage(activeBookId, currentUser.Id, currentPage, expectedUpdate), ct);
         return result.Status == ReaderFileStatus.Ok ? NoContent() : Error(result.Status);
     }
 
