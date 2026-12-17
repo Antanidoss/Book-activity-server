@@ -15,6 +15,11 @@ internal sealed class CreatePostHandler(IDbContext db) : IRequestHandler<CreateP
 {
     public async Task<PostError> Handle(CreatePost request, CancellationToken ct)
     {
+        if (request.ExpectedUserId.HasValue && request.ExpectedUserId != request.UserId)
+        {
+            return PostError.AccountChanged;
+        }
+
         var (post, error) = await PrepareAsync(db, request, null, null, ct);
         if (error != PostError.None)
             return error;

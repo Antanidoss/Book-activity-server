@@ -12,5 +12,6 @@ public enum PostError
     Preview = 4015,
     Books = 4016,
     ImageProcessing = 4017,
-    StaleVersion = 4018
+    StaleVersion = 4018,
+    AccountChanged = 4031
 }

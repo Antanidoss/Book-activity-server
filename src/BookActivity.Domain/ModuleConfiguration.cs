@@ -91,6 +91,7 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<CreateCategoryCommand, CategoryResult>, CreateCategoryCommandHandler>();
             services.AddScoped<IRequestHandler<ListReaderNotes, ReaderNoteResult>, ReaderNoteHandler>();
             services.AddScoped<IRequestHandler<GetFeed, IReadOnlyList<FeedItem>>, FeedHandler>();
+            services.AddScoped<IRequestHandler<GetReadingMemory, ReadingMemory>, GetReadingMemoryHandler>();
             services.AddScoped<IRequestHandler<GetGuestFeed, IReadOnlyList<FeedItem>>, GuestFeedHandler>();
             services.AddScoped<IRequestHandler<GetPosts, IReadOnlyList<FeedItem>>, GetPostsHandler>();
             services.AddScoped<IRequestHandler<GetPost, FeedItem>, GetPostHandler>();

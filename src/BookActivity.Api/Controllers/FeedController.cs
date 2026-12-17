@@ -24,6 +24,14 @@ public sealed class FeedController(ISender mediator) : ControllerBase
         return Ok(await mediator.Send(request, ct));
     }
 
+    [HttpGet("memory")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Memory([FromServices] CurrentUser user, CancellationToken ct)
+    {
+        var memory = await mediator.Send(new GetReadingMemory(user.Id), ct);
+        return memory == null ? NoContent() : Ok(memory);
+    }
+
     [HttpPost("list")]
     public async Task<IActionResult> List(FeedInput input, [FromServices] CurrentUser user, CancellationToken ct)
     {
@@ -64,7 +72,7 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     public async Task<IActionResult> Create([FromForm] PostInput input, [FromServices] CurrentUser user, CancellationToken ct)
     {
         var command = new CreatePost(user.Id, input.Title, input.Preview, input.Content, input.BookIds,
-            input.Images, input.Cover);
+            input.Images, input.Cover, input.ExpectedUserId);
         return PostResult(await mediator.Send(command, ct));
     }
 
