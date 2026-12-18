@@ -8,7 +8,7 @@ namespace BookActivity.Api;
 public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguration configuration,
     ILogger<OpenLibraryWorker> logger, IHttpClientFactory clients, IHostEnvironment environment)
 {
-    private const int DefaultIntervalDays = 30;
+    private const int DefaultIntervalDays = 1;
     private const int DefaultBookLimit = 100;
     private const int MaxBookLimit = 10_000;
     internal static readonly TimeSpan AttemptTimeout = TimeSpan.FromMinutes(10);
@@ -34,7 +34,10 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         var ct = deadline.Token;
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
-        var completedSince = DateTime.UtcNow.AddDays(-days);
+        // Count scheduled mornings so a slow import never pushes the next run past its slot.
+        var hour = OpenLibraryJobs.ImportHourUtc;
+        var latestMorning = DateTime.UtcNow.AddHours(-hour).Date.AddHours(hour);
+        var completedSince = latestMorning.AddDays(1 - days);
         if (developmentStartup > completedSince)
             completedSince = developmentStartup.Value;
 
@@ -72,15 +75,16 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
             var search = new OpenLibrarySearch(http);
             var endpoint = configuration["OpenLibrary:TranslationUrl"];
             translator = new OpenLibraryTranslation(translationHttp, translationPaused ? null : endpoint, logger, useMyMemory);
-            if (refreshOnly)
-            {
-                await OpenLibraryMissingDescriptions.FillAsync(db, search, translator, ct);
-            }
-            else
+            if (!refreshOnly)
             {
                 // Reserve the free quota for books that actually entered the catalog.
                 var attempt = new OpenLibraryImportAttempt(db, search, translator, logger, translateDiscovery: !useMyMemory);
-                await attempt.RunAsync(lease.Value, limit, ct);
+                await attempt.RunAsync(lease.Value, limit, manualJobId == null ? completedSince : null, ct);
+            }
+
+            if (manualJobId == null && useMyMemory && !translationPaused && !translator.QuotaFinished)
+            {
+                await OpenLibraryMissingDescriptions.FillAsync(db, search, translator, ct);
             }
         }
         catch (OpenLibraryRetryException error)

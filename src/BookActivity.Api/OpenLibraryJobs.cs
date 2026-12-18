@@ -8,6 +8,7 @@ namespace BookActivity.Api;
 internal static class OpenLibraryJobs
 {
     public const string JobId = "open-library-import";
+    public const int ImportHourUtc = 5; // 08:00 in Minsk
     public const string DashboardPath = "/hangfire";
 
     public static void Add(IServiceCollection services, IConfiguration configuration)
@@ -51,8 +52,13 @@ internal static class OpenLibraryJobs
         });
 
         var jobs = app.ApplicationServices.GetRequiredService<IRecurringJobManager>();
-        jobs.AddOrUpdate<OpenLibraryWorker>(JobId, worker => worker.ExecuteAsync(null, CancellationToken.None), Cron.Hourly());
-        var client = app.ApplicationServices.GetRequiredService<IBackgroundJobClient>();
-        client.Enqueue<OpenLibraryWorker>(worker => worker.ExecuteAsync(null, CancellationToken.None));
+        jobs.AddOrUpdate<OpenLibraryWorker>(JobId, worker => worker.ExecuteAsync(null, CancellationToken.None),
+            Cron.Daily(ImportHourUtc));
+
+        if (app.ApplicationServices.GetRequiredService<IHostEnvironment>().IsDevelopment())
+        {
+            var client = app.ApplicationServices.GetRequiredService<IBackgroundJobClient>();
+            client.Enqueue<OpenLibraryWorker>(worker => worker.ExecuteAsync(null, CancellationToken.None));
+        }
     }
 }

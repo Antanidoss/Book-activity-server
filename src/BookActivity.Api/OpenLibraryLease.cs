@@ -24,7 +24,7 @@ internal static class OpenLibraryLease
         if (manualJobId != null && await db.Set<OpenLibraryManualRun>().AnyAsync(run => run.JobId == manualJobId, ct))
             return null;
 
-        if (manualJobId == null && state?.IsManualCycle == null && state?.LastSuccess > completedSince)
+        if (manualJobId == null && state?.IsManualCycle == null && state?.LastSuccess >= completedSince)
             return null;
 
         if (state == null)

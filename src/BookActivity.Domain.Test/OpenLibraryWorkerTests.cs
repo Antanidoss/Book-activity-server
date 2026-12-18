@@ -18,6 +18,30 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryWorkerTests : BaseTest
 {
+    [Test]
+    public async Task DailyImportAlsoBackfillsMissingDescriptionsOutsideTheRegularRefreshBatch()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var books = Enumerable.Range(1, 51)
+                .Select(id => OpenLibraryImportTests.Document(id, $"Книга {id}").ToBook()).ToArray();
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, books, [1], books.Length, default);
+            await db.SaveChangesAsync();
+            var twoDaysAgo = DateTime.UtcNow.AddDays(-2);
+            await db.OpenLibraryRecords.ExecuteUpdateAsync(set => set.SetProperty(r => r.LastCheckedAt,
+                r => r.WorkKey == "/works/OL1W" ? twoDaysAgo : twoDaysAgo.AddDays(-1)));
+            var api = new SearchHandler((query, _) => query.Contains("OL1M")
+                ? Page([OpenLibraryImportTests.Document(1, "Книга 1")], 0, 1)
+                : Page([], 0, 0));
+
+            await Worker(services, api, provider: "MyMemory").RunAsync(default);
+
+            var book = await db.Books.AsNoTracking().SingleAsync(b => b.Title == "Книга 1");
+            Assert.That(book.Description, Is.EqualTo("Аннотация"));
+        });
+    }
+
     [Test, Category("ImportReaderAudit")]
     public async Task DuplicateSearchResultDoesNotBlockMissingDescriptionBackfill()
     {
@@ -378,7 +402,9 @@ public class OpenLibraryWorkerTests : BaseTest
             Assert.That(await db.Books.CountAsync(), Is.EqualTo(1));
             var state = await db.OpenLibraryImportStates.SingleAsync();
             Assert.That(state.SearchOffset, Is.EqualTo(1));
-            state.LastSuccess = DateTime.UnixEpoch;
+            // Yesterday's import finished after its scheduled start, less than 24 hours ago.
+            var latestMorning = DateTime.UtcNow.AddHours(-5).Date.AddHours(5);
+            state.LastSuccess = latestMorning.AddMinutes(-1);
             await db.SaveChangesAsync();
             await worker.RunAsync(default);
             db.ChangeTracker.Clear();
@@ -389,8 +415,9 @@ public class OpenLibraryWorkerTests : BaseTest
         });
     }
 
-    [Test]
-    public async Task ManualImportResumesAfterBackoffWithoutChangingNextPlannedCycle()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ManualImportResumesAfterBackoffWithoutChangingNextPlannedCycle(bool plannedCycleDue)
     {
         await WithServicesAsync(async (services, database) =>
         {
@@ -411,7 +438,12 @@ public class OpenLibraryWorkerTests : BaseTest
                 return Page(books.Skip(offset), offset, books.Length);
             });
             var worker = Worker(services, api);
-            var lastPlanned = DateTime.UtcNow.Date.AddDays(-29);
+            var lastPlanned = DateTime.UtcNow.AddHours(-5).Date.AddHours(5);
+            if (plannedCycleDue)
+            {
+                lastPlanned = lastPlanned.AddDays(-1);
+            }
+
             db.OpenLibraryImportStates.Add(new()
             {
                 Id = 1,
@@ -430,6 +462,14 @@ public class OpenLibraryWorkerTests : BaseTest
             throttled = false;
             await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.NextAttempt, (DateTime?)null));
             await worker.RunAsync(default);
+            if (plannedCycleDue)
+            {
+                Assert.That(await db.Books.CountAsync(), Is.EqualTo(2));
+                var completed = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+                Assert.That(completed.LastSuccess, Is.GreaterThan(lastPlanned));
+                return;
+            }
+
             await worker.RunAsync(default);
             var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
             Assert.That(state.IsManualCycle, Is.Null);
@@ -478,7 +518,7 @@ public class OpenLibraryWorkerTests : BaseTest
     }
 
     [Test]
-    public async Task FailedSecondPageKeepsFirstPageAndMonthlyQuotaAcrossRetry()
+    public async Task FailedSecondPageKeepsFirstPageAndCycleQuotaAcrossRetry()
     {
         await WithServicesAsync(async (services, database) =>
         {
@@ -537,7 +577,7 @@ public class OpenLibraryWorkerTests : BaseTest
 
     [TestCase(false)]
     [TestCase(true)]
-    public async Task InvalidEnvelopeDoesNotFinishAnEmptyMonth(bool prematureEmptyPage)
+    public async Task InvalidEnvelopeDoesNotFinishAnEmptyCycle(bool prematureEmptyPage)
     {
         await WithServicesAsync(async (services, database) =>
         {

@@ -80,12 +80,16 @@ public partial class SessionTests
 
             using var connection = services.GetRequiredService<JobStorage>().GetConnection();
             var registered = connection.GetRecurringJobs().Single();
-            Assert.That(registered.Cron, Is.EqualTo(Cron.Hourly()));
+            Assert.That(registered.Cron, Is.EqualTo(Cron.Daily(5)));
+            Assert.That(registered.TimeZoneId, Is.EqualTo(TimeZoneInfo.Utc.Id));
             // Keep the scheduled time outside this test even if the clock crosses the hour.
             services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<OpenLibraryWorker>(registered.Id,
                 worker => worker.ExecuteAsync(null, CancellationToken.None), Cron.Yearly(DateTime.UtcNow.AddMonths(1).Month));
             var recurring = connection.GetRecurringJobs().Single();
             var db = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
+            Assert.That(await db.OpenLibraryImportStates.AnyAsync(), Is.False);
+            services.GetRequiredService<IBackgroundJobClient>().Enqueue<OpenLibraryWorker>(
+                worker => worker.ExecuteAsync(null, CancellationToken.None));
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
             var ct = timeout.Token;
             while (!await db.OpenLibraryImportStates.AnyAsync(s => s.LeaseId == null && s.LastSuccess > DateTime.UnixEpoch, ct))

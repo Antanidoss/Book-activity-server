@@ -12,7 +12,7 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
     private const int DiscoveryPagesPerAttempt = 5;
     private const int RefreshBatchSize = 50;
 
-    public async Task RunAsync(Guid lease, int limit, CancellationToken ct)
+    public async Task RunAsync(Guid lease, int limit, DateTime? plannedSince, CancellationToken ct)
     {
         var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync(s => s.Id == OpenLibraryLease.StateId, ct);
         var refresh = await db.OpenLibraryRecords.AsNoTracking()
@@ -52,6 +52,8 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
             var exhausted = page != null && await ImportDiscoveryPageAsync(state, page, placeholder, limit, ct);
             var cycleCount = state.PendingCount;
             var complete = cycleCount >= limit || exhausted;
+            // A resumed manual cycle must not consume the morning's scheduled batch.
+            var startPlannedCycle = state.IsManualCycle == true && state.LastSuccess < plannedSince;
             if (complete)
             {
                 if (state.IsManualCycle != true)
@@ -59,7 +61,7 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
                     state.LastSuccess = DateTime.UtcNow;
                 }
 
-                state.IsManualCycle = null;
+                state.IsManualCycle = startPlannedCycle ? false : null;
                 state.PendingCount = 0;
             }
 
@@ -69,7 +71,10 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
             if (complete)
             {
                 logger.LogInformation("Open Library import finished with {Count} new books", cycleCount);
-                break;
+                if (!startPlannedCycle)
+                {
+                    break;
+                }
             }
         }
     }
