@@ -238,7 +238,11 @@ public partial class SessionTests : BaseTest
         {
             var manager = services.GetRequiredService<UserManager<AppUser>>();
             var user = await manager.FindByIdAsync(_currentUser.Id.ToString());
-            await manager.AddPasswordAsync(user, "ValidPassword123!");
+            if (!await manager.HasPasswordAsync(user))
+            {
+                await manager.AddPasswordAsync(user, "ValidPassword123!");
+            }
+
             using var host = Host.CreateDefaultBuilder().UseEnvironment("Testing").UseSerilog()
                 .ConfigureAppConfiguration(c => c.AddConfiguration(services.GetRequiredService<IConfiguration>()))
                 .ConfigureWebHostDefaults(w =>
@@ -462,6 +466,29 @@ public partial class SessionTests : BaseTest
             // Replay the old cookie, rather than accepting the browser's deletion cookie.
             Assert.That((await client.GetAsync("/user/getCurrentUser")).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         });
+    }
+
+    [Test]
+    public async Task CookieSurvivesRestartWithOnlyPostgresShared()
+    {
+        var directories = Directory.CreateTempSubdirectory();
+        try
+        {
+            string cookie = null;
+            await WithApi(async (client, _) => cookie = await Login(client, rememberMe: true),
+                host => host.UseSetting("DataProtectionKeyPath", Path.Combine(directories.FullName, "first")));
+
+            await WithApi(async (client, _) =>
+            {
+                client.DefaultRequestHeaders.Add("Cookie", cookie);
+                using var response = await client.GetAsync("/user/getCurrentUser");
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            }, host => host.UseSetting("DataProtectionKeyPath", Path.Combine(directories.FullName, "second")));
+        }
+        finally
+        {
+            directories.Delete(recursive: true);
+        }
     }
 
     [Test]

@@ -8,7 +8,6 @@ using Serilog;
 using Prometheus;
 using System.Reflection;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.AspNetCore.DataProtection;
 using System.Threading.RateLimiting;
 
 namespace BookActivity.Api
@@ -26,11 +25,6 @@ namespace BookActivity.Api
 
         public void ConfigureServices(IServiceCollection services)
         {
-            var keyPath = Configuration["DataProtectionKeyPath"];
-            if (!string.IsNullOrWhiteSpace(keyPath))
-                services.AddDataProtection().SetApplicationName("BookActivity")
-                    .PersistKeysToFileSystem(new DirectoryInfo(keyPath));
-
             services.AddControllers();
             services.AddSwaggerGen(c =>
             {

@@ -1,6 +1,7 @@
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Achievements;
 using System.Collections.Generic;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -17,8 +18,13 @@ using BookActivity.Shared.Extensions;
 
 namespace BookActivity.Infrastructure.Data.EF
 {
-    public sealed class BookActivityContext : IdentityDbContext<AppUser, AppRole, Guid>, IDbContext
+    public sealed class BookActivityContext : IdentityDbContext<AppUser, AppRole, Guid>, IDbContext, IDataProtectionKeyContext
     {
+        public DbSet<DataProtectionKey> DataProtectionKeys
+        {
+            get; set;
+        }
+
         public DbSet<AchievementProfile> AchievementProfiles
         {
             get; set;

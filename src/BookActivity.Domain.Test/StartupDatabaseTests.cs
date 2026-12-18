@@ -96,7 +96,6 @@ public class StartupDatabaseTests
             Database = $"BookActivityStartupTest_{Guid.NewGuid():N}",
             Pooling = false
         };
-        var keyPath = Path.Combine(Path.GetTempPath(), $"BookActivityKeys_{Guid.NewGuid():N}");
         using var host = Program.CreateHostBuilder(Array.Empty<string>())
             .UseEnvironment("Development")
             .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string>
@@ -104,7 +103,6 @@ public class StartupDatabaseTests
                 ["OpenLibrary:Enabled"] = "true",
                 ["ConnectionStrings:PostgresSQL"] = connection.ConnectionString,
                 ["SeedDemoUsers"] = "false",
-                ["DataProtectionKeyPath"] = keyPath,
                 ["urls"] = "http://127.0.0.1:0"
             }))
             .ConfigureServices(services =>
@@ -125,7 +123,6 @@ public class StartupDatabaseTests
 
             var protectedValue = host.Services.GetRequiredService<IDataProtectionProvider>()
                 .CreateProtector("restart-test").Protect("session");
-            Assert.That(Directory.GetFiles(keyPath, "*.xml"), Is.Not.Empty);
             await host.StopAsync();
             using var secondHost = Program.CreateHostBuilder(Array.Empty<string>())
                 .UseEnvironment("Development")
@@ -133,7 +130,6 @@ public class StartupDatabaseTests
                 {
                     ["OpenLibrary:Enabled"] = "false",
                     ["ConnectionStrings:PostgresSQL"] = connection.ConnectionString,
-                    ["DataProtectionKeyPath"] = keyPath,
                     ["urls"] = "http://127.0.0.1:0"
                 })).Build();
             await secondHost.StartAsync();
@@ -144,6 +140,7 @@ public class StartupDatabaseTests
             {
                 var context = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
                 Assert.That(await context.Books.CountAsync(), Is.GreaterThan(0));
+                Assert.That(await context.DataProtectionKeys.AnyAsync(), Is.True);
                 Assert.That(await context.Database.GetPendingMigrationsAsync(), Is.Empty);
             }
 
@@ -153,8 +150,6 @@ public class StartupDatabaseTests
         {
             using var scope = host.Services.CreateScope();
             await scope.ServiceProvider.GetRequiredService<BookActivityContext>().Database.EnsureDeletedAsync();
-            if (Directory.Exists(keyPath))
-                Directory.Delete(keyPath, true);
         }
     }
 }

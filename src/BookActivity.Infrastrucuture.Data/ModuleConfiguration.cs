@@ -5,6 +5,7 @@ using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Infrastructure.Data.Intefaces;
 using BookActivity.Shared.Interfaces;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -37,6 +38,9 @@ namespace BookActivity.Infrastructure.Data
             services.AddDbContext<BookActivityContext>();
             services.AddScoped<Outbox.OutboxDispatcher>();
             services.AddHostedService<DatabaseInitializationService>();
+            services.AddDataProtection()
+                .SetApplicationName("BookActivity")
+                .PersistKeysToDbContext<BookActivityContext>();
             services.AddHostedService<Outbox.OutboxWorker>();
             services.AddScoped<IDbContext>(provider => provider.GetRequiredService<BookActivityContext>());
             services.AddScoped<IRequestHandler<CreateReaderBook, ReaderFileResult>, ReaderFileHandler>();
