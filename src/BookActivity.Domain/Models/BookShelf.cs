@@ -22,6 +22,11 @@ public sealed class BookShelf
         get; set;
     }
 
+    public bool IsPublic
+    {
+        get; set;
+    }
+
     public DateTime CreatedAt
     {
         get; set;

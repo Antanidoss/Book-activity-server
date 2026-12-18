@@ -9,6 +9,7 @@ internal sealed class BookShelfConfiguration : IEntityTypeConfiguration<BookShel
     public void Configure(EntityTypeBuilder<BookShelf> builder)
     {
         builder.Property(s => s.Name).HasMaxLength(BookShelf.MaxNameLength).IsRequired();
+        builder.Property(s => s.IsPublic).HasDefaultValue(false);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -1,3 +1,5 @@
+using BookActivity.Domain.Commands.Feed;
+using BookActivity.Domain.Commands.Shelves;
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Specifications.BookSpecs;
 using BookActivity.Infrastructure.Data.EF;
@@ -7,8 +9,10 @@ using HotChocolate.Types;
 using HotChocolate;
 using System.Linq;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries
@@ -17,6 +21,35 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
     public class BookQuery
     {
         private static readonly CatalogRatingRangeValidation RatingValidation = new();
+
+        private static IQueryable<BookShelf> VisibleShelves(BookActivityContext context, IServiceProvider services,
+            Guid userId)
+        {
+            var isOwner = services.GetService<CurrentUser>()?.Id == userId;
+            return context.BookShelves.Where(s => s.UserId == userId && (isOwner || s.IsPublic));
+        }
+
+        public async Task<ProfileShelfLayout> GetProfileShelves([Service] BookActivityContext context,
+            [Service] IServiceProvider services, Guid userId, CancellationToken ct)
+        {
+            var shelves = await VisibleShelves(context, services, userId)
+                .OrderBy(s => s.CreatedAt).ThenBy(s => s.Id)
+                .Select(s => new ProfileShelf(s.Id, s.Name, s.IsPublic, s.Items.Count,
+                    s.Items.Select(i => i.Book).OrderBy(b => b.Title).ThenBy(b => b.Id).Take(3)
+                        .Select(b => new FeedBook(b.Id, b.Title,
+                            b.ImageData == null ? null : Convert.ToBase64String(b.ImageData), b.OpenLibraryCoverId))
+                        .ToArray()))
+                .ToArrayAsync(ct);
+            var saved = await context.Users.Where(u => u.Id == userId).Select(u => u.ShelfOrder).SingleOrDefaultAsync(ct);
+            return new ProfileShelfLayout(shelves, ShelfLayout.ResolveOrder(saved, shelves.Select(s => s.Id)));
+        }
+
+        [UseOffsetPaging(IncludeTotalCount = true)]
+        [UseProjection]
+        public IQueryable<Book> GetProfileShelfBooks([Service] BookActivityContext context,
+            [Service] IServiceProvider services, Guid userId, Guid shelfId) =>
+            VisibleShelves(context, services, userId).Where(s => s.Id == shelfId)
+                .SelectMany(s => s.Items).Select(i => i.Book).OrderBy(b => b.Title).ThenBy(b => b.Id);
 
         [UseOffsetPaging(IncludeTotalCount = true)]
         [UseProjection]

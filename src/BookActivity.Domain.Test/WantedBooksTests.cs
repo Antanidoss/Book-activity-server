@@ -76,10 +76,14 @@ public class WantedBooksTests : BaseTest
             Assert.That(await db.LibraryPlans.Select(p => p.BookId).ToArrayAsync(),
                 Is.EquivalentTo(new[] { unread.Id, bookmark.Id }));
             Assert.That(await db.BookShelves.CountAsync(), Is.EqualTo(11));
+            Assert.That(await db.BookShelves.AnyAsync(s => s.IsPublic), Is.False);
             Assert.That(await db.BookShelfItems.CountAsync(), Is.EqualTo(22));
 
             _currentUser.Id = Guid.NewGuid();
             var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            var profile = await executor.ExecuteAsync(
+                $"{{ profileShelves(userId: \"{userId}\") {{ order shelves {{ name }} }} }}");
+            Assert.That(profile.ToJson(), Does.Not.Contain("errors").And.Not.Contain("Old "));
             var result = await executor.ExecuteAsync($"{{ wantedBooks(userId: \"{userId}\") {{ items {{ title }} }} }}");
             Assert.That(result.ToJson(), Does.Contain("Public").And.Not.Contain("Private"));
         });

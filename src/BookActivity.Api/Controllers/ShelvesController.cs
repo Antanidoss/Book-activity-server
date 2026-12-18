@@ -38,12 +38,12 @@ public sealed class ShelvesController(ISender sender, CurrentUser user) : Contro
 
     [HttpPut("{shelfId:guid}")]
     public async Task<IActionResult> Rename(Guid shelfId, [FromBody] CreateShelfInput input, CancellationToken ct) =>
-        Result(await sender.Send(new RenameShelf(user.Id, shelfId, input.Name), ct));
+        Result(await sender.Send(new RenameShelf(user.Id, shelfId, input.Name, input.IsPublic), ct));
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateShelfInput input, CancellationToken ct)
     {
-        var command = new CreateShelf(user.Id, input.Name, input.BookId);
+        var command = new CreateShelf(user.Id, input.Name, input.BookId, input.IsPublic ?? false);
         var status = await sender.Send(command, ct);
         return status == ShelfStatus.Ok ? Ok(new
         {

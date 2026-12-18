@@ -15,6 +15,126 @@ public partial class SessionTests
     private const string ShelvesUrl = "/shelves";
 
     [Test]
+    public async Task ProfileShelvesFilterOrderCoversAndPagesByViewer()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var book = await DbDataCreator.CreateBookAsync(db, title: "Secret title");
+            var cookie = await Login(client);
+
+            async Task<Guid> Create(object input)
+            {
+                var response = await client.PostAsJsonAsync(ShelvesUrl, input);
+                response.EnsureSuccessStatusCode();
+                return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+            }
+
+            var hidden = await Create(new
+            {
+                name = "Private",
+                bookId = book.Id
+            });
+            var visible = await Create(new
+            {
+                name = "Public",
+                isPublic = true
+            });
+            foreach (var title in new[] { "D", "C", "B", "A" })
+            {
+                var item = await DbDataCreator.CreateBookAsync(db, title: title, authorIds: [], categoryIds: []);
+                (await client.PutAsync($"{ShelvesUrl}/{visible}/books/{item.Id}", null)).EnsureSuccessStatusCode();
+            }
+
+            var order = new[] { hidden.ToString(), "Finished", visible.ToString(), "Reading", "Want to read" };
+            (await client.PutAsJsonAsync("/shelves/order", order)).EnsureSuccessStatusCode();
+            var url = $"{ShelvesUrl}/{visible}";
+            (await client.PutAsJsonAsync(url, new
+            {
+                name = "Renamed"
+            })).EnsureSuccessStatusCode();
+            var layout = await client.GetFromJsonAsync<JsonElement>("/shelves/layout");
+            Assert.That(layout.GetProperty("shelves").EnumerateArray().Select(s => s.GetProperty("isPublic").GetBoolean()),
+                Is.EqualTo(new[] { false, true }));
+
+            async Task<JsonElement> Profile(Guid userId)
+            {
+                var query = $$"""
+                    query($userId: UUID!) {
+                      profileShelves(userId: $userId) {
+                        order shelves { id name isPublic count books { id title imageDataBase64 openLibraryCoverId } }
+                      }
+                      hidden: profileShelfBooks(userId: $userId, shelfId: "{{hidden}}", skip: 0, take: 10) {
+                        totalCount items { id title }
+                      }
+                      visible: profileShelfBooks(userId: $userId, shelfId: "{{visible}}", skip: 3, take: 10) {
+                        totalCount items { id title imageDataBase64 openLibraryCoverId }
+                      }
+                      wantedBooks(userId: $userId) { totalCount }
+                    }
+                    """;
+                var response = await client.PostAsJsonAsync("/graphql", new
+                {
+                    query,
+                    variables = new
+                    {
+                        userId
+                    }
+                });
+                var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.That(json.TryGetProperty("errors", out _), Is.False, json.ToString());
+                return json.GetProperty("data");
+            }
+
+            var owner = await Profile(_currentUser.Id);
+            const string profileShelves = "profileShelves";
+            Assert.That(owner.GetProperty(profileShelves).GetProperty("order").Deserialize<string[]>(), Is.EqualTo(order));
+            Assert.That(owner.GetProperty("hidden").GetProperty("totalCount").GetInt32(), Is.EqualTo(1));
+            client.DefaultRequestHeaders.Remove("Cookie");
+            var guest = await Profile(_currentUser.Id);
+            Assert.That(guest.ToString(), Does.Not.Contain("Secret title").And.Not.Contain(hidden.ToString()));
+            Assert.That(guest.GetProperty("hidden").GetProperty("totalCount").GetInt32(), Is.Zero);
+            Assert.That(guest.GetProperty("wantedBooks").GetProperty("totalCount").GetInt32(), Is.Zero);
+            var profile = guest.GetProperty(profileShelves);
+            Assert.That(profile.GetProperty("order").Deserialize<string[]>(), Is.EqualTo(order.Skip(1)));
+            var preview = profile.GetProperty("shelves").EnumerateArray().Single();
+            Assert.That(preview.GetProperty("id").GetString(), Is.EqualTo(visible.ToString()));
+            Assert.That(preview.GetProperty("name").GetString(), Is.EqualTo("Renamed"));
+            Assert.That(preview.GetProperty("count").GetInt32(), Is.EqualTo(4));
+            Assert.That(preview.GetProperty("books").EnumerateArray().Select(b => b.GetProperty("title").GetString()),
+                Is.EqualTo(new[] { "A", "B", "C" }));
+            var page = guest.GetProperty("visible");
+            Assert.That(page.GetProperty("totalCount").GetInt32(), Is.EqualTo(4));
+            var last = page.GetProperty("items").EnumerateArray().Single();
+            Assert.That(last.GetProperty("title").GetString(), Is.EqualTo("D"));
+            var wrongProfile = await Profile(Guid.NewGuid());
+            Assert.That(wrongProfile.GetProperty("visible").GetProperty("totalCount").GetInt32(), Is.Zero);
+
+            client.DefaultRequestHeaders.Add("Cookie", cookie);
+            (await client.PutAsJsonAsync(url, new
+            {
+                name = "Renamed",
+                isPublic = false
+            })).EnsureSuccessStatusCode();
+            client.DefaultRequestHeaders.Remove("Cookie");
+            var revoked = await Profile(_currentUser.Id);
+            Assert.That(revoked.GetProperty("visible").GetProperty("totalCount").GetInt32(), Is.Zero);
+            Assert.That(revoked.GetProperty(profileShelves).GetProperty("shelves").GetArrayLength(), Is.Zero);
+
+            client.DefaultRequestHeaders.Add("Cookie", cookie);
+            (await client.PutAsJsonAsync(url, new
+            {
+                name = "Restored",
+                isPublic = true
+            })).EnsureSuccessStatusCode();
+            client.DefaultRequestHeaders.Remove("Cookie");
+            var restored = await Profile(_currentUser.Id);
+            Assert.That(restored.GetProperty("visible").GetProperty("totalCount").GetInt32(), Is.EqualTo(4));
+        });
+    }
+
+    [Test]
     public async Task LibraryLayoutPreservesOrderRejectsForeignIdsAndLimitsConcurrentCreates()
     {
         await WithApi(async (client, _) =>

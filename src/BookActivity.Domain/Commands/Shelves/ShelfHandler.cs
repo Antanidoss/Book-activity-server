@@ -21,7 +21,6 @@ internal sealed class ShelfHandler(IDbContext db) :
     IRequestHandler<DeleteShelf, ShelfStatus>
 {
     private const int ShelfLimit = 10;
-    private static readonly string[] DefaultOrder = ["Reading", "Finished", "Want to read"];
     private const int PageSize = 40;
 
     private IQueryable<BookShelf> Owned(Guid userId) => db.BookShelves.Where(s => s.UserId == userId);
@@ -35,15 +34,14 @@ internal sealed class ShelfHandler(IDbContext db) :
     public Task<ShelfSummary[]> Handle(ListShelves request, CancellationToken ct) =>
         Owned(request.UserId).OrderBy(s => s.CreatedAt).ThenBy(s => s.Id)
             .Select(s => new ShelfSummary(s.Id, s.Name, s.Items.Count,
-                request.BookId.HasValue && s.Items.Any(i => i.BookId == request.BookId)))
+                request.BookId.HasValue && s.Items.Any(i => i.BookId == request.BookId), s.IsPublic))
             .ToArrayAsync(ct);
 
     public async Task<ShelfLayout> Handle(GetShelfLayout request, CancellationToken ct)
     {
         var shelves = await Handle(new ListShelves(request.UserId, null), ct);
         var saved = await db.Users.Where(u => u.Id == request.UserId).Select(u => u.ShelfOrder).SingleAsync(ct);
-        var keys = DefaultOrder.Concat(shelves.Select(s => s.Id.ToString())).ToArray();
-        var order = (saved ?? []).Intersect(keys).Union(keys).ToArray();
+        var order = ShelfLayout.ResolveOrder(saved, shelves.Select(s => s.Id));
         return new ShelfLayout(shelves, order);
     }
 
@@ -52,7 +50,7 @@ internal sealed class ShelfHandler(IDbContext db) :
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.AcquireLockAsync($"shelves:{request.UserId}", ct);
         var ids = await Owned(request.UserId).Select(s => s.Id).ToArrayAsync(ct);
-        var keys = DefaultOrder.Concat(ids.Select(id => id.ToString())).ToHashSet();
+        var keys = ShelfLayout.ResolveOrder(null, ids).ToHashSet();
         if (request.Order?.Length != keys.Count || !keys.SetEquals(request.Order))
             return ShelfStatus.InvalidOrder;
 
@@ -75,6 +73,9 @@ internal sealed class ShelfHandler(IDbContext db) :
             return ShelfStatus.MissingShelf;
 
         shelf.Name = input.Name;
+        if (request.IsPublic.HasValue)
+            shelf.IsPublic = request.IsPublic.Value;
+
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return ShelfStatus.Ok;
@@ -111,6 +112,7 @@ internal sealed class ShelfHandler(IDbContext db) :
             Id = request.Id,
             UserId = request.UserId,
             Name = trimmed.Name,
+            IsPublic = request.IsPublic,
             CreatedAt = DateTime.UtcNow
         };
         if (request.BookId is Guid bookId)
