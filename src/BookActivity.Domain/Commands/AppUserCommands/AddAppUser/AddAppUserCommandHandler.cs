@@ -35,16 +35,15 @@ namespace BookActivity.Domain.Commands.AppUserCommands.AddAppUser
                 return request.ValidationResult;
             }
 
-            var validation = ProfileValidation.Validate(request);
-            if (!validation.IsValid)
-            {
-                return validation;
-            }
-
             request.Email = request.Email?.Trim();
             if (!RequestEmailCodeValidator.ValidAddress(request.Email))
             {
                 return EmailCodes.Reject(ApiErrorCode.InvalidRecoveryEmail);
+            }
+
+            if (!AvatarThumbnail.TryRead(request.AvatarImage, out var avatar))
+            {
+                return AvatarThumbnail.InvalidImage();
             }
 
             var address = _userManager.NormalizeEmail(request.Email);
@@ -69,7 +68,7 @@ namespace BookActivity.Domain.Commands.AppUserCommands.AddAppUser
             }
 
             var createUserResult = await _userManager.CreateAsync(
-                new AppUser(request.Nickname, request.AvatarImage, request.Email)
+                new AppUser(request.Nickname, avatar, request.Email)
                 {
                     EmailConfirmed = true,
                     FirstName = request.Name?.Trim(),

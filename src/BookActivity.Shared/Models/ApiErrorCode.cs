@@ -17,6 +17,7 @@ public enum ApiErrorCode
     RecentLoginRequired = 1013,
     ExternalEmailRequired = 1014,
     EmailUnchanged = 1015,
+    InvalidAvatar = 1016,
     InvalidFeaturedAchievements = 4010,
     InvalidShelfName = 4204,
     MissingShelf = 4205,
