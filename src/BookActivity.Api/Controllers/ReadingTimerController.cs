@@ -21,6 +21,14 @@ public sealed class ReadingTimerController(ISender sender, CurrentUser user) : C
     public Task<IActionResult> Start(Guid activeBookId, CancellationToken ct) =>
         Send(new(user.Id, TimerAction.Start, activeBookId), ct);
 
+    [HttpPost("activity/{activeBookId:guid}")]
+    public async Task<IActionResult> Activity(Guid activeBookId, Guid fileVersion, int readingNumber,
+        Guid sessionId, int seconds, CancellationToken ct)
+    {
+        var command = new RecordReaderActivity(user.Id, activeBookId, fileVersion, readingNumber, sessionId, seconds);
+        return ResponseFor(await sender.Send(command, ct));
+    }
+
     [HttpPost("{id:guid}/pause")]
     public Task<IActionResult> Pause(Guid id, int version, CancellationToken ct) =>
         Send(new(user.Id, TimerAction.Pause, SessionId: id, Version: version), ct);
@@ -39,9 +47,11 @@ public sealed class ReadingTimerController(ISender sender, CurrentUser user) : C
         Send(new(user.Id, TimerAction.Finish, SessionId: id, Version: version,
             CurrentPage: currentPage, ExpectedUpdate: expectedUpdate), ct);
 
-    private async Task<IActionResult> Send(ReadingTimer command, CancellationToken ct)
+    private async Task<IActionResult> Send(ReadingTimer command, CancellationToken ct) =>
+        ResponseFor(await sender.Send(command, ct));
+
+    private IActionResult ResponseFor(TimerResult result)
     {
-        var result = await sender.Send(command, ct);
         return result.Status switch
         {
             ReaderFileStatus.Ok => result.Session == null ? NoContent() : Ok(result.Session),

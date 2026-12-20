@@ -34,11 +34,13 @@ internal sealed class DiaryQuery(IDbContext db) : IRequestHandler<GetDiary, Diar
         var periods = await db.BookReadings.AsNoTracking()
             .Where(r => db.ActiveBooks.Any(b => b.Id == r.ActiveBookId && b.UserId == userId))
             .OrderByDescending(r => r.Number).ToListAsync(ct);
-        var sessions = await db.ReadingSessions.Where(s => s.UserId == userId && s.FinishedAt != null)
+        var sessions = await db.ReadingSessions
+            .Where(s => s.UserId == userId && s.FinishedAt != null && s.DurationSeconds > 0)
             .Select(s => new
             {
                 s.ActiveBookId,
                 s.ReadingNumber,
+                s.StartedAt,
                 s.FinishedAt,
                 s.PageCount,
                 s.StartProgress,
@@ -47,9 +49,26 @@ internal sealed class DiaryQuery(IDbContext db) : IRequestHandler<GetDiary, Diar
             }).ToListAsync(ct);
         var durations = sessions.GroupBy(s => (s.ActiveBookId, s.ReadingNumber))
             .ToDictionary(g => g.Key, g => g.Sum(s => (long)s.DurationSeconds));
-        var timed = sessions.Where(s => s.PageCount > 0 &&
-            s.DurationSeconds > 0 && s.EndProgress >= s.StartProgress).ToList();
-        var timedPages = timed.Sum(s => (s.EndProgress.Value - s.StartProgress) * s.PageCount.Value);
+        var timed = sessions.Where(s => s.PageCount > 0 && s.EndProgress >= s.StartProgress).ToList();
+        var timedPages = 0d;
+        foreach (var reading in timed.GroupBy(s => (s.ActiveBookId, s.ReadingNumber)))
+        {
+            var until = DateTime.MinValue;
+            var progress = 0d;
+            foreach (var session in reading.OrderBy(s => s.StartedAt))
+            {
+                // Two tabs may have recorded the same PDF pages.
+                if (session.StartedAt >= until)
+                {
+                    progress = 0;
+                }
+
+                var start = Math.Max(progress, session.StartProgress);
+                timedPages += Math.Max(0, session.EndProgress.Value - start) * session.PageCount.Value;
+                progress = Math.Max(progress, session.EndProgress.Value);
+                until = session.FinishedAt.Value > until ? session.FinishedAt.Value : until;
+            }
+        }
 
         var days = new HashSet<DateOnly>();
         var pages = 0;
