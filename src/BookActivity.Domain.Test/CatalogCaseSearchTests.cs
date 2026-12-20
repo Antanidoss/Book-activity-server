@@ -1,5 +1,4 @@
 using BookActivity.Common.Test;
-using BookActivity.Domain.Models;
 using HotChocolate;
 using HotChocolate.Execution;
 using Microsoft.Extensions.DependencyInjection;

@@ -2,7 +2,6 @@ using BookActivity.Domain.Commands.AppUserCommands.EmailVerification;
 using BookActivity.Shared.Models;
 using BookActivity.Domain.Extensions;
 using BookActivity.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using BookActivity.Domain.Models;
 using FluentValidation.Results;
 using MediatR;

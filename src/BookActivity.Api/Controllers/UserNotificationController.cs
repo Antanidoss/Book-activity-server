@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authorization;
-using BookActivity.Api.Attributes;
 using BookActivity.Api.Common.Constants;
 using AutoMapper;
 using BookActivity.Domain.Commands.UserNotificationCommands.RemoveUserNotifications;

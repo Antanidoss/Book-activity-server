@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 
 namespace BookActivity.Domain.Commands.BookCommands.Validations;

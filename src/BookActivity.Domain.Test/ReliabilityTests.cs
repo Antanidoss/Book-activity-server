@@ -1,15 +1,12 @@
 using HotChocolate.Execution;
 using BookActivity.Common.Test;
-using BookActivity.Domain.Commands.ActiveBookCommands;
 using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
 using BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook;
-using BookActivity.Domain.Constants;
 using BookActivity.Domain.Events.ActiveBookEvent;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Interfaces.Hubs;
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Models.SendNotificationModels;
-using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Infrastructure.Data.Outbox;
 using FluentValidation.Results;
 using MediatR;

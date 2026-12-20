@@ -1,9 +1,5 @@
 using System;
-using System.Linq;
-using BookActivity.Infrastructure.Data.EF;
-using BookActivity.Shared.Models;
 using HotChocolate;
-using HotChocolate.Types;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries;
 

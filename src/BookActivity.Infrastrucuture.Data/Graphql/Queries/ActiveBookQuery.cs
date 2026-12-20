@@ -1,5 +1,4 @@
 using BookActivity.Domain.Models;
-using BookActivity.Infrastructure.Data.EF;
 using HotChocolate.Data;
 using HotChocolate.Types;
 using HotChocolate;

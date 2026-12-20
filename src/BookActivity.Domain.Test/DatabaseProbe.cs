@@ -1,10 +1,7 @@
-using BookActivity.Api;
 using BookActivity.Infrastructure.Data.EF;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Npgsql;
 
 namespace BookActivity.Domain.Test;
 

@@ -2,7 +2,6 @@ using BookActivity.Domain.Interfaces;
 using FluentValidation.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using System;
 using System.Threading;
 using System.Threading.Tasks;
 

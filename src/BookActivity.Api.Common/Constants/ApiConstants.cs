@@ -19,11 +19,8 @@ namespace BookActivity.Api.Common.Constants
         public const string AddActiveBookMethod = "add";
         public const string RemoveActiveBookMethod = "remove";
         public const string UpdateNumberPagesReadMethod = "updateNumberPagesRead";
-        public const string UpdateBookNoteMethod = "updateBookNote";
 
         //Book methods
-        public const string AddBookMethodMethod = "add";
-        public const string GetBooksMethod = "get";
         public const string RemoveBookMethod = "remove";
         public const string UpdateBookMethod = "update";
 
@@ -40,7 +37,6 @@ namespace BookActivity.Api.Common.Constants
 
         //Author methods
         public const string AddAuthorMethod = "add";
-        public const string GetAuthorByNameMethod = "getByName";
 
         //BookOpinion methods
         public const string AddBookOpinionMethod = "add";

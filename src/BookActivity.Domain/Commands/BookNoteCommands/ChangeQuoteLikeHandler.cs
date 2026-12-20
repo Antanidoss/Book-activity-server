@@ -1,5 +1,4 @@
 using BookActivity.Domain.Achievements;
-using System;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Interfaces;

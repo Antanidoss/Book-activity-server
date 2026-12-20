@@ -1,15 +1,5 @@
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using BookActivity.Api.Controllers;
-using BookActivity.Common.Test;
-using BookActivity.Domain.Interfaces;
-using BookActivity.Domain.Models;
-using BookActivity.Infrastructure.Data.EF;
-using BookActivity.Shared.Models;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using MediatR;
 
 namespace BookActivity.Domain.Test;
 

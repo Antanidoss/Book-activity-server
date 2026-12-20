@@ -4,7 +4,6 @@ using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Cache;
 using BookActivity.Domain.Diary;
 using BookActivity.Domain.Commands;
-using BookActivity.Domain.Commands.ActiveBookCommands;
 using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
 using BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook;
 using BookActivity.Domain.Commands.AppUserCommands;

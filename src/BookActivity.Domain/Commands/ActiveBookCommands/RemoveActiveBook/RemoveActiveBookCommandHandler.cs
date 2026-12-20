@@ -2,7 +2,6 @@ using BookActivity.Domain.Events.ActiveBookEvent;
 using BookActivity.Domain.Commands.Shelves;
 using System.Linq;
 using BookActivity.Domain.Interfaces;
-using BookActivity.Domain.Models;
 using FluentValidation.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;

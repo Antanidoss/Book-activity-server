@@ -1,5 +1,4 @@
 using System;
-using MediatR;
 
 namespace BookActivity.Domain.Commands.CategoryCommands.CreateCategory;
 

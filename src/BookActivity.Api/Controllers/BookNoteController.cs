@@ -9,7 +9,6 @@ using BookActivity.Domain.Commands.BookNoteCommands;
 using BookActivity.Shared.Models;
 using BookActivity.Domain.Interfaces;
 using Microsoft.AspNetCore.Mvc;
-using System.Linq;
 
 namespace BookActivity.Api.Controllers
 {

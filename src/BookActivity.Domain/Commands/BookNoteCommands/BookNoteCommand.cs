@@ -19,10 +19,6 @@ namespace BookActivity.Domain.Commands.BookNoteCommands
             get; set;
         }
 
-        public Guid BookNoteId
-        {
-            get; set;
-        }
         public Guid ActiveBookId
         {
             get; set;

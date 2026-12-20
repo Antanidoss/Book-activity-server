@@ -1,9 +1,6 @@
 using BookActivity.Domain.Cache;
 using BookActivity.Domain.Diary;
-using BookActivity.Domain.Constants;
-using BookActivity.Domain.Events.ActiveBookEvent;
 using BookActivity.Domain.Interfaces;
-using BookActivity.Domain.Specifications.BookSpecs;
 using MediatR;
 using System;
 using System.Collections.Generic;

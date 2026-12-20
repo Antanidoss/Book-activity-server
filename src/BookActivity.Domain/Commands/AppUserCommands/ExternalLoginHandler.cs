@@ -4,7 +4,6 @@ using BookActivity.Domain.Models;
 using BookActivity.Shared.Models;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
 using System.Threading;

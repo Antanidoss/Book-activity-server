@@ -7,7 +7,6 @@ using Microsoft.OpenApi;
 using Serilog;
 using Prometheus;
 using System.Reflection;
-using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 
 namespace BookActivity.Api
