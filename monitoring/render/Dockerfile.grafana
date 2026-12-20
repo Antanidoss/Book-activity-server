@@ -1,4 +1,4 @@
-FROM grafana/grafana:12.1.1
+FROM grafana/grafana:12.4.17@sha256:dd99fc996790aa7d70afa503d81df867f5be799277f5b63386a3e94b6f17181b
 COPY monitoring/render/grafana/provisioning/datasources /etc/grafana/provisioning/datasources
 COPY monitoring/render/grafana/dashboards.yml /etc/grafana/provisioning/dashboards/book-activity.yml
 COPY monitoring/grafana/dashboards /opt/book-activity/dashboards
