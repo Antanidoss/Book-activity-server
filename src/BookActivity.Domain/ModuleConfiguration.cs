@@ -45,7 +45,6 @@ using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStati
 using BookActivity.Domain.Queries.AppUserQueries;
 using BookActivity.Domain.Queries.AppUserQueries.AuthenticationUser;
 using BookActivity.Domain.Queries.AppUserQueries.GetCurrentUser;
-using BookActivity.Domain.Queries.OcrQueries.GetTextOnImage;
 using BookActivity.Domain.Queries.UserNotifications;
 using BookActivity.Domain.Models;
 using BookActivity.Shared.Interfaces;
@@ -205,8 +204,6 @@ namespace BookActivity.Domain
                 AuthenticationUserQueryHandler>();
             services.AddScoped<IRequestHandler<GetCurrentUserQuery, CurrentUser>, GetCurrentUserQueryHandler>();
             services.AddScoped<IRequestHandler<GetLinkableProvidersQuery, string[]>, GetLinkableProvidersQueryHandler>();
-
-            services.AddScoped<IRequestHandler<GetTextOnImageQuery, string>, GetTextOnImageQueryHandler>();
         }
 
         private void ConfigureEventHandlers(IServiceCollection services)
