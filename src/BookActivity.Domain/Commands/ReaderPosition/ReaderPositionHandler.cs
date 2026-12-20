@@ -1,5 +1,6 @@
 using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Diary;
+using BookActivity.Domain.Commands.ReadingTimers;
 using System;
 using System.Linq;
 using System.Threading;
@@ -33,6 +34,11 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
             return new(ReaderPositionStatus.Invalid);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (update.SessionId.HasValue)
+        {
+            await db.AcquireLockAsync(ReadingTimerHandler.TimerLock(request.UserId), ct);
+        }
+
         var file = await db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId
             && f.ActiveBook.UserId == request.UserId)
             .Select(f => new
@@ -91,6 +97,16 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                         .SetProperty(b => b.ProgressRestorePending, false), ct);
                 if (progressUpdated != 1)
                     return new(ReaderPositionStatus.Conflict);
+
+                // The final checkpoint may arrive before the last page when the tab closes.
+                if (update.SessionId is Guid sessionId)
+                {
+                    await db.ReadingSessions.Where(s => s.Id == sessionId && s.UserId == request.UserId &&
+                            s.ActiveBookId == request.ActiveBookId && s.ReadingNumber == file.ReadingNumber &&
+                            s.FinishedAt != null)
+                        .ExecuteUpdateAsync(set => set.SetProperty(s => s.EndProgress, fraction), ct);
+                }
+
                 if (!file.ProgressRestorePending)
                 {
                     var progressEvent = new UpdateActiveBookEvent(

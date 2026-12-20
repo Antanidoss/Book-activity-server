@@ -2,6 +2,7 @@ using BookActivity.Api.Controllers;
 using BookActivity.Common.Test;
 using BookActivity.Domain.Commands.ReaderFiles;
 using BookActivity.Domain.Commands.ReadingTimers;
+using BookActivity.Domain.Diary;
 using BookActivity.Domain.Models;
 using BookActivity.Shared.Models;
 using MediatR;
@@ -67,6 +68,115 @@ public class ReadingTimerTests : BaseTest
             var next = Read(await timer.Start(active.Id, default));
             Assert.That(await timer.Cancel(next.Id, next.Version, default), Is.TypeOf<NoContentResult>());
             Assert.That(await db.ReadingSessions.CountAsync(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task ReaderCheckpointsCountOnlyVisibleTimeOnceAcrossTabsAndPreserveManualTimers()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var sender = services.GetRequiredService<ISender>();
+            var timer = new ReadingTimerController(sender, _currentUser);
+            var other = new ReadingTimerController(sender, new CurrentUser { Id = Guid.NewGuid() });
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = .1, ReadingNumber = 2 };
+            var file = new ReaderFile
+            {
+                ActiveBook = active,
+                ActiveBookId = active.Id,
+                Version = Guid.NewGuid(),
+                FileName = "book.pdf",
+                Content = [1],
+                PageCount = 100
+            };
+            db.ReaderFiles.Add(file);
+            await db.SaveChangesAsync();
+
+            var id = Guid.NewGuid();
+            Task<IActionResult> Save(Guid session, int seconds) =>
+                timer.Activity(active.Id, file.Version, 2, session, seconds, default);
+
+            Assert.That(await other.Activity(active.Id, file.Version, 2, id, 0, default),
+                Is.TypeOf<NotFoundObjectResult>());
+            Assert.That(await timer.Activity(active.Id, file.Version, 1, id, 0, default),
+                Is.TypeOf<ConflictObjectResult>());
+            Assert.That(await timer.Activity(active.Id, Guid.NewGuid(), 2, id, 0, default),
+                Is.TypeOf<ConflictObjectResult>());
+            Assert.That(await Save(id, -1), Is.TypeOf<BadRequestObjectResult>());
+            Assert.That(await Save(id, 0), Is.TypeOf<NoContentResult>());
+            Assert.That((await sender.Send(new GetDiary(_currentUser.Id))).SessionCount, Is.Zero);
+            now = now.AddSeconds(30);
+            await db.ActiveBooks.ExecuteUpdateAsync(set => set.SetProperty(b => b.ReadingFraction, .2));
+            await Save(id, 30);
+            await Save(id, 30);
+            var secondTab = Guid.NewGuid();
+            await Save(secondTab, 0);
+            now = now.AddSeconds(30);
+            await Save(id, 60);
+            await Save(secondTab, 30);
+            await Save(id, 30);
+
+            var summary = await sender.Send(new GetDiary(_currentUser.Id));
+            Assert.That(summary.TotalSeconds, Is.EqualTo(60));
+            Assert.That(summary.SessionCount, Is.EqualTo(1));
+            Assert.That(summary.PagesPerHour, Is.EqualTo(600).Within(.01));
+            Assert.That(await timer.Current(default), Is.TypeOf<NoContentResult>());
+            now = now.AddHours(1);
+            var resumed = Guid.NewGuid();
+            await Save(resumed, 0);
+            now = now.AddSeconds(15);
+            await Save(resumed, 15);
+            var manual = Read(await timer.Start(active.Id, default));
+            now = now.AddSeconds(30);
+            Assert.That(await Save(resumed, 45), Is.TypeOf<ConflictObjectResult>());
+            Assert.That(Read(await timer.Current(default)).Id, Is.EqualTo(manual.Id));
+            Assert.That((await sender.Send(new GetDiary(_currentUser.Id))).TotalSeconds, Is.EqualTo(75));
+        });
+    }
+
+    [Test]
+    public async Task OutOfOrderCheckpointsCountTheUnionOfTimeAndPdfPages()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var sender = services.GetRequiredService<ISender>();
+            var timer = new ReadingTimerController(sender, _currentUser);
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, _currentUser.Id);
+            var file = new ReaderFile
+            {
+                ActiveBook = active,
+                ActiveBookId = active.Id,
+                Version = Guid.NewGuid(),
+                FileName = "book.pdf",
+                Content = [1],
+                PageCount = 100
+            };
+            db.ReaderFiles.Add(file);
+            await db.SaveChangesAsync();
+
+            var first = Guid.NewGuid();
+            var second = Guid.NewGuid();
+            Task<IActionResult> Save(Guid id, int seconds) =>
+                timer.Activity(active.Id, file.Version, 1, id, seconds, default);
+
+            await Save(first, 0);
+            now = now.AddSeconds(15);
+            await Save(second, 0);
+            now = now.AddSeconds(30);
+            await db.ActiveBooks.ExecuteUpdateAsync(set => set.SetProperty(b => b.ReadingFraction, .1));
+            await Save(second, 30);
+            await Save(first, 30);
+            var summary = await sender.Send(new GetDiary(_currentUser.Id));
+            Assert.That(summary.TotalSeconds, Is.EqualTo(45));
+            Assert.That(summary.PagesPerHour, Is.EqualTo(800));
+
+            var reader = new ReaderPositionController(sender, _currentUser);
+            var lastPage = new PositionUpdate(file.Version, file.PositionVersion, "page:15", .15, 15, second);
+            Assert.That(await reader.Put(active.Id, lastPage, default), Is.TypeOf<OkObjectResult>());
+            summary = await sender.Send(new GetDiary(_currentUser.Id));
+            Assert.That(summary.PagesPerHour, Is.EqualTo(1200));
         });
     }
 

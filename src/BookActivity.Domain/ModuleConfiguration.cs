@@ -79,6 +79,7 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<ResetReaderPassword, ValidationResult>, ReaderPasswordRecovery>();
             services.AddSingleton(TimeProvider.System);
             services.AddScoped<IRequestHandler<ReadingTimer, TimerResult>, ReadingTimerHandler>();
+            services.AddScoped<IRequestHandler<RecordReaderActivity, TimerResult>, ReadingTimerHandler>();
             services.AddScoped<EmailCodes>();
             services.AddScoped<IRequestHandler<RequestEmailCode, ValidationResult>, EmailCommandHandler>();
             services.AddScoped<IRequestHandler<ConfirmEmailChange, ValidationResult>, EmailCommandHandler>();

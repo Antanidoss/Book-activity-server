@@ -23,7 +23,7 @@ public sealed class ReaderPositionController(ISender mediator, CurrentUser user)
     public async Task<IActionResult> Put(Guid activeBookId, PositionUpdate update, CancellationToken ct)
     {
         var input = update == null ? null : new ReaderPositionInput(
-            update.FileVersion, update.PositionVersion, update.Position, update.Fraction, update.Page);
+            update.FileVersion, update.PositionVersion, update.Position, update.Fraction, update.Page, update.SessionId);
         var result = await mediator.Send(new UpdateReaderPosition(activeBookId, user.Id, input), ct);
         return result.Status switch
         {

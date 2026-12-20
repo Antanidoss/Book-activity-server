@@ -11,15 +11,116 @@ using Microsoft.EntityFrameworkCore;
 namespace BookActivity.Domain.Commands.ReadingTimers;
 
 internal sealed class ReadingTimerHandler(IDbContext db, ISender sender, TimeProvider clock)
-    : IRequestHandler<ReadingTimer, TimerResult>
+    : IRequestHandler<ReadingTimer, TimerResult>, IRequestHandler<RecordReaderActivity, TimerResult>
 {
+    internal static string TimerLock(Guid userId) => $"reading-timer:{userId}";
+
+    public async Task<TimerResult> Handle(RecordReaderActivity request, CancellationToken ct)
+    {
+        if (!(await new RecordReaderActivityValidator().ValidateAsync(request, ct)).IsValid)
+        {
+            return new(ReaderFileStatus.Invalid);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.AcquireLockAsync(TimerLock(request.UserId), ct);
+        var file = await db.ReaderFiles
+            .Where(f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId &&
+                f.ActiveBook.PaperPageCount == null)
+            .Select(f => new { f.Version, f.PageCount, f.ActiveBook.ReadingFraction, f.ActiveBook.ReadingNumber })
+            .SingleOrDefaultAsync(ct);
+        if (file == null)
+        {
+            return new(ReaderFileStatus.NotFound);
+        }
+
+        var sessions = db.ReadingSessions.Where(s => s.UserId == request.UserId);
+        if (file.Version != request.FileVersion || file.ReadingNumber != request.ReadingNumber ||
+            await sessions.AnyAsync(s => s.FinishedAt == null, ct))
+        {
+            return new(ReaderFileStatus.Conflict);
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var session = await db.ReadingSessions.SingleOrDefaultAsync(s => s.Id == request.SessionId, ct);
+        if (session == null)
+        {
+            // A lost opening request can be recovered up to the first checkpoint.
+            var start = now.AddSeconds(-Math.Min(request.Seconds, 30));
+            session = new ReadingSession
+            {
+                Id = request.SessionId,
+                UserId = request.UserId,
+                ActiveBookId = request.ActiveBookId,
+                ReadingNumber = file.ReadingNumber,
+                StartedAt = start,
+                FinishedAt = start,
+                StartProgress = file.ReadingFraction,
+                EndProgress = file.ReadingFraction,
+                PageCount = file.PageCount
+            };
+            db.ReadingSessions.Add(session);
+        }
+        else if (session.UserId != request.UserId || session.ActiveBookId != request.ActiveBookId ||
+            session.ReadingNumber != file.ReadingNumber)
+        {
+            return new(ReaderFileStatus.Conflict);
+        }
+
+        // Each checkpoint is already closed, even if the browser never sends another request.
+        var end = session.StartedAt.AddSeconds(request.Seconds);
+        if (end > now)
+        {
+            end = now;
+        }
+
+        if (end > session.FinishedAt)
+        {
+            // Reports from other tabs can arrive in either order. Subtract only their covered intervals.
+            var from = session.FinishedAt.Value;
+            var overlaps = await sessions
+                .Where(s => s.Id != request.SessionId && s.DurationSeconds > 0 &&
+                    s.StartedAt < end && s.FinishedAt > from)
+                .OrderBy(s => s.StartedAt)
+                .Select(s => new { s.StartedAt, End = s.FinishedAt.Value })
+                .ToListAsync(ct);
+            var uncovered = TimeSpan.Zero;
+            foreach (var other in overlaps)
+            {
+                if (other.StartedAt > from)
+                {
+                    uncovered += other.StartedAt - from;
+                }
+
+                if (other.End > from)
+                {
+                    from = other.End;
+                }
+            }
+
+            if (from < end)
+            {
+                uncovered += end - from;
+            }
+
+            session.DurationSeconds += Math.Min((int)Math.Round(uncovered.TotalSeconds), 60);
+            session.FinishedAt = end;
+            session.EndProgress = file.ReadingFraction;
+            session.Version++;
+        }
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return new(ReaderFileStatus.Ok);
+    }
+
     public async Task<TimerResult> Handle(ReadingTimer request, CancellationToken ct)
     {
         var starting = request.Action == TimerAction.Start;
         await using var transaction = starting ? await db.Database.BeginTransactionAsync(ct) : null;
         if (starting)
         {
-            await db.AcquireLockAsync($"reading-timer:{request.UserId}", ct);
+            await db.AcquireLockAsync(TimerLock(request.UserId), ct);
         }
 
         var session = await db.ReadingSessions
