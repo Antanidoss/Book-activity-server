@@ -1,27 +1,19 @@
-using System.Text.RegularExpressions;
 using BookActivity.Shared.Models;
-using FluentValidation.Results;
+using FluentValidation;
 
 namespace BookActivity.Domain.Commands.AppUserCommands;
 
-internal static class ProfileValidation
+internal sealed class ProfileValidation : AbstractValidator<AppUserCommand>
 {
-    public static ValidationResult Validate(AppUserCommand request)
+    public ProfileValidation()
     {
-        var result = new ValidationResult();
-        if (request.Nickname == null || !Regex.IsMatch(request.Nickname, @"\A[A-Za-z0-9_]{3,40}\z"))
-        {
-            result.Errors.Add(new ValidationFailure(nameof(request.Nickname), "Invalid nickname")
-            {
-                ErrorCode = ((int)ApiErrorCode.InvalidNickname).ToString()
-            });
-        }
-
-        if (request.Name?.Length > 100 || request.LastName?.Length > 100)
-        {
-            result.Errors.Add(new ValidationFailure(nameof(request.Name), "Name is too long"));
-        }
-
-        return result;
+        RuleFor(x => x.Nickname).Cascade(CascadeMode.Stop)
+            .NotNull().WithErrorCode(((int)ApiErrorCode.InvalidNickname).ToString())
+            .Matches(@"\A[A-Za-z0-9_]{3,40}\z").WithErrorCode(((int)ApiErrorCode.InvalidNickname).ToString());
+        RuleFor(x => x.Name).MaximumLength(100);
+        RuleFor(x => x.LastName).MaximumLength(100);
+        RuleFor(x => x.AvatarImage)
+            .Must(file => file == null || file.Length is > 0 and <= AppUserCommand.MaxAvatarBytes)
+            .WithErrorCode(((int)ApiErrorCode.InvalidAvatar).ToString());
     }
 }

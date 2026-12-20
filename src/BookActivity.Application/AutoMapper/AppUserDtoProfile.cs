@@ -1,5 +1,4 @@
 using AutoMapper;
-using BookActivity.Application.Extensions;
 using BookActivity.Application.Models;
 using BookActivity.Application.Models.Dto.Create;
 using BookActivity.Application.Models.Dto.Read;
@@ -18,16 +17,10 @@ namespace BookActivity.Application.AutoMapper
             CreateMap<AppUser, AppUserDto>();
             CreateMap<AppUserDto, AppUser>();
             CreateMap<AuthenticationModel, AuthenticationUserQuery>();
-            CreateMap<CreateUserDto, AddAppUserCommand>()
-                 .ForMember(u => u.AvatarImage, conf => conf.MapFrom(u => u.AvatarImage.ConvertToBuffer()));
+            CreateMap<CreateUserDto, AddAppUserCommand>();
 
             CreateMap<UpdateUserDto, UpdateAppUserCommand>()
                 .ForMember(u => u.AppUserId, conf => conf.MapFrom(u => u.UserId))
-                .ForMember(u => u.AvatarImage, conf =>
-                {
-                    conf.PreCondition(u => u.AvatarImage != null);
-                    conf.MapFrom(u => u.AvatarImage.ConvertToBuffer());
-                })
                 .ForMember(u => u.Name, conf => conf.MapFrom(u => u.Name))
                 .IgnoreAllPropertiesWithAnInaccessibleSetter();
         }

@@ -25,7 +25,8 @@ public partial class SessionTests
         return code;
     }
 
-    private static async Task<HttpResponseMessage> RegisterReader(HttpClient client, string email, string code)
+    private static async Task<HttpResponseMessage> RegisterReader(HttpClient client, string email, string code,
+        byte[] avatar = null)
     {
         using var form = new MultipartFormDataContent
         {
@@ -34,7 +35,50 @@ public partial class SessionTests
             { new StringContent("ValidPassword123!"), "password" },
             { new StringContent(code), "verificationCode" }
         };
+        if (avatar != null)
+        {
+            var file = new ByteArrayContent(avatar);
+            file.Headers.ContentType = new("image/jpeg");
+            form.Add(file, "avatarImage", "photo.jpg");
+        }
+
         return await client.PostAsync("/user/add", form);
+    }
+
+    [Test]
+    public async Task RegistrationRejectsTruncatedAvatarWithoutConsumingCodeAndSavesThumbnail()
+    {
+        var mail = new RecoveryMailBackchannel();
+        await WithApi(async (client, services) =>
+        {
+            const string email = "photo@example.org";
+            (await client.PostAsJsonAsync(SignupCode, new
+            {
+                email
+            })).EnsureSuccessStatusCode();
+            var code = await ReadCode(mail, email);
+            var jpeg = await File.ReadAllBytesAsync(
+                Path.Combine(AppContext.BaseDirectory, "PostImages", "grayscale.jpg"));
+            await AssertRecoveryError(await RegisterReader(client, email, code, jpeg[..(jpeg.Length / 2)]),
+                ApiErrorCode.InvalidAvatar);
+            await AssertRecoveryError(await RegisterReader(client, email, code, [.. jpeg[..24], 255, 217]),
+                ApiErrorCode.InvalidAvatar);
+            (await RegisterReader(client, email, code, jpeg)).EnsureSuccessStatusCode();
+            using var scope = services.CreateScope();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var user = await users.FindByEmailAsync(email);
+            var png = StbImageNext.Decoders.PngDecoder.Decode(new MemoryStream(user.AvatarImage));
+            Assert.That((png.Width, png.Height), Is.EqualTo((256, 256)));
+
+            await Login(client);
+            var mislabeled = new ByteArrayContent(jpeg) { Headers = { ContentType = new("image/png") } };
+            using var form = new MultipartFormDataContent
+            {
+                { new StringContent("test_reader"), "nickname" },
+                { mislabeled, "avatarImage", "bad.png" }
+            };
+            await AssertRecoveryError(await client.PutAsync("/user/update", form), ApiErrorCode.InvalidAvatar);
+        }, mail.Configure);
     }
 
     [Test]

@@ -28,9 +28,10 @@ namespace BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser
             if (!request.IsValid())
                 return request.ValidationResult;
 
-            var validation = ProfileValidation.Validate(request);
-            if (!validation.IsValid)
-                return validation;
+            if (!AvatarThumbnail.TryRead(request.AvatarImage, out var avatar))
+            {
+                return AvatarThumbnail.InvalidImage();
+            }
 
             await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
             await _db.AcquireLockAsync($"nickname:{_userManager.NormalizeName(request.Nickname)}", cancellationToken);
@@ -41,8 +42,10 @@ namespace BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser
             user.FirstName = request.Name?.Trim();
             user.LastName = request.LastName?.Trim();
             user.Description = request.Description;
-            if (request.AvatarImage != null)
-                user.AvatarImage = request.AvatarImage;
+            if (avatar != null)
+            {
+                user.AvatarImage = avatar;
+            }
 
             var updateUserResult = await _userManager.UpdateAsync(user);
 

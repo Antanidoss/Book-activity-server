@@ -39,11 +39,11 @@ namespace BookActivity.Api.Controllers
         }
 
         [HttpPost(ApiConstants.AddUserMethod)]
+        [RequestSizeLimit(AppUserCommand.MaxFormBytes)]
         [EnableRateLimiting(ApiConstants.AccountRateLimit)]
         [DtoValidator]
         public async Task<IActionResult> AddAsync([FromForm] CreateUserDto createUserModel)
         {
-            createUserModel.Validate();
             return (await _mediator.SendCommandAsync(_mapper.Map<AddAppUserCommand>(createUserModel))).ToActionResult();
         }
 
@@ -96,6 +96,7 @@ namespace BookActivity.Api.Controllers
         }
 
         [HttpPut(ApiConstants.UpdateUserMethod)]
+        [RequestSizeLimit(AppUserCommand.MaxFormBytes)]
         [Authorize]
         [DtoValidator]
         public async Task<ActionResult> UpdateAsync([FromForm] UpdateUserDto updateUserModel)

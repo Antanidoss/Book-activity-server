@@ -111,7 +111,7 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<GetGuestFeed, IReadOnlyList<FeedItem>>, GuestFeedHandler>();
             services.AddScoped<IRequestHandler<GetPosts, IReadOnlyList<FeedItem>>, GetPostsHandler>();
             services.AddScoped<IRequestHandler<GetPost, FeedItem>, GetPostHandler>();
-            services.AddScoped<IRequestHandler<GetPostComments, IReadOnlyList<PostCommentItem>>, PostCommentsHandler>();
+            services.AddScoped<IRequestHandler<GetPostComments, PostCommentPage>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<AddPostComment, bool>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<ChangePostCommentLike, bool>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<ChangePostLike, bool>, PostCommentsHandler>();
@@ -164,6 +164,8 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<RemoveUserNotificationsCommand, ValidationResult>,
                 RemoveUserNotificationsCommandHandler>();
 
+            RegisterValidation<AddAppUserCommand, ProfileValidation>(services);
+            RegisterValidation<UpdateAppUserCommand, ProfileValidation>(services);
             RegisterValidation<AddAuthorCommand, AddAuthorCommandValidation>(services);
             RegisterValidation<AddActiveBookCommand, AddActiveBookCommandValidation>(services);
             RegisterValidation<RemoveActiveBookCommand, RemoveActiveBookCommandValidation>(services);
