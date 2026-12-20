@@ -3,12 +3,21 @@ name: Backend CI
 on:
   push:
   pull_request:
-    branches: ["dev", "prod"]
+    branches: ["dev", "prod", "monitoring-grafana"]
 
 permissions:
   contents: read
 
 jobs:
+  monitoring-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify Grafana and Prometheus
+        run: bash monitoring/render/check-images.sh
   test:
     uses: ./.github/workflows/dotnet.yml
   image:

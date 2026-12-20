@@ -54,6 +54,7 @@ public class MonitoringTests
             Assert.That(body, Does.Contain("http_requests_received_total"));
             Assert.That(body, Does.Not.Contain("private-value"));
         }
+
         await host.StopAsync();
     }
 }
