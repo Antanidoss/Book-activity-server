@@ -2,6 +2,7 @@ using Serilog;
 using Serilog.Events;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Initialization;
+using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Api
 {
@@ -9,6 +10,18 @@ namespace BookActivity.Api
     {
         public static async Task<int> Main(string[] args)
         {
+            if (args.FirstOrDefault() == "--migrate")
+            {
+                if (args.Length != 1)
+                {
+                    return 1;
+                }
+
+                using var host = CreateHostBuilder([]).Build();
+                await MigrateAsync(host.Services);
+                return 0;
+            }
+
             if (args.FirstOrDefault() == "--seed-demo-activity")
             {
                 if (args.Length != 1)
@@ -64,6 +77,18 @@ namespace BookActivity.Api
 
             CreateHostBuilder(args).Build().Run();
             return 0;
+        }
+
+        public static async Task MigrateAsync(IServiceProvider services)
+        {
+            using var scope = services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
+            await context.Database.MigrateAsync();
+            var configuration = services.GetRequiredService<IConfiguration>();
+            if (configuration.GetValue<bool>("OpenLibrary:Enabled"))
+            {
+                OpenLibraryJobs.InstallSchema(configuration);
+            }
         }
 
         public static IHostBuilder CreateHostBuilder(string[] args) =>
