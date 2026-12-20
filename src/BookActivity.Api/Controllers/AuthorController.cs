@@ -10,7 +10,6 @@ using BookActivity.Domain.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using BookActivity.Api.Attributes;
 using BookActivity.Shared.Constants;
-using System.Linq;
 
 namespace BookActivity.Api.Controllers
 {

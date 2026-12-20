@@ -1,4 +1,3 @@
-using BookActivity.Domain.Models;
 using System;
 using System.Collections.Generic;
 
@@ -33,10 +32,6 @@ namespace BookActivity.Domain.Commands.BookCommands
             get; set;
         }
         public IEnumerable<Guid> CategoryIds
-        {
-            get; set;
-        }
-        public IEnumerable<BookOpinion> BookOpinions
         {
             get; set;
         }

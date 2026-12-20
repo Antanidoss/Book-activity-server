@@ -1,6 +1,5 @@
 using BookActivity.Common.Test;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace BookActivity.Domain.Test;
 

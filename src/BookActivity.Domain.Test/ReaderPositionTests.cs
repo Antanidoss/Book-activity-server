@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using BookActivity.Api.Controllers;
 using BookActivity.Common.Test;
 using BookActivity.Domain.Interfaces;

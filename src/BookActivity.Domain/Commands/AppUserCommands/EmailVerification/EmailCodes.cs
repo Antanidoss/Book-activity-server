@@ -9,7 +9,6 @@ using BookActivity.Domain.Models;
 using BookActivity.Shared.Models;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Domain.Commands.AppUserCommands.EmailVerification;
 

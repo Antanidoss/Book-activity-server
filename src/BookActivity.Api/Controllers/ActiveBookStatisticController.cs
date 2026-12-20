@@ -1,5 +1,4 @@
-﻿using BookActivity.Api.Attributes;
-using BookActivity.Api.Common.Constants;
+﻿using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
 using BookActivity.Api.Common.Models;
 using BookActivity.Domain.Interfaces;

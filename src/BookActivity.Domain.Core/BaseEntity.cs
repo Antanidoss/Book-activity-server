@@ -36,11 +36,6 @@ namespace BookActivity.Domain.Core
             _domainEvents.Add(domainEvent);
         }
 
-        public void RemoveDomainEvent(Event domainEvent)
-        {
-            _domainEvents?.Remove(domainEvent);
-        }
-
         public void ClearDomainEvents()
         {
             _domainEvents?.Clear();

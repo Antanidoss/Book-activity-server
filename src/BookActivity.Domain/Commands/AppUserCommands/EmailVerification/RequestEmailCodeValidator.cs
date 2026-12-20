@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using System.Net.Mail;
 using BookActivity.Shared.Models;

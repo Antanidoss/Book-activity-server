@@ -74,13 +74,5 @@ namespace BookActivity.Domain.Models
         private Book()
         {
         }
-
-        public float GetAverageRating()
-        {
-            if (BookOpinions == null || !BookOpinions.Any())
-                return 0;
-
-            return BookOpinions.Average(b => b.Grade);
-        }
     }
 }

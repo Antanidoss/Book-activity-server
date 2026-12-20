@@ -1,10 +1,8 @@
 using BookActivity.Domain.Cache;
-using BookActivity.Domain.Constants;
 using BookActivity.Domain.Events.ActiveBookEvent;
 using MediatR;
 using BookActivity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;

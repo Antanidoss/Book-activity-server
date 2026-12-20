@@ -1,8 +1,6 @@
 using BookActivity.Common.Test;
 using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
 using BookActivity.Domain.Interfaces.Hubs;
-using BookActivity.Domain.Constants;
-using BookActivity.Domain.Events.ActiveBookEvent;
 using FluentValidation.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;

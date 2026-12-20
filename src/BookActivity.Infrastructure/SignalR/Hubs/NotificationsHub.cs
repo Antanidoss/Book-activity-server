@@ -2,7 +2,6 @@
 using BookActivity.Domain.Models.SendNotificationModels;
 using Microsoft.AspNetCore.SignalR;
 using Newtonsoft.Json;
-using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;

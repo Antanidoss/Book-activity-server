@@ -1,6 +1,5 @@
 using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Interfaces;
-using BookActivity.Domain.Models;
 using FluentValidation.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;

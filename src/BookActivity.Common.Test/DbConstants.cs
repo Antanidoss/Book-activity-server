@@ -1,6 +1,4 @@
-﻿using BookActivity.Shared.Models;
-
-namespace BookActivity.Common.Test
+﻿namespace BookActivity.Common.Test
 {
     public static class DbConstants
     {

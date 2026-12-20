@@ -1,7 +1,6 @@
 using BookActivity.Domain.Achievements;
 using System.Threading;
 using System.Threading.Tasks;
-using BookActivity.Domain.Constants;
 using BookActivity.Domain.Events.ActiveBookEvent;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;

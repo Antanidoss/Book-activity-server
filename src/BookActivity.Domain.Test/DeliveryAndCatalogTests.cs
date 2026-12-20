@@ -1,15 +1,8 @@
-using System.Collections.Concurrent;
-using System.Diagnostics;
 using BookActivity.Common.Test;
-using BookActivity.Domain.Constants;
-using BookActivity.Domain.Events.ActiveBookEvent;
 using BookActivity.Domain.Interfaces.Hubs;
 using BookActivity.Domain.Models;
-using BookActivity.Infrastructure.Data.EF;
-using BookActivity.Infrastructure.Data.Outbox;
 using HotChocolate.Execution;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;

@@ -1,6 +1,4 @@
 using HotChocolate.Data;
-using HotChocolate.Data.Filters;
-using HotChocolate.Data.Sorting;
 using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Infrastructure.Data.Intefaces;
@@ -18,8 +16,6 @@ using System.Collections.Generic;
 using System.Linq;
 using BookActivity.Domain.Interfaces;
 using System;
-using Serilog;
-using HotChocolate.CostAnalysis;
 using Microsoft.AspNetCore.Http;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;

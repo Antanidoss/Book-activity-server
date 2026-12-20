@@ -1,11 +1,9 @@
 using AutoMapper;
 using BookActivity.Application.Models;
 using BookActivity.Application.Models.Dto.Create;
-using BookActivity.Application.Models.Dto.Read;
 using BookActivity.Application.Models.Dto.Update;
 using BookActivity.Domain.Commands.AppUserCommands.AddAppUser;
 using BookActivity.Domain.Commands.AppUserCommands.UpdateAppUser;
-using BookActivity.Domain.Models;
 using BookActivity.Domain.Queries.AppUserQueries.AuthenticationUser;
 
 namespace BookActivity.Application.AutoMapper
@@ -14,8 +12,6 @@ namespace BookActivity.Application.AutoMapper
     {
         public AppUserDtoProfile()
         {
-            CreateMap<AppUser, AppUserDto>();
-            CreateMap<AppUserDto, AppUser>();
             CreateMap<AuthenticationModel, AuthenticationUserQuery>();
             CreateMap<CreateUserDto, AddAppUserCommand>();
 
