@@ -25,10 +25,21 @@ services:
     volumes:
       - translation-data:/home/libretranslate/.local
     restart: unless-stopped
-  backend:
+  migrate:
     profiles: ["api"]
     build: .
     image: book-activity-backend:local
+    command: ["--migrate"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__PostgresSQL: "Host=postgres_db;Port=5432;Database=BookActivity;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}"
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+  backend:
+    profiles: ["api"]
+    image: book-activity-backend:local
+    pull_policy: never
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: https://+:8443
@@ -44,8 +55,8 @@ services:
     volumes:
       - ./.certs:/https:ro
     depends_on:
-      postgres_db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 volumes:
   postgres-data:
   translation-data:

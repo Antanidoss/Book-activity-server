@@ -14,6 +14,90 @@ namespace BookActivity.Domain.Test;
 public class StartupDatabaseTests
 {
     [Test]
+    public async Task ProductionCanWriteAndProcessJobsWithoutSchemaPrivileges()
+    {
+        var config = new ConfigurationBuilder().AddJsonFile("appsettings.json").AddEnvironmentVariables().Build();
+        var owner = new NpgsqlConnectionStringBuilder(config.GetConnectionString("PostgresSQL"))
+        {
+            Database = $"BookActivityStartupTest_{Guid.NewGuid():N}",
+            Pooling = false
+        };
+        var role = $"api_{Guid.NewGuid():N}";
+        var runtime = new NpgsqlConnectionStringBuilder(owner.ConnectionString)
+        {
+            Username = role,
+            Password = Guid.NewGuid().ToString("N")
+        };
+        IHost BuildHost(string connection) => Program.CreateHostBuilder([]).UseEnvironment("Production")
+            .ConfigureAppConfiguration((_, settings) => settings.AddInMemoryCollection(new Dictionary<string, string>
+            {
+                ["ConnectionStrings:PostgresSQL"] = connection,
+                ["OpenLibrary:Enabled"] = "true",
+                ["ProductionAccounts:Admin:Email"] = "admin@example.test",
+                ["ProductionAccounts:Admin:Password"] = "admin-password-123",
+                ["ProductionAccounts:Editorial:Email"] = "editor@example.test",
+                ["ProductionAccounts:Editorial:Password"] = "editor-password-123",
+                ["urls"] = "http://127.0.0.1:0"
+            })).Build();
+
+        using var migration = BuildHost(owner.ConnectionString);
+        using var scope = migration.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
+        try
+        {
+            await Program.MigrateAsync(migration.Services);
+            await using (var admin = new NpgsqlConnection(owner.ConnectionString))
+            {
+                await admin.OpenAsync();
+                var grants = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "grant-api.sql"));
+                await using var command = admin.CreateCommand();
+                command.CommandText = $"CREATE ROLE {role} LOGIN PASSWORD '{runtime.Password}';" +
+                    grants.Replace("book_activity_api", role);
+                await command.ExecuteNonQueryAsync();
+            }
+
+            using var api = BuildHost(runtime.ConnectionString);
+            await api.StartAsync();
+            Assert.That(await db.Users.CountAsync(), Is.EqualTo(2));
+            api.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test").Protect("value");
+            Assert.That(await db.DataProtectionKeys.AnyAsync(), Is.True);
+            using var jobs = api.Services.GetRequiredService<JobStorage>().GetConnection();
+            var id = api.Services.GetRequiredService<IBackgroundJobClient>().Enqueue(() => Console.WriteLine("OK"));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            while (jobs.GetStateData(id)?.Name != "Succeeded")
+            {
+                await Task.Delay(100, timeout.Token);
+            }
+
+            await api.StopAsync();
+            await using var restricted = new NpgsqlConnection(runtime.ConnectionString);
+            await restricted.OpenAsync();
+            foreach (var sql in new[]
+            {
+                "CREATE TABLE public.forbidden (id int)", "CREATE TABLE hangfire.forbidden (id int)",
+                "DELETE FROM public.\"__EFMigrationsHistory\" WHERE false", "DELETE FROM hangfire.schema WHERE false",
+                "DELETE FROM public.data_protection_keys WHERE false", "DELETE FROM public.users WHERE false",
+                "DELETE FROM public.user_logins WHERE false",
+                "UPDATE public.user_logins SET \"UserId\" = \"UserId\" WHERE false"
+            })
+            {
+                await using var command = new NpgsqlCommand(sql, restricted);
+                var error = Assert.ThrowsAsync<PostgresException>(async () => await command.ExecuteNonQueryAsync());
+                Assert.That(error.SqlState, Is.EqualTo(PostgresErrorCodes.InsufficientPrivilege));
+            }
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+            owner.Database = "postgres";
+            await using var admin = new NpgsqlConnection(owner.ConnectionString);
+            await admin.OpenAsync();
+            await using var command = new NpgsqlCommand($"DROP ROLE IF EXISTS {role}", admin);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    [Test]
     public async Task ProductionRetriesAccountCreationAfterFailedStartup()
     {
         var configuration = new ConfigurationBuilder().AddJsonFile("appsettings.json").AddEnvironmentVariables().Build();
@@ -36,6 +120,17 @@ public class StartupDatabaseTests
             .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings)).Build();
         try
         {
+            using (var preparation = first.Services.CreateScope())
+            {
+                var context = preparation.ServiceProvider.GetRequiredService<BookActivityContext>();
+                await context.Database.MigrateAsync("20261218071455_ProfileShelfVisibility");
+                using var outdated = Program.CreateHostBuilder([]).UseEnvironment("Production")
+                    .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings)).Build();
+                Assert.ThrowsAsync<InvalidOperationException>(async () => await outdated.StartAsync());
+                Assert.That(await context.Database.GetPendingMigrationsAsync(), Is.Not.Empty);
+                await Program.MigrateAsync(first.Services);
+            }
+
             Assert.ThrowsAsync<AggregateException>(async () => await first.StartAsync());
             settings["ProductionAccounts:Editorial:Password"] = "editor-password-123";
             using var second = Program.CreateHostBuilder(Array.Empty<string>()).UseEnvironment("Production")

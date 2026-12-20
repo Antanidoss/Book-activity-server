@@ -126,20 +126,31 @@ namespace BookActivity.Infrastructure.Data
 
         public void CreateDatabasesIfNotExist(IServiceScope serviceScope)
         {
-            var context = serviceScope.ServiceProvider.GetRequiredService<IDbContext>() as DbContext;
-            var dbCreated = !context.Database.GetAppliedMigrations().Any();
-            context.Database.Migrate();
-
-            if ((dbCreated || serviceScope.ServiceProvider.GetRequiredService<IHostEnvironment>().IsProduction()) && context is BookActivityContext)
+            var context = serviceScope.ServiceProvider.GetRequiredService<BookActivityContext>();
+            if (serviceScope.ServiceProvider.GetRequiredService<IHostEnvironment>().IsProduction())
             {
-                var initializer = serviceScope.ServiceProvider.GetService<IDbInitializer>();
-                if (initializer != null)
+                if (context.Database.GetPendingMigrations().Any())
                 {
-                    var userManger = serviceScope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
-                    var roleManager = serviceScope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
-
-                    initializer.InitializeAsync(context as BookActivityContext, userManger, roleManager).Wait();
+                    throw new InvalidOperationException("Run --migrate before starting the Production API.");
                 }
+            }
+            else
+            {
+                var newlyCreated = !context.Database.GetAppliedMigrations().Any();
+                context.Database.Migrate();
+
+                if (!newlyCreated)
+                {
+                    return;
+                }
+            }
+
+            var initializer = serviceScope.ServiceProvider.GetService<IDbInitializer>();
+            if (initializer != null)
+            {
+                var userManager = serviceScope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+                var roleManager = serviceScope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
+                initializer.InitializeAsync(context, userManager, roleManager).Wait();
             }
         }
 

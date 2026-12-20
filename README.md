@@ -84,7 +84,7 @@ Open Library imports run daily at 05:00 UTC (08:00 Minsk time) by default. Devel
 
 Post image validation and lossless compression use `pngcheck`, libjpeg-turbo (`djpeg` and `jpegtran`), and `oxipng` 10.2.1. The Docker image includes them. For local runs and tests, install these tools on PATH. On Windows with conda-forge, run `conda install -c conda-forge pngcheck libjpeg-turbo oxipng=10.2.1` in the active environment.
 
-Run `dotnet test BookActivity.sln` with PostgreSQL running. The defaults are in `src/BookActivity.Common.Test/appsettings.json`; override them with the `ConnectionStrings__PostgresSQL` environment variable when needed. The PostgreSQL user needs permission to create and drop databases.
+Run `dotnet test BookActivity.sln` with an isolated PostgreSQL instance. The defaults are in `src/BookActivity.Common.Test/appsettings.json`. Override them with `ConnectionStrings__PostgresSQL` when needed. The test user needs `CREATEDB` and `CREATEROLE` to create and remove temporary databases and the test API login.
 
 Each integration test creates a uniquely named `BookActivityTest_<id>` PostgreSQL database and deletes it afterward. A forcibly interrupted run may leave databases behind; check their names and contents before deleting them.
 
@@ -100,7 +100,7 @@ Each integration test creates a uniquely named `BookActivityTest_<id>` PostgreSQ
 
 ## Надёжность и обновление схемы
 
-Изменения прогресса и уведомления используют транзакционную очередь SQL. Для PostgreSQL схема обновляется миграциями; порядок обновления, резервного копирования и хранения ключей сессий в PostgreSQL описан в [инструкции развёртывания](docs/deployment.md). Подробнее об [ограничениях доставки](docs/reliability.md).
+Изменения прогресса и уведомления используют транзакционную очередь SQL. В Production перед запуском API обновите схему PostgreSQL отдельной командой `dotnet BookActivity.Api.dll --migrate` и выдайте права роли API. Порядок обновления, резервного копирования и хранения ключей сессий в PostgreSQL описан в [инструкции развёртывания](docs/deployment.md). Подробнее об [ограничениях доставки](docs/reliability.md).
 
 ## Отзывы, очередь и Docker
 

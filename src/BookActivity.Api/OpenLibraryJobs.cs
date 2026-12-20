@@ -23,13 +23,19 @@ internal static class OpenLibraryJobs
         services.AddHangfireServer(options => options.WorkerCount = 1);
     }
 
+    public static void InstallSchema(IConfiguration configuration)
+    {
+        using var connection = new NpgsqlConnection(configuration.GetPostgresSqlConnectionString());
+        connection.Open();
+        PostgreSqlObjectsInstaller.Install(connection);
+    }
+
     public static void Configure(IApplicationBuilder app, IConfiguration configuration)
     {
-        // The database itself is created by DatabaseInitializationService during host startup.
-        using (var connection = new NpgsqlConnection(configuration.GetPostgresSqlConnectionString()))
+        var environment = app.ApplicationServices.GetRequiredService<IHostEnvironment>();
+        if (!environment.IsProduction())
         {
-            connection.Open();
-            PostgreSqlObjectsInstaller.Install(connection);
+            InstallSchema(configuration);
         }
 
         app.MapWhen(context => context.Request.Path.StartsWithSegments(DashboardPath), dashboard =>
@@ -55,7 +61,7 @@ internal static class OpenLibraryJobs
         jobs.AddOrUpdate<OpenLibraryWorker>(JobId, worker => worker.ExecuteAsync(null, CancellationToken.None),
             Cron.Daily(ImportHourUtc));
 
-        if (app.ApplicationServices.GetRequiredService<IHostEnvironment>().IsDevelopment())
+        if (environment.IsDevelopment())
         {
             var client = app.ApplicationServices.GetRequiredService<IBackgroundJobClient>();
             client.Enqueue<OpenLibraryWorker>(worker => worker.ExecuteAsync(null, CancellationToken.None));

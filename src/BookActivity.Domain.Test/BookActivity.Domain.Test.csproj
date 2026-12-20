@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <Using Include="NUnit.Framework" />
+    <None Include="../../scripts/grant-api.sql" Link="grant-api.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Update="PostImages/*" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="StbImageNext" Version="1.2.2" />
   </ItemGroup>
