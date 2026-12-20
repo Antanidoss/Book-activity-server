@@ -21,7 +21,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
         var state = await db.ReaderFiles.AsNoTracking()
             .Where(f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId)
             .Select(f => new ReaderPositionData(f.Version, f.FileName, f.Position, f.PositionVersion,
-                f.ActiveBook.ProgressRestorePending, f.ActiveBook.ReadingNumber))
+                f.ActiveBook.ProgressRestorePending, f.ActiveBook.ReadingNumber, f.ActiveBook.Book.Title))
             .SingleOrDefaultAsync(ct);
         return state == null ? new(ReaderPositionStatus.NotFound) : new(ReaderPositionStatus.Ok, state);
     }

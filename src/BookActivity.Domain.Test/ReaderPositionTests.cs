@@ -15,6 +15,34 @@ namespace BookActivity.Domain.Test;
 
 public class ReaderPositionTests : BaseTest
 {
+    [Test]
+    public async Task PositionReturnsCatalogTitleAndFileNameOnlyToOwner()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db, title: "Спроси маму");
+            var active = new ActiveBook(book.Id, _currentUser.Id);
+            db.ReaderFiles.Add(new ReaderFile
+            {
+                ActiveBook = active,
+                ActiveBookId = active.Id,
+                Version = Guid.NewGuid(),
+                PositionVersion = Guid.NewGuid(),
+                FileName = "1156-sprosi-mamu.epub",
+                Content = [1]
+            });
+            await db.SaveChangesAsync();
+
+            var sender = services.GetRequiredService<ISender>();
+            var owner = new ReaderPositionController(sender, _currentUser);
+            var other = new ReaderPositionController(sender, new CurrentUser { Id = Guid.NewGuid() });
+            Assert.That(await other.Get(active.Id, default), Is.InstanceOf<NotFoundResult>());
+            var response = (OkObjectResult)await owner.Get(active.Id, default);
+            Assert.That(response.Value, Has.Property("BookTitle").EqualTo(book.Title));
+            Assert.That(response.Value, Has.Property("FileName").EqualTo("1156-sprosi-mamu.epub"));
+        });
+    }
+
     [Test, Category("ImportReaderAudit")]
     public async Task AdvancingReadingProgressUpdatesTheActiveBooksModificationTime()
     {
