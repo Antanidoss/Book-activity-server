@@ -34,11 +34,6 @@ namespace BookActivity.Application.Models.Dto.Update
 
         public override string Validate()
         {
-            if (AvatarImage != null &&
-                (AvatarImage.Length == 0 || AvatarImage.Length > 5 * 1024 * 1024 ||
-                 !(AvatarImage.ContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ?? false)))
-                return "Invalid avatar image";
-
             return string.Empty;
         }
     }

@@ -139,6 +139,10 @@ The monitoring override enables an unauthenticated metrics endpoint on port 9464
 
 ### Render deployment
 
+The two monitoring services track `monitoring-grafana`. Use a pull request and keep Render on **After CI Checks Pass**. The `monitoring-images` job builds both pinned images and checks the Prometheus configuration, anonymous access denial, dashboard provisioning and a query through Grafana. Run the same check locally with `bash monitoring/render/check-images.sh` from the repository root.
+
+Before upgrading, confirm recent snapshots for both disks. After deployment, sign in and check the **Book Activity API** dashboard and the Prometheus target. Keep the existing disks and service settings. If a database migration prevents rollback, restore the pre-upgrade snapshot with the previous image during a maintenance window.
+
 `monitoring/render/render.yaml` defines private Prometheus and a Grafana web service in Frankfurt, each with a 1 GB persistent disk. Prometheus scrapes the existing Book Activity API over its Render private-network hostname on port 9464. The Blueprint refers to the existing service by name; update it if the service is renamed. Grafana provisions the dashboard from the image and a private Prometheus datasource. The generated Grafana admin password is a service environment variable in Render; keep it private.
 
 After deploying the updated API, enable the dedicated metrics listener on the existing API service by setting `Monitoring__Enabled=true`, `Monitoring__Port=9464`, and `ASPNETCORE_URLS=http://+:8080;http://+:9464`. Check the service's existing listener settings before applying these values. Port 9464 must be reachable only via Render's private network, not through the public endpoint. Do not use a free API instance: free web services cannot receive private-network requests. Verify the Prometheus target is up and that the Grafana dashboard receives samples after deployment. Grafana should be restricted to trusted administrators and secured with strong credentials.

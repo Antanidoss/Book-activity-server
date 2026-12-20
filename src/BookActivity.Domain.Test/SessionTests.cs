@@ -26,6 +26,58 @@ namespace BookActivity.Domain.Test;
 
 public partial class SessionTests : BaseTest
 {
+    [Test]
+    public async Task PublicDiscussionBoundsResponseAndIncludesEachAvatarOnce()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Id == _currentUser.Id);
+            user.AvatarImage = new byte[128 * 1024];
+            var post = new Post { UserId = user.Id, Content = "[]" };
+            db.Posts.Add(post);
+            db.PostComments.AddRange(Enumerable.Range(0, 50).Select(i =>
+                new PostComment { PostId = post.Id, UserId = user.Id, Text = $"Comment {i}" }));
+            await db.SaveChangesAsync();
+
+            var url = $"/api/feed/posts/{post.Id}/comments";
+            var bytes = await client.GetByteArrayAsync(url);
+            TestContext.Progress.WriteLine($"First discussion page: {bytes.Length} bytes");
+            Assert.That(bytes.Length, Is.LessThan(200 * 1024));
+            var first = System.Text.Json.JsonSerializer.Deserialize<PostCommentItem[]>(bytes,
+                System.Text.Json.JsonSerializerOptions.Web);
+            Assert.That(first, Has.Length.EqualTo(20));
+            Assert.That(first.Count(c => c.AvatarDataBase64 != null), Is.EqualTo(1));
+            var last = await db.PostComments.Where(c => c.PostId == post.Id)
+                .OrderBy(c => c.TimeOfCreation).ThenBy(c => c.Id).Select(c => c.Id).LastAsync();
+            var page = await client.GetFromJsonAsync<PostCommentPage>($"{url}?skip=20&focus={last}");
+            Assert.That(page.TotalCount, Is.EqualTo(50));
+            Assert.That(page.Focused.Id, Is.EqualTo(last));
+            Assert.That(page.Items, Has.Count.EqualTo(20));
+            Assert.That(page.Items.Select(c => c.Id).Intersect(first.Select(c => c.Id)), Is.Empty);
+            Assert.That(page.Focused.AvatarDataBase64, Is.Null);
+            Assert.That((await client.GetAsync($"{url}?skip=-1")).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+            user.AvatarImage = new byte[1024 * 1024];
+            await db.SaveChangesAsync();
+            Assert.That((await client.GetByteArrayAsync(url)).Length, Is.LessThan(20 * 1024));
+
+            await Login(client);
+            var created = await client.PostAsJsonAsync(url, new
+            {
+                text = "New reply",
+                parentId = first[0].Id
+            });
+            created.EnsureSuccessStatusCode();
+            var body = await created.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            var id = body.GetProperty("id").GetGuid();
+            var withReply = await client.GetFromJsonAsync<PostCommentPage>($"{url}?skip=0&focus={id}");
+            Assert.That(withReply.Focused.ParentId, Is.EqualTo(first[0].Id));
+            Assert.That(withReply.TotalCount, Is.EqualTo(51));
+        });
+    }
+
     [TestCase(true, 5)]
     [TestCase(false, 1)]
     [TestCase(true, 0)]

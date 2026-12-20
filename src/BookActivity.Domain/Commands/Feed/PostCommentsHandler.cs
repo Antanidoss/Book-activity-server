@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Commands.AppUserCommands;
 using BookActivity.Domain.Events.NotificationsEvents;
 using BookActivity.Domain.Models;
 using MediatR;
@@ -13,32 +14,51 @@ using Microsoft.EntityFrameworkCore;
 namespace BookActivity.Domain.Commands.Feed;
 
 internal sealed class PostCommentsHandler(IDbContext db) :
-    IRequestHandler<GetPostComments, IReadOnlyList<PostCommentItem>>,
+    IRequestHandler<GetPostComments, PostCommentPage>,
     IRequestHandler<AddPostComment, bool>, IRequestHandler<ChangePostLike, bool>,
     IRequestHandler<GetPostLike, PostLikeResult>, IRequestHandler<GetOtherLike, PostLikeResult>,
     IRequestHandler<ChangePostCommentLike, bool>
 {
-    public async Task<IReadOnlyList<PostCommentItem>> Handle(GetPostComments request, CancellationToken ct)
-    {
-        var comments = await db.PostComments.AsNoTracking().Where(c => c.PostId == request.PostId)
-            .OrderBy(c => c.TimeOfCreation).ThenBy(c => c.Id)
-            .Select(c => new
-            {
-                c.Id,
-                c.UserId,
-                c.User.UserName,
-                c.ParentId,
-                c.Text,
-                c.TimeOfCreation,
-                c.User.AvatarImage,
-                LikesCount = db.PostCommentLikes.Count(l => l.CommentId == c.Id),
-                HasLike = request.UserId.HasValue && db.PostCommentLikes.Any(l => l.CommentId == c.Id && l.UserId == request.UserId)
-            })
-            .ToListAsync(ct);
+    private const int PageSize = 20;
 
-        return comments.Select(c => new PostCommentItem(c.Id, c.UserId, c.UserName, c.ParentId, c.Text,
-            c.TimeOfCreation, c.AvatarImage == null ? null : Convert.ToBase64String(c.AvatarImage),
-            c.LikesCount, c.HasLike)).ToArray();
+    public async Task<PostCommentPage> Handle(GetPostComments request, CancellationToken ct)
+    {
+        var query = db.PostComments.AsNoTracking().Where(c => c.PostId == request.PostId);
+        var total = await query.CountAsync(ct);
+        var page = query.OrderBy(c => c.TimeOfCreation).ThenBy(c => c.Id).Skip(request.Skip).Take(PageSize);
+        var comments = await Project(page).ToListAsync(ct);
+        var pageCount = comments.Count;
+        if (request.Focus is Guid id && comments.All(c => c.Id != id))
+        {
+            comments.AddRange(await Project(query.Where(c => c.Id == id)).ToListAsync(ct));
+        }
+
+        // Bound legacy uploads in SQL and fetch each author's bytes only once.
+        var authors = comments.Select(c => c.UserId).Distinct().ToArray();
+        var avatars = await db.Users.AsNoTracking()
+            .Where(u => authors.Contains(u.Id) && u.AvatarImage != null &&
+                u.AvatarImage.Length <= AvatarThumbnail.MaxStoredBytes)
+            .Select(u => new { u.Id, u.AvatarImage })
+            .ToDictionaryAsync(u => u.Id, u => Convert.ToBase64String(u.AvatarImage), ct);
+        for (var i = 0; i < comments.Count; i++)
+        {
+            if (avatars.Remove(comments[i].UserId, out var avatar))
+            {
+                comments[i] = comments[i] with
+                {
+                    AvatarDataBase64 = avatar
+                };
+            }
+        }
+
+        var focused = comments.Count > pageCount ? comments[pageCount] : null;
+        return new PostCommentPage(comments.Take(pageCount).ToArray(), total, focused);
+
+        IQueryable<PostCommentItem> Project(IQueryable<PostComment> rows) =>
+            rows.Select(c => new PostCommentItem(c.Id, c.UserId, c.User.UserName, c.ParentId, c.Text,
+                c.TimeOfCreation, null, db.PostCommentLikes.Count(l => l.CommentId == c.Id),
+                request.UserId.HasValue && db.PostCommentLikes.Any(l =>
+                    l.CommentId == c.Id && l.UserId == request.UserId)));
     }
 
     public async Task<bool> Handle(AddPostComment request, CancellationToken ct)
@@ -62,7 +82,14 @@ internal sealed class PostCommentsHandler(IDbContext db) :
         }
 
         recipients.Add((postOwner, "postComment"));
-        var comment = new PostComment { PostId = request.PostId, UserId = request.UserId, ParentId = request.ParentId, Text = text };
+        var comment = new PostComment
+        {
+            Id = request.Id,
+            PostId = request.PostId,
+            UserId = request.UserId,
+            ParentId = request.ParentId,
+            Text = text
+        };
         db.PostComments.Add(comment);
         await SocialNotifications.AddAsync(db, request.UserId, recipients, text, request.PostId, comment.Id, ct);
         await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.Comments, ct);

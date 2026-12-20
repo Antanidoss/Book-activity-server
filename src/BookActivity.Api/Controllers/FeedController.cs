@@ -118,8 +118,19 @@ public sealed class FeedController(ISender mediator) : ControllerBase
 
     [HttpGet("posts/{id:guid}/comments")]
     [AllowAnonymous]
-    public async Task<IActionResult> Comments(Guid id, CancellationToken ct) =>
-        Ok(await mediator.Send(new GetPostComments(id, (HttpContext.Items["User"] as CurrentUser)?.Id), ct));
+    public async Task<IActionResult> Comments(Guid id, [FromQuery] int? skip, [FromQuery] Guid? focus,
+        CancellationToken ct)
+    {
+        if (skip < 0)
+        {
+            return BadRequest();
+        }
+
+        var userId = (HttpContext.Items["User"] as CurrentUser)?.Id;
+        var page = await mediator.Send(new GetPostComments(id, userId, skip ?? 0, focus), ct);
+        // Older clients expect an array when no page is requested.
+        return skip.HasValue ? Ok(page) : Ok(page.Items);
+    }
 
     [HttpPost("posts/{id:guid}/comments/{commentId:guid}/like")]
     public async Task<IActionResult> LikeComment(Guid id, Guid commentId, [FromServices] CurrentUser user, CancellationToken ct) =>
@@ -130,8 +141,15 @@ public sealed class FeedController(ISender mediator) : ControllerBase
         await mediator.Send(new ChangePostCommentLike(id, commentId, user.Id, false), ct) ? NoContent() : NotFound();
 
     [HttpPost("posts/{id:guid}/comments")]
-    public async Task<IActionResult> Comment(Guid id, CommentInput input, [FromServices] CurrentUser user, CancellationToken ct) =>
-        await mediator.Send(new AddPostComment(id, user.Id, input.ParentId, input.Text), ct) ? NoContent() : BadRequest();
+    public async Task<IActionResult> Comment(Guid id, CommentInput input, [FromServices] CurrentUser user,
+        CancellationToken ct)
+    {
+        var command = new AddPostComment(id, user.Id, input.ParentId, input.Text);
+        return await mediator.Send(command, ct) ? Ok(new
+        {
+            command.Id
+        }) : BadRequest();
+    }
 
     [HttpGet("{type}/{id:guid}/like")]
     public async Task<IActionResult> OtherLikeState(string type, Guid id, [FromServices] CurrentUser user, CancellationToken ct) =>

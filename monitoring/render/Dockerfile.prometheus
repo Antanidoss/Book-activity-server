@@ -1,4 +1,4 @@
-FROM prom/prometheus:v3.5.0
+FROM prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9
 COPY monitoring/render/prometheus.yml /etc/prometheus/prometheus.yml.template
 COPY monitoring/render/prometheus-start.sh /prometheus-start.sh
 ENTRYPOINT ["/bin/sh", "/prometheus-start.sh"]
