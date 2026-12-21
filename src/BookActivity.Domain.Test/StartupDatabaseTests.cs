@@ -1,4 +1,5 @@
 using BookActivity.Api;
+using BookActivity.Domain.Models;
 using Hangfire;
 using Hangfire.Storage;
 using Microsoft.AspNetCore.DataProtection;
@@ -59,6 +60,20 @@ public class StartupDatabaseTests
             using var api = BuildHost(runtime.ConnectionString);
             await api.StartAsync();
             Assert.That(await db.Users.CountAsync(), Is.EqualTo(2));
+            using (var apiScope = api.Services.CreateScope())
+            {
+                var runtimeDb = apiScope.ServiceProvider.GetRequiredService<BookActivityContext>();
+                runtimeDb.GoalCompletions.Add(new GoalCompletion
+                {
+                    UserId = await runtimeDb.Users.Select(u => u.Id).FirstAsync(),
+                    Kind = GoalCompletion.Minutes,
+                    PeriodStart = DateOnly.FromDateTime(DateTime.UtcNow),
+                    Target = 5
+                });
+                await runtimeDb.SaveChangesAsync();
+                Assert.That(await runtimeDb.GoalCompletions.CountAsync(), Is.EqualTo(1));
+            }
+
             api.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test").Protect("value");
             Assert.That(await db.DataProtectionKeys.AnyAsync(), Is.True);
             using var jobs = api.Services.GetRequiredService<JobStorage>().GetConnection();
@@ -78,6 +93,8 @@ public class StartupDatabaseTests
                 "DELETE FROM public.\"__EFMigrationsHistory\" WHERE false", "DELETE FROM hangfire.schema WHERE false",
                 "DELETE FROM public.data_protection_keys WHERE false", "DELETE FROM public.users WHERE false",
                 "DELETE FROM public.user_logins WHERE false",
+                "DELETE FROM public.goal_completions WHERE false",
+                "UPDATE public.goal_completions SET \"Target\" = 1 WHERE false",
                 "UPDATE public.user_logins SET \"UserId\" = \"UserId\" WHERE false"
             })
             {
