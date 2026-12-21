@@ -58,7 +58,10 @@ public class ReadingTimerTests : BaseTest
             Assert.That(profile.EarnedIds, Does.Not.Contain("streak-3"));
             Assert.That(profile.EarnedIds, Does.Not.Contain("daily-goal-30"));
 
-            await sender.Send(new SaveGoals(user, goals with { Minutes = 1 }));
+            await sender.Send(new SaveGoals(user, goals with
+            {
+                Minutes = 1
+            }));
             await sender.Send(new SaveGoals(user, new GoalsInput(null, null, null, null)));
             var diary = await sender.Send(new GetDiary(user));
             Assert.That(diary.GoalHistory, Has.Count.EqualTo(9));

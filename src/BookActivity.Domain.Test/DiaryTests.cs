@@ -81,7 +81,10 @@ public class DiaryTests : BaseTest
             var diary = await api.Send(new GetDiary(user));
             Assert.That(diary.GoalHistory, Is.Empty);
             Assert.That(diary.BooksPerHour, Is.EqualTo(.1).Within(.0001));
-            await api.Send(new SaveGoals(user, input with { Minutes = 30 }));
+            await api.Send(new SaveGoals(user, input with
+            {
+                Minutes = 30
+            }));
             await api.Send(new SaveGoals(user, input));
             diary = await api.Send(new GetDiary(user));
             Assert.That(diary.GoalHistory.Single(), Is.EqualTo(new CompletedGoal("minutes", today, 30)));

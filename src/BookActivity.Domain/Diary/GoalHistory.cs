@@ -90,7 +90,11 @@ internal static class GoalHistory
             var finished = await (from reading in db.BookReadings
                                   join book in db.ActiveBooks on reading.ActiveBookId equals book.Id
                                   where book.UserId == userId && reading.FinishedAt >= since
-                                  select new { book.BookId, End = reading.FinishedAt.Value }).ToListAsync(ct);
+                                  select new
+                                  {
+                                      book.BookId,
+                                      End = reading.FinishedAt.Value
+                                  }).ToListAsync(ct);
             if (finished.Where(r => Local(r.End).Year == today.Year).Select(r => r.BookId).Distinct().Count() >= books)
             {
                 Add(GoalCompletion.Books, january, books);
