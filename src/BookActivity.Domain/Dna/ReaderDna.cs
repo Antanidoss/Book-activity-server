@@ -2,7 +2,7 @@ using System.Linq;
 
 namespace BookActivity.Domain.Dna;
 
-public sealed record ReaderDna(int Completed, int Favorites, ReaderDnaSection[] Sections)
+public sealed record ReaderDna(int Completed, int Favorites, int InProgress, ReaderDnaSection[] Sections)
 {
     // Older clients only know the original eight fiction traits.
     public ReaderTrait[] Traits => Sections.FirstOrDefault(s => s.Group == "fiction")?.Traits ?? [];
