@@ -25,8 +25,8 @@ public sealed class AnalyzeBookHandler(IDbContext db, OpenAiBookAnalyzer analyze
                 b.Description != OpenLibraryCatalogImporter.MissingDescription &&
                 b.Description != OpenLibraryCatalogImporter.LegacyMissingDescription &&
                 b.Description.Trim() != "" &&
-                !db.BookAnalyses.Any(a => a.BookId == b.Id &&
-                    (a.SourceUpdatedAt != null || a.RetryAfter > now)))
+                !db.CurrentAnalyses().Any(a => a.BookId == b.Id) &&
+                !db.BookAnalyses.Any(a => a.BookId == b.Id && a.RetryAfter > now))
             .OrderByDescending(b => b.BookOpinions.Any(o => o.Grade >= 4))
             .ThenByDescending(b => b.ActiveBooks.Any())
             .ThenByDescending(b => b.TimeOfCreation).ThenBy(b => b.Id)

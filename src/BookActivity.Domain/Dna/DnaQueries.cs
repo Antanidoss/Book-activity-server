@@ -5,9 +5,9 @@ using System.Linq;
 
 namespace BookActivity.Domain.Dna;
 
-internal static class DnaQueries
+public static class DnaQueries
 {
-    public static IQueryable<ActiveBook> Finished(this IDbContext db, Guid userId)
+    internal static IQueryable<ActiveBook> Finished(this IDbContext db, Guid userId)
     {
         var finished = db.ActiveBooks.Where(b => b.UserId == userId &&
             (b.ReadingFraction >= 1 || db.BookReadings.Any(r => r.ActiveBookId == b.Id && r.FinishedAt != null)));
@@ -17,5 +17,6 @@ internal static class DnaQueries
     }
 
     public static IQueryable<BookAnalysis> CurrentAnalyses(this IDbContext db) =>
-        db.BookAnalyses.Where(a => a.SourceUpdatedAt != null);
+        db.BookAnalyses.Where(a => a.SourceUpdatedAt != null &&
+            a.Scores.Length == DnaTrait.Keys.Length && a.Reasons.Length == DnaTrait.Keys.Length);
 }
