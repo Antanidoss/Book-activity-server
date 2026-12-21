@@ -16,6 +16,27 @@ public sealed class DnaAnalysisTests : BaseTest
         new Dictionary<string, string> { ["OpenAI:ApiKey"] = "test" }).Build();
 
     [Test]
+    public async Task RefreshesLegacyEightTraitRowsOnceWithinQuota()
+    {
+        await WithServicesAsync(async (_, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO book_analyses ("BookId", "SourceUpdatedAt", "Scores", "Reasons")
+                VALUES ({book.Id}, now(), ARRAY[5,1,1,1,1,1,1,1], array_fill('old'::text, ARRAY[8]))
+                """);
+            using var http = OpenAiBookAnalyzerTests.Client(
+                OpenAiBookAnalyzerTests.Reply(JsonSerializer.Serialize(OpenAiBookAnalyzerTests.UnknownTraits())));
+            var handler = new AnalyzeBookHandler(db, new OpenAiBookAnalyzer(http, Config), TimeProvider.System);
+            Assert.That(await handler.Handle(new AnalyzeBook(0), default), Is.False);
+            Assert.That(await handler.Handle(new AnalyzeBook(1), default), Is.True);
+            Assert.That(await handler.Handle(new AnalyzeBook(2), default), Is.False);
+            Assert.That((await db.DnaUsage.SingleAsync()).Requests, Is.EqualTo(1));
+            Assert.That((await db.BookAnalyses.SingleAsync()).Traits(), Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task ReservesOneRequestAcrossWorkersAndRefreshesOnlyChangedMetadata()
     {
         await WithServicesAsync(async (_, db) =>

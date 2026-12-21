@@ -2,6 +2,7 @@ using BookActivity.Domain.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,14 +31,20 @@ internal sealed class DnaQueryHandler(IDbContext db) :
             .OrderByDescending(t => t.Count).ThenBy(t => t.Total).ToArray();
         if (traits.Length == 0)
         {
-            return new ReaderDna(completed, favorites.Length, [], null);
+            return new ReaderDna(completed, favorites.Length, []);
         }
 
-        var best = await Recommend(user, traits[0].Index, counts, ct);
+        var groups = traits.GroupBy(t => DnaTrait.GroupOf(t.Index)).ToArray();
+        var recommendations = new Dictionary<string, (Guid Id, int Match)>();
         var ids = traits.SelectMany(t => t.Examples).ToHashSet();
-        if (best != null)
+        foreach (var group in groups)
         {
-            ids.Add(best.Value.Id);
+            var best = await Recommend(user, group.First().Index, counts, ct);
+            if (best.HasValue)
+            {
+                recommendations.Add(group.Key, best.Value);
+                ids.Add(best.Value.Id);
+            }
         }
 
         var books = await db.Books.Where(b => ids.Contains(b.Id)).Select(b => new
@@ -51,11 +58,19 @@ internal sealed class DnaQueryHandler(IDbContext db) :
         }).ToListAsync(ct);
         var cards = books.ToDictionary(b => b.Id, b => new DnaBook(b.Id, b.Title, string.Join(", ", b.Authors),
             b.ImageData == null ? null : Convert.ToBase64String(b.ImageData), b.OpenLibraryCoverId,
-            favorites.FirstOrDefault(f => f.Id == b.Id)?.Grade, best?.Id == b.Id ? best.Value.Match : null));
-        return new ReaderDna(completed, favorites.Length,
-            traits.Select(t => new ReaderTrait(DnaTrait.Keys[t.Index], t.Count, t.Total,
-                t.Examples.Where(cards.ContainsKey).Select(id => cards[id]).ToArray())).ToArray(),
-            best.HasValue && cards.TryGetValue(best.Value.Id, out var card) ? card : null);
+            favorites.FirstOrDefault(f => f.Id == b.Id)?.Grade, null));
+        var sections = groups.Select(group =>
+        {
+            var sectionTraits = group.Select(t => new ReaderTrait(DnaTrait.Keys[t.Index], t.Count, t.Total,
+                t.Examples.Where(cards.ContainsKey).Select(id => cards[id]).ToArray())).ToArray();
+            var recommendation = recommendations.TryGetValue(group.Key, out var best) &&
+                cards.TryGetValue(best.Id, out var card) ? card with
+                {
+                    Match = best.Match
+                } : null;
+            return new ReaderDnaSection(group.Key, sectionTraits, recommendation);
+        }).ToArray();
+        return new ReaderDna(completed, favorites.Length, sections);
     }
 
     public async Task<BookDna> Handle(GetBookDna request, CancellationToken ct)
@@ -88,7 +103,8 @@ internal sealed class DnaQueryHandler(IDbContext db) :
                 .OrderByDescending(i => counts[i]).Take(2).Select(i => DnaTrait.Keys[i]).ToArray();
         }
 
-        return new BookDna(match, traits, feedback, book.FinishedId.HasValue, shared, request.UserId);
+        return new BookDna(match, traits, feedback, book.FinishedId.HasValue, shared, request.UserId,
+            traits.Length == 0 ? [] : DnaTrait.GroupsFor(book.Analysis.Scores));
     }
 
     private Task<DnaFavorite[]> Favorites(Guid user, CancellationToken ct) =>
@@ -107,10 +123,12 @@ internal sealed class DnaQueryHandler(IDbContext db) :
 
     private static int? Match(int[] weights, int[] scores)
     {
+        var relevant = 0;
         var total = 0;
         var sum = 0;
-        for (var i = 0; i < weights.Length; i++)
+        foreach (var i in DnaTrait.GroupsFor(scores).SelectMany(group => DnaTrait.Indices[group]))
         {
+            relevant += weights[i];
             if (scores[i] > 0)
             {
                 total += weights[i];
@@ -119,7 +137,7 @@ internal sealed class DnaQueryHandler(IDbContext db) :
         }
 
         // Do not infer a match from a small fraction of the reader's preferences.
-        return total == 0 || total * 2 < weights.Sum() ? null : (int)Math.Round(25d * sum / total);
+        return total == 0 || total * 2 < relevant ? null : (int)Math.Round(25d * sum / total);
     }
 
     private async Task<(Guid Id, int Match)?> Recommend(Guid user, int top, int[] counts, CancellationToken ct)

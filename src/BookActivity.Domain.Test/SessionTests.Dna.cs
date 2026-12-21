@@ -19,16 +19,95 @@ public partial class SessionTests
     private const string ViewerHeader = "X-Expected-User-Id";
 
     [Test]
+    public async Task DnaSeparatesFavoriteGenresAndSkipsUnrelatedPreferencesInMatches()
+    {
+        await WithApi(async (client, services) =>
+        {
+            await Login(client);
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            async Task<Book> Add(string title, bool favorite, params string[] keys)
+            {
+                var book = await DbDataCreator.CreateBookAsync(db, title, authorIds: [], categoryIds: []);
+                var analysis = new BookAnalysis { BookId = book.Id };
+                analysis.Complete(book.TimeOfUpdate, keys.Select(k => new DnaTrait(k, 5, "Подтверждение.")).ToArray());
+                db.BookAnalyses.Add(analysis);
+                if (favorite)
+                {
+                    db.ActiveBooks.Add(new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 1 });
+                    db.BookOpinions.Add(new BookOpinion(5, "Отлично", _currentUser.Id, book.Id));
+                }
+
+                await db.SaveChangesAsync();
+                return book;
+            }
+
+            await Add("Роман", true, "characters", "choices", "humor", "style");
+            var favorite = await Add("Маркетинг", true, "practice", "methods", "cases");
+            var business = await Add("Общение с клиентами", false, "practice", "methods", "cases");
+            var fiction = await Add("Проза", false, "characters", "choices", "humor");
+            var mixed = await Add("Научные методы в бизнесе", false, "research", "depth", "practice", "cases");
+            var unknown = await Add("Физика", false, "research", "discoveries", "depth");
+            client.DefaultRequestHeaders.Add(ViewerHeader, _currentUser.Id.ToString());
+            var feedback = new DnaFeedback(["psychology"], null, null);
+            (await client.PutAsJsonAsync($"{DnaUrl}/books/{favorite.Id}/feedback", feedback)).EnsureSuccessStatusCode();
+            var legacy = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{business.Id}");
+            Assert.That(legacy.SharedTraits, Is.Empty);
+            Assert.That(legacy.Traits, Is.Empty);
+            var detail = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{business.Id}?adaptive=true");
+            Assert.That(detail.Match, Is.EqualTo(100));
+            Assert.That(detail.SharedTraits, Is.EquivalentTo(new[] { "practice", "cases" }));
+            var book = await client.GetFromJsonAsync<JsonElement>($"{DnaUrl}/books/{mixed.Id}?adaptive=true");
+            Assert.That(book.GetProperty("groups").Deserialize<string[]>(),
+                Is.EquivalentTo(new[] { "business", "science" }));
+            Assert.That(book.GetProperty("match").GetInt32(), Is.EqualTo(100));
+            Assert.That((await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{unknown.Id}?adaptive=true")).Match, Is.Null);
+
+            var profile = await client.GetFromJsonAsync<JsonElement>(DnaUrl);
+            var sections = profile.GetProperty("sections").EnumerateArray()
+                .ToDictionary(section => section.GetProperty("group").GetString());
+            Assert.That(sections.Keys, Is.EquivalentTo(new[] { "business", "fiction" }));
+            Assert.That(sections["fiction"].GetProperty("recommendation").GetProperty("id").GetGuid(), Is.EqualTo(fiction.Id));
+            var section = sections["business"];
+            Assert.That(section.GetProperty("traits").Deserialize<ReaderTrait[]>(JsonSerializerOptions.Web)
+                .Select(t => t.Key), Is.EquivalentTo(new[] { "practice", "methods", "cases", "psychology" }));
+            Assert.That(section.GetProperty("recommendation").GetProperty("id").GetGuid(),
+                Is.AnyOf(business.Id, mixed.Id));
+            Assert.That(profile.GetProperty("traits").EnumerateArray().Select(t => t.GetProperty("key").GetString()),
+                Is.EquivalentTo(new[] { "characters", "choices", "humor", "style" }));
+        });
+    }
+
+    [Test]
+    public async Task DnaLegacyAnalysisCannotLeakIntoProfilesOrBookDetails()
+    {
+        await WithApi(async (client, services) =>
+        {
+            await Login(client);
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            db.ActiveBooks.Add(new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 1 });
+            db.BookOpinions.Add(new BookOpinion(5, "Полезно", _currentUser.Id, book.Id));
+            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO book_analyses ("BookId", "SourceUpdatedAt", "Scores", "Reasons")
+                VALUES ({book.Id}, now(), ARRAY[5,1,1,1,1,1,1,1], array_fill('old'::text, ARRAY[8]))
+                """);
+            var detail = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{book.Id}");
+            Assert.That(detail.Traits, Is.Empty);
+            Assert.That(detail.Completed, Is.True);
+            Assert.That((await client.GetFromJsonAsync<ReaderDna>(DnaUrl)).Traits, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task DnaWorkerPublishesAnalysisViaTheRegisteredApi()
     {
         Guid bookId = default;
-        await WithServicesAsync(async (_, db) => bookId = (await DbDataCreator.CreateBookAsync(db)).Id);
-        var traits = OpenAiBookAnalyzerTests.UnknownTraits();
-        traits["humor"] = new
-        {
-            score = 5,
-            reason = "Ироничный рассказчик."
-        };
+        await WithServicesAsync(async (_, db) => bookId = (await DbDataCreator.CreateBookAsync(db,
+            description: "Ирония и сдержанные эмоции. Сложные герои.")).Id);
+        var traits = OpenAiBookAnalyzerTests.Fiction();
         using var http = OpenAiBookAnalyzerTests.Client(OpenAiBookAnalyzerTests.Reply(JsonSerializer.Serialize(traits)));
         await WithApi(async (client, _) =>
         {
@@ -41,7 +120,7 @@ public partial class SessionTests
                 dna = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{bookId}", timeout.Token);
             } while (dna.Traits.Length == 0);
 
-            Assert.That(dna.Traits.Single().Key, Is.EqualTo("humor"));
+            Assert.That(dna.Traits.Select(t => t.Key), Is.EquivalentTo(new[] { "characters", "emotion", "humor" }));
         }, host => host.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
                 new Dictionary<string, string> { ["OpenAI:ApiKey"] = "fake", ["OpenAI:DailyLimit"] = "1" }))
             .ConfigureServices(services => services.AddSingleton(provider =>
@@ -142,7 +221,11 @@ public partial class SessionTests
             foreach (var book in new[] { first, low, next })
             {
                 var analysis = new BookAnalysis { BookId = book.Id };
-                analysis.Complete(book.TimeOfUpdate, [new DnaTrait("characters", 4, "Сложный герой.")]);
+                analysis.Complete(book.TimeOfUpdate, [
+                    new DnaTrait("characters", 4, "Сложный герой."),
+                    new DnaTrait("humor", 3, "Ирония."),
+                    new DnaTrait("emotion", 3, "Чувства.")
+                ]);
                 db.BookAnalyses.Add(analysis);
             }
 
@@ -163,7 +246,7 @@ public partial class SessionTests
             Assert.That(detail.Match, Is.EqualTo(75));
             Assert.That(detail.SharedTraits, Is.EqualTo(new[] { "characters" }));
             Assert.That(detail.Match, Is.EqualTo(profile.Recommendation.Match));
-            Assert.That(detail.Traits.Single().Reason, Is.EqualTo("Сложный герой."));
+            Assert.That(detail.Traits.First().Reason, Is.EqualTo("Сложный герой."));
             Assert.That((await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{first.Id}")).Match, Is.Null);
 
             client.DefaultRequestHeaders.Add(ViewerHeader, _currentUser.Id.ToString());

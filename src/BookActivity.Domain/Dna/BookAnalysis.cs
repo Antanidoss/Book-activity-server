@@ -39,5 +39,5 @@ public sealed class BookAnalysis
 
     public DnaTrait[] Traits() => DnaTrait.Keys
         .Select((key, i) => new DnaTrait(key, Scores[i], Reasons[i]))
-        .Where(t => t.Score > 0).ToArray();
+        .Where(t => t.Score > 0).OrderByDescending(t => t.Score).ToArray();
 }

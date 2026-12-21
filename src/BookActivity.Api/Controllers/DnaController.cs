@@ -18,10 +18,23 @@ public sealed class DnaController(ISender sender, CurrentUser user) : Controller
     public Task<ReaderDna> Profile(CancellationToken ct) => sender.Send(new GetReaderDna(user.Id), ct);
 
     [HttpGet(BookRoute)]
-    public async Task<IActionResult> Book(Guid bookId, CancellationToken ct)
+    public async Task<IActionResult> Book(Guid bookId, [FromQuery] bool adaptive, CancellationToken ct)
     {
         var result = await sender.Send(new GetBookDna(user.Id, bookId), ct);
-        return result == null ? NotFound() : Ok(result);
+        if (result == null)
+        {
+            return NotFound();
+        }
+
+        // Older tabs can only render fiction labels, including the shared traits in a match.
+        return Ok(!adaptive && result.Groups.Any(group => group != "fiction")
+            ? result with
+            {
+                Traits = [],
+                SharedTraits = [],
+                Match = null
+            }
+            : result);
     }
 
     [HttpPut(BookRoute + "/feedback")]
