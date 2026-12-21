@@ -96,6 +96,7 @@ public partial class SessionTests
             client.DefaultRequestHeaders.Add("Cookie", sessionCookie.Split(';')[0]);
             var current = await client.GetFromJsonAsync<JsonElement>("/user/getCurrentUser");
             Assert.That(current.GetProperty("result").GetProperty("id").GetGuid(), Is.EqualTo(_currentUser.Id));
+            Assert.That(current.GetProperty("result").GetProperty("registrationSession").GetBoolean(), Is.False);
             client.DefaultRequestHeaders.Remove("Cookie");
 
             backchannel.Key = "second-reader";
@@ -135,6 +136,8 @@ public partial class SessionTests
             var signupCookie = completed.Headers.GetValues("Set-Cookie")
                 .Single(value => value.StartsWith("__Host-BookActivity.Session="));
             client.DefaultRequestHeaders.Add("Cookie", signupCookie.Split(';')[0]);
+            current = await client.GetFromJsonAsync<JsonElement>("/user/getCurrentUser");
+            Assert.That(current.GetProperty("result").GetProperty("registrationSession").GetBoolean(), Is.True);
             Assert.That(await client.GetFromJsonAsync<string[]>(linkablePath), Is.EqualTo(new[] { otherProvider }));
             const string newEmail = "replacement@example.net";
             (await client.PostAsJsonAsync(ChangeCode, new
@@ -159,6 +162,8 @@ public partial class SessionTests
             var resumedSession = resumed.Headers.GetValues("Set-Cookie")
                 .Single(value => value.StartsWith("__Host-BookActivity.Session="));
             client.DefaultRequestHeaders.Add("Cookie", resumedSession.Split(';')[0]);
+            current = await client.GetFromJsonAsync<JsonElement>("/user/getCurrentUser");
+            Assert.That(current.GetProperty("result").GetProperty("registrationSession").GetBoolean(), Is.False);
             Assert.That(await client.GetFromJsonAsync<string[]>(linkablePath), Is.Empty);
             Assert.That(await client.GetFromJsonAsync<string[]>("/user/external"), Is.EquivalentTo(providers));
             client.DefaultRequestHeaders.Remove("Cookie");

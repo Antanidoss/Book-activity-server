@@ -44,7 +44,8 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
             return ApiErrorCode.ExternalLoginFailed;
         }
 
-        if (owner == null)
+        var registering = owner == null;
+        if (registering)
         {
             if (string.IsNullOrWhiteSpace(request.Email))
                 return ApiErrorCode.ExternalLoginFailed;
@@ -80,7 +81,13 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
             return ApiErrorCode.ExternalLoginFailed;
 
         await transaction.CommitAsync(ct);
-        await signIn.SignInAsync(owner, LoginSession.Properties(request.RememberMe));
+        var properties = LoginSession.Properties(request.RememberMe);
+        if (registering)
+        {
+            properties.Items[CurrentUser.RegistrationSessionKey] = bool.TrueString;
+        }
+
+        await signIn.SignInAsync(owner, properties);
         return null;
     }
 }
