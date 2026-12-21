@@ -1,5 +1,6 @@
 using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Cache;
+using BookActivity.Domain.Commands.ReadingTimers;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using MediatR;
@@ -29,7 +30,8 @@ internal sealed class DiaryCommands(IDbContext db, ActiveBookStatisticCache cach
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.AcquireLockAsync($"goals:{userId}", ct);
+        await db.AcquireLockAsync(ReadingTimerHandler.TimerLock(userId), ct);
+        await AchievementAwards.LockAsync(db, userId, ct);
         var goals = await db.ReadingGoals.SingleOrDefaultAsync(g => g.UserId == userId, ct);
         if (goals == null)
         {
@@ -54,6 +56,7 @@ internal sealed class DiaryCommands(IDbContext db, ActiveBookStatisticCache cach
         var changedZone = goals.TimeZone != zone;
         goals.TimeZone = zone;
         await db.SaveChangesAsync(ct);
+        await GoalHistory.RecordAsync(db, goals, DateTime.UtcNow, ct);
         if (changedZone)
         {
             var record = await ReadingDays.RecordAsync(db, userId, ct);

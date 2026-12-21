@@ -18,4 +18,6 @@ public sealed record DiarySummary(
     long TotalSeconds,
     int SessionCount,
     double? PagesPerHour,
-    IReadOnlyList<DiaryEntry> Entries);
+    IReadOnlyList<DiaryEntry> Entries,
+    IReadOnlyList<CompletedGoal> GoalHistory,
+    double? BooksPerHour);

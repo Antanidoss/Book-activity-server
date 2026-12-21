@@ -1,6 +1,7 @@
 using BookActivity.Domain.Diary;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,7 +16,8 @@ internal static class AchievementCounts
 {
     private const string GenrePrefix = "genre:";
 
-    private static readonly Dictionary<string, AchievementRule> Highest = All.Where(rule => rule.Metric != Streak)
+    private static readonly Dictionary<string, AchievementRule> Highest = All
+        .Where(rule => rule.Metric is not (Streak or DailyGoal))
         .GroupBy(r => r.Metric).ToDictionary(g => g.Key, g => g.MaxBy(r => r.Threshold));
     private static readonly int MaxThreshold = Highest.Values.Max(r => r.Threshold);
 
@@ -42,7 +44,13 @@ internal static class AchievementCounts
             changed = history.TryAdd(Streak, []);
         }
 
-        var current = activity == Streak
+        if (activity is null or DailyGoal)
+        {
+            counts[DailyGoal] = await db.GoalCompletions.CountAsync(c =>
+                c.UserId == profile.UserId && c.Kind == GoalCompletion.Minutes, ct);
+        }
+
+        var current = activity is Streak or DailyGoal
             ? []
             : await db.ReadAchievementContributionsAsync(profile.UserId, activity, MaxThreshold, ct);
         var groups = current.GroupBy(row => row.Metric.StartsWith(GenrePrefix, StringComparison.Ordinal)

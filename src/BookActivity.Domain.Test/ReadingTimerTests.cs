@@ -1,5 +1,6 @@
 using BookActivity.Api.Controllers;
 using BookActivity.Common.Test;
+using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Commands.ReaderFiles;
 using BookActivity.Domain.Commands.ReadingTimers;
 using BookActivity.Domain.Diary;
@@ -23,6 +24,55 @@ public class ReadingTimerTests : BaseTest
         var clock = new Mock<TimeProvider>();
         clock.Setup(c => c.GetUtcNow()).Returns(() => now);
         services.AddSingleton(clock.Object);
+    }
+
+    [Test]
+    public async Task CompletingAllGoalsInOneSessionRecordsEachPeriodOnceAndKeepsTheBadgeAfterBreaks()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var sender = services.GetRequiredService<ISender>();
+            var timer = new ReadingTimerController(sender, _currentUser);
+            var user = _currentUser.Id;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = await sender.Send(new CreatePaperBook(book.Id, user, 100, 0));
+            var goals = new GoalsInput(null, 2, 1, 1, "Europe/Minsk");
+            await sender.Send(new SaveGoals(user, goals));
+            var today = (await sender.Send(new GetDiary(user))).Today;
+            var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+            now = new DateTimeOffset(today.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc));
+            db.GoalCompletions.AddRange(Enumerable.Range(1, 6).Select(offset => new GoalCompletion
+            {
+                UserId = user,
+                Kind = GoalCompletion.Minutes,
+                PeriodStart = today.AddDays(-2 * offset),
+                Target = 5
+            }));
+            await db.SaveChangesAsync();
+
+            var session = Read(await timer.Start(active.ActiveBookId, default));
+            now = now.AddMinutes(2);
+            Read(await timer.Finish(session.Id, session.Version, default, 100, session.BookUpdatedAt));
+            var profile = await sender.Send(new GetAchievements(user));
+            Assert.That(profile.EarnedIds, Does.Contain("daily-goal-7"));
+            Assert.That(profile.EarnedIds, Does.Not.Contain("streak-3"));
+            Assert.That(profile.EarnedIds, Does.Not.Contain("daily-goal-30"));
+
+            await sender.Send(new SaveGoals(user, goals with
+            {
+                Minutes = 1
+            }));
+            await sender.Send(new SaveGoals(user, new GoalsInput(null, null, null, null)));
+            var diary = await sender.Send(new GetDiary(user));
+            Assert.That(diary.GoalHistory, Has.Count.EqualTo(9));
+            Assert.That(diary.GoalHistory, Does.Contain(new CompletedGoal("minutes", today, 2)));
+            Assert.That(diary.GoalHistory, Does.Contain(new CompletedGoal("days", monday, 1)));
+            Assert.That(diary.GoalHistory, Does.Contain(new CompletedGoal("books", new DateOnly(today.Year, 1, 1), 1)));
+            Assert.That(diary.GoalHistory.Select(h => h.PeriodStart), Is.Ordered.Descending);
+            Assert.That((await sender.Send(new GetDiary(Guid.NewGuid()))).GoalHistory, Is.Empty);
+            var featured = await sender.Send(new SetFeaturedAchievements(user, ["daily-goal-7"]));
+            Assert.That(featured.FeaturedIds, Is.EqualTo(new[] { "daily-goal-7" }));
+        });
     }
 
     [Test]
@@ -94,6 +144,7 @@ public class ReadingTimerTests : BaseTest
             await db.SaveChangesAsync();
 
             var id = Guid.NewGuid();
+            await sender.Send(new SaveGoals(_currentUser.Id, new GoalsInput(null, 1, null, null, "UTC")));
             Task<IActionResult> Save(Guid session, int seconds) =>
                 timer.Activity(active.Id, file.Version, 2, session, seconds, default);
 
@@ -110,6 +161,7 @@ public class ReadingTimerTests : BaseTest
             await db.ActiveBooks.ExecuteUpdateAsync(set => set.SetProperty(b => b.ReadingFraction, .2));
             await Save(id, 30);
             await Save(id, 30);
+            Assert.That(await db.GoalCompletions.CountAsync(), Is.Zero);
             var secondTab = Guid.NewGuid();
             await Save(secondTab, 0);
             now = now.AddSeconds(30);
@@ -119,6 +171,8 @@ public class ReadingTimerTests : BaseTest
 
             var summary = await sender.Send(new GetDiary(_currentUser.Id));
             Assert.That(summary.TotalSeconds, Is.EqualTo(60));
+            Assert.That(summary.GoalHistory.Single(), Is.EqualTo(
+                new CompletedGoal("minutes", DateOnly.FromDateTime(now.UtcDateTime), 1)));
             Assert.That(summary.SessionCount, Is.EqualTo(1));
             Assert.That(summary.PagesPerHour, Is.EqualTo(600).Within(.01));
             Assert.That(await timer.Current(default), Is.TypeOf<NoContentResult>());
@@ -132,6 +186,56 @@ public class ReadingTimerTests : BaseTest
             Assert.That(await Save(resumed, 45), Is.TypeOf<ConflictObjectResult>());
             Assert.That(Read(await timer.Current(default)).Id, Is.EqualTo(manual.Id));
             Assert.That((await sender.Send(new GetDiary(_currentUser.Id))).TotalSeconds, Is.EqualTo(75));
+        });
+    }
+
+    [Test]
+    public async Task ADelayedCheckpointAfterMidnightCreditsOnlyNewSeconds()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var sender = services.GetRequiredService<ISender>();
+            var timer = new ReadingTimerController(sender, _currentUser);
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, _currentUser.Id);
+            var file = new ReaderFile
+            {
+                ActiveBook = active,
+                ActiveBookId = active.Id,
+                Version = Guid.NewGuid(),
+                FileName = "book.pdf",
+                Content = [1],
+                PageCount = 100
+            };
+            db.ReaderFiles.Add(file);
+            await db.SaveChangesAsync();
+
+            var user = _currentUser.Id;
+            await sender.Send(new SaveGoals(user, new GoalsInput(null, 5, null, null, "UTC")));
+            var id = Guid.NewGuid();
+            var midnight = DateTimeOffset.UtcNow.Date;
+            async Task Save(int seconds)
+            {
+                now = new DateTimeOffset(midnight, TimeSpan.Zero).AddSeconds(seconds - 360);
+                Assert.That(await timer.Activity(active.Id, file.Version, 1, id, seconds, default),
+                    Is.TypeOf<NoContentResult>());
+                db.ClearChangeTracker();
+            }
+
+            for (var i = 0; i <= 300; i += 60)
+                await Save(i);
+
+            await Save(600);
+            var diary = await sender.Send(new GetDiary(user));
+            Assert.That(diary.GoalHistory, Has.Count.EqualTo(1));
+            Assert.That(diary.Minutes, Is.EqualTo(1));
+            for (var i = 660; i <= 840; i += 60)
+                await Save(i);
+
+            diary = await sender.Send(new GetDiary(user));
+            Assert.That(diary.GoalHistory, Has.Count.EqualTo(2));
+            Assert.That(diary.Minutes, Is.EqualTo(5));
+            Assert.That(diary.TotalSeconds, Is.EqualTo(600));
         });
     }
 

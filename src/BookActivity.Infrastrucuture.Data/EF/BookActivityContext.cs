@@ -81,6 +81,8 @@ namespace BookActivity.Infrastructure.Data.EF
             get; set;
         }
 
+        public DbSet<GoalCompletion> GoalCompletions => Set<GoalCompletion>();
+
         public DbSet<ReadingGoal> ReadingGoals
         {
             get; set;
@@ -392,6 +394,9 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<ReadingGoal>().HasOne<AppUser>().WithMany()
                 .HasForeignKey(g => g.UserId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<ReadingGoal>().Property(g => g.TimeZone).IsRequired().HasMaxLength(100);
+            builder.Entity<GoalCompletion>().HasKey(c => new { c.UserId, c.Kind, c.PeriodStart });
+            builder.Entity<GoalCompletion>().HasOne<AppUser>().WithMany()
+                .HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
 
             builder.ApplyConfiguration(new ReadingSessionConfiguration());
             builder.Entity<LibraryPlan>(plan =>

@@ -66,6 +66,8 @@ public partial class SessionTests
             var result = await client.GetFromJsonAsync<JsonElement>(url);
             Assert.That(result.GetProperty("goals").GetProperty("minutes").GetInt32(), Is.EqualTo(5));
             Assert.That(result.GetProperty("goals").GetProperty("days").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(result.GetProperty("goalHistory").GetArrayLength(), Is.Zero);
+            Assert.That(result.GetProperty("booksPerHour").ValueKind, Is.EqualTo(JsonValueKind.Null));
             var book = $"{url}/{Guid.NewGuid()}";
             var responses = new[]
             {
