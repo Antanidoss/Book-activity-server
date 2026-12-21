@@ -19,19 +19,20 @@ internal sealed class DnaQueryHandler(IDbContext db) :
         var user = request.UserId;
         var completed = await db.Finished(user).CountAsync(ct);
         var favorites = await Favorites(user, ct);
-        var counts = Counts(favorites);
-        var traits = Enumerable.Range(0, counts.Length).Where(i => counts[i] > 0)
+        var inProgress = favorites.Count(f => f.InProgress);
+        var weights = Weights(favorites);
+        var traits = Enumerable.Range(0, weights.Length).Where(i => weights[i] > 0)
             .Select(i => new
             {
                 Index = i,
-                Count = counts[i],
+                Count = favorites.Count(f => f.Score(i) >= Strong),
                 Total = favorites.Count(f => f.Score(i) > 0),
                 Examples = favorites.Where(f => f.Score(i) >= Strong).Take(2).Select(f => f.Id).ToArray()
             })
-            .OrderByDescending(t => t.Count).ThenBy(t => t.Total).ToArray();
+            .OrderByDescending(t => weights[t.Index]).ThenBy(t => t.Total).ToArray();
         if (traits.Length == 0)
         {
-            return new ReaderDna(completed, favorites.Length, []);
+            return new ReaderDna(completed, favorites.Length, inProgress, []);
         }
 
         var groups = traits.GroupBy(t => DnaTrait.GroupOf(t.Index)).ToArray();
@@ -39,7 +40,7 @@ internal sealed class DnaQueryHandler(IDbContext db) :
         var ids = traits.SelectMany(t => t.Examples).ToHashSet();
         foreach (var group in groups)
         {
-            var best = await Recommend(user, group.First().Index, counts, ct);
+            var best = await Recommend(user, group.First().Index, weights, ct);
             if (best.HasValue)
             {
                 recommendations.Add(group.Key, best.Value);
@@ -70,7 +71,7 @@ internal sealed class DnaQueryHandler(IDbContext db) :
                 } : null;
             return new ReaderDnaSection(group.Key, sectionTraits, recommendation);
         }).ToArray();
-        return new ReaderDna(completed, favorites.Length, sections);
+        return new ReaderDna(completed, favorites.Length, inProgress, sections);
     }
 
     public async Task<BookDna> Handle(GetBookDna request, CancellationToken ct)
@@ -96,11 +97,11 @@ internal sealed class DnaQueryHandler(IDbContext db) :
         if (traits.Length > 0)
         {
             var favorites = await Favorites(request.UserId, ct);
-            var counts = Counts(favorites.Where(f => f.Id != request.BookId).ToArray());
+            var weights = Weights(favorites.Where(f => f.Id != request.BookId).ToArray());
             var scores = book.Analysis.Scores;
-            match = Match(counts, scores);
-            shared = Enumerable.Range(0, counts.Length).Where(i => counts[i] > 0 && scores[i] >= Strong)
-                .OrderByDescending(i => counts[i]).Take(2).Select(i => DnaTrait.Keys[i]).ToArray();
+            match = Match(weights, scores);
+            shared = Enumerable.Range(0, weights.Length).Where(i => weights[i] > 0 && scores[i] >= Strong)
+                .OrderByDescending(i => weights[i]).Take(2).Select(i => DnaTrait.Keys[i]).ToArray();
         }
 
         return new BookDna(match, traits, feedback, book.FinishedId.HasValue, shared, request.UserId,
@@ -108,18 +109,21 @@ internal sealed class DnaQueryHandler(IDbContext db) :
     }
 
     private Task<DnaFavorite[]> Favorites(Guid user, CancellationToken ct) =>
-        (from b in db.Finished(user)
-         join o in db.BookOpinions on b.BookId equals o.BookId
+        (from o in db.BookOpinions
          where o.UserId == user && o.Grade >= 4
-         join a in db.CurrentAnalyses() on b.BookId equals a.BookId into analyses
+         join finished in db.Finished(user) on o.BookId equals finished.BookId into completed
+         from b in completed.DefaultIfEmpty()
+         where b != null || db.ActiveBooks.Any(copy =>
+             copy.UserId == user && copy.BookId == o.BookId && copy.ReadingFraction > 0)
+         join a in db.CurrentAnalyses() on o.BookId equals a.BookId into analyses
          from a in analyses.DefaultIfEmpty()
          join f in db.BookImpressions on b.Id equals f.ActiveBookId into feedback
          from f in feedback.DefaultIfEmpty()
-         orderby o.Grade descending, b.BookId
-         select new DnaFavorite(b.BookId, o.Grade, a.Scores, f.Liked)).ToArrayAsync(ct);
+         orderby b == null, o.Grade descending, o.BookId
+         select new DnaFavorite(o.BookId, o.Grade, a.Scores, f.Liked, b == null)).ToArrayAsync(ct);
 
-    private static int[] Counts(DnaFavorite[] favorites) => Enumerable.Range(0, DnaTrait.Keys.Length)
-        .Select(i => favorites.Count(f => f.Score(i) >= Strong)).ToArray();
+    private static int[] Weights(DnaFavorite[] favorites) => Enumerable.Range(0, DnaTrait.Keys.Length)
+        .Select(i => favorites.Sum(f => f.Score(i) >= Strong ? f.Weight : 0)).ToArray();
 
     private static int? Match(int[] weights, int[] scores)
     {
@@ -140,13 +144,13 @@ internal sealed class DnaQueryHandler(IDbContext db) :
         return total == 0 || total * 2 < relevant ? null : (int)Math.Round(25d * sum / total);
     }
 
-    private async Task<(Guid Id, int Match)?> Recommend(Guid user, int top, int[] counts, CancellationToken ct)
+    private async Task<(Guid Id, int Match)?> Recommend(Guid user, int top, int[] weights, CancellationToken ct)
     {
         var candidates = await db.CurrentAnalyses().Where(a => a.Scores[top] >= Strong &&
                 !a.Book.ActiveBooks.Any(b => b.UserId == user) && !a.Book.BookOpinions.Any(o => o.UserId == user))
             .OrderByDescending(a => a.Book.TimeOfCreation).ThenBy(a => a.BookId)
             .Select(a => new { a.BookId, a.Scores }).Take(100).ToListAsync(ct);
-        var best = candidates.Select(a => new { a.BookId, Match = Match(counts, a.Scores) })
+        var best = candidates.Select(a => new { a.BookId, Match = Match(weights, a.Scores) })
             .Where(a => a.Match >= 60).MaxBy(a => a.Match);
         return best == null ? null : (best.BookId, best.Match.Value);
     }

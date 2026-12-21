@@ -19,6 +19,121 @@ public partial class SessionTests
     private const string ViewerHeader = "X-Expected-User-Id";
 
     [Test]
+    public async Task DnaIncludesStartedFavoritesOnceAndOnlyAllowsFeedbackAfterCompletion()
+    {
+        await WithApi(async (client, services) =>
+        {
+            await Login(client);
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var book = await DbDataCreator.CreateBookAsync(db, "Спроси маму");
+            var active = new ActiveBook(book.Id, _currentUser.Id);
+            db.ActiveBooks.Add(active);
+            db.BookOpinions.Add(new BookOpinion(4.5f, "Полезно", _currentUser.Id, book.Id));
+            var other = new AppUser("Other", "other@example.org");
+            db.Users.Add(other);
+            db.ActiveBooks.Add(new ActiveBook(book.Id, other.Id) { ReadingFraction = 1 });
+            await db.SaveChangesAsync();
+            Assert.That((await client.GetFromJsonAsync<ReaderDna>(DnaUrl)).Favorites, Is.Zero);
+
+            active.ReadingFraction = 0.372;
+            var newer = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.1 };
+            db.ActiveBooks.Add(newer);
+            await db.SaveChangesAsync();
+            var profile = await client.GetFromJsonAsync<ReaderDna>(DnaUrl);
+            Assert.That(profile.Completed, Is.Zero);
+            Assert.That(profile.Favorites, Is.EqualTo(1));
+            Assert.That(profile.Sections, Is.Empty);
+            var data = await client.GetFromJsonAsync<JsonElement>(DnaUrl);
+            Assert.That(data.GetProperty("inProgress").GetInt32(), Is.EqualTo(1));
+
+            var analysis = new BookAnalysis { BookId = book.Id };
+            analysis.Complete(book.TimeOfUpdate, [
+                new DnaTrait("practice", 4, "Применение."),
+                new DnaTrait("cases", 4, "Примеры."),
+                new DnaTrait("methods", 5, "Методика.")
+            ]);
+            db.BookAnalyses.Add(analysis);
+            await db.SaveChangesAsync();
+            profile = await client.GetFromJsonAsync<ReaderDna>(DnaUrl);
+            var section = profile.Sections.Single();
+            Assert.That(section.Group, Is.EqualTo("business"));
+            Assert.That(section.Traits.Single(t => t.Key == "methods").Examples.Single().Grade, Is.EqualTo(4.5f));
+            var url = $"{DnaUrl}/books/{book.Id}";
+            Assert.That((await client.GetFromJsonAsync<BookDna>(url + "?adaptive=true")).Match, Is.Null);
+            client.DefaultRequestHeaders.Add(ViewerHeader, _currentUser.Id.ToString());
+            var input = new DnaFeedback(["steps"], null, null);
+            Assert.That((await client.PutAsJsonAsync(url + "/feedback", input)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+            newer.ReadingFraction = 1;
+            await db.SaveChangesAsync();
+            (await client.PutAsJsonAsync(url + "/feedback", input)).EnsureSuccessStatusCode();
+            profile = await client.GetFromJsonAsync<ReaderDna>(DnaUrl);
+            Assert.That(profile.Favorites, Is.EqualTo(1));
+            Assert.That(profile.Completed, Is.EqualTo(1));
+            Assert.That(profile.Sections.Single().Traits.Any(t => t.Key == "steps"), Is.True);
+            data = await client.GetFromJsonAsync<JsonElement>(DnaUrl);
+            Assert.That(data.GetProperty("inProgress").GetInt32(), Is.Zero);
+
+            active.ReadingFraction = 1;
+            await db.SaveChangesAsync();
+            Assert.That((await client.GetFromJsonAsync<BookDna>(url)).Feedback?.Liked, Is.EqualTo(input.Liked));
+            profile = await client.GetFromJsonAsync<ReaderDna>(DnaUrl);
+            Assert.That(profile.Sections.Single().Traits.Single(t => t.Key == "steps").Count, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task DnaWeightsFinishedBooksTwiceAsMuchForTraitsMatchesAndRecommendations()
+    {
+        await WithApi(async (client, services) =>
+        {
+            await Login(client);
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            async Task<Book> Add(string title, int characters, int humor)
+            {
+                var book = await DbDataCreator.CreateBookAsync(db, title, authorIds: [], categoryIds: []);
+                var analysis = new BookAnalysis { BookId = book.Id };
+                analysis.Complete(book.TimeOfUpdate, [
+                    new DnaTrait("characters", characters, "Герои."),
+                    new DnaTrait("humor", humor, "Юмор."),
+                    new DnaTrait("style", 3, "Стиль.")
+                ]);
+                db.BookAnalyses.Add(analysis);
+                return book;
+            }
+
+            var first = await Add("Reading", 5, 3);
+            var second = await Add("Finished", 3, 5);
+            var next = await Add("Next", 3, 5);
+            var reading = new ActiveBook(first.Id, _currentUser.Id) { ReadingFraction = 0.372 };
+            db.ActiveBooks.Add(reading);
+            db.ActiveBooks.Add(new ActiveBook(second.Id, _currentUser.Id) { ReadingFraction = 1 });
+            db.BookOpinions.AddRange(new BookOpinion(4.5f, "Reading", _currentUser.Id, first.Id),
+                new BookOpinion(4, "Done", _currentUser.Id, second.Id));
+            await db.SaveChangesAsync();
+
+            var profile = await client.GetFromJsonAsync<ReaderDna>(DnaUrl);
+            Assert.That(profile.Favorites, Is.EqualTo(2));
+            Assert.That(profile.Traits.Select(t => t.Key), Is.EqualTo(new[] { "humor", "characters" }));
+            Assert.That(profile.Traits.All(t => t.Count == 1 && t.Total == 2), Is.True);
+            Assert.That(profile.Recommendation.Id, Is.EqualTo(next.Id));
+            Assert.That(profile.Recommendation.Match, Is.EqualTo(83));
+            var url = $"{DnaUrl}/books/{next.Id}";
+            Assert.That((await client.GetFromJsonAsync<BookDna>(url)).Match, Is.EqualTo(83));
+            reading.ReadingFraction = 1;
+            (await db.BookReadings.SingleAsync(r => r.ActiveBookId == reading.Id)).FinishedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            Assert.That((await client.GetFromJsonAsync<BookDna>(url)).Match, Is.EqualTo(75));
+            reading.ReadingNumber = 2;
+            reading.ReadingFraction = 0.05;
+            await db.SaveChangesAsync();
+            Assert.That((await client.GetFromJsonAsync<BookDna>(url)).Match, Is.EqualTo(75));
+        });
+    }
+
+    [Test]
     public async Task DnaSeparatesFavoriteGenresAndSkipsUnrelatedPreferencesInMatches()
     {
         await WithApi(async (client, services) =>

@@ -11,9 +11,10 @@ public static class DnaQueries
     {
         var finished = db.ActiveBooks.Where(b => b.UserId == userId &&
             (b.ReadingFraction >= 1 || db.BookReadings.Any(r => r.ActiveBookId == b.Id && r.FinishedAt != null)));
-        // Older libraries can contain multiple copies. Keep feedback attached to the first completed copy.
+        // Completing another copy must not hide previously saved impressions.
         return finished.Where(b => b.Id == finished.Where(other => other.BookId == b.BookId)
-            .OrderBy(other => other.TimeOfCreation).ThenBy(other => other.Id).Select(other => other.Id).First());
+            .OrderByDescending(other => db.BookImpressions.Any(i => i.ActiveBookId == other.Id))
+            .ThenBy(other => other.TimeOfCreation).ThenBy(other => other.Id).Select(other => other.Id).First());
     }
 
     public static IQueryable<BookAnalysis> CurrentAnalyses(this IDbContext db) =>
