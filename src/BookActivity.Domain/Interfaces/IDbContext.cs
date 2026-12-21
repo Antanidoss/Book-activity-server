@@ -1,4 +1,5 @@
 using BookActivity.Domain.Models;
+using BookActivity.Domain.Dna;
 using BookActivity.Domain.Achievements;
 using System.Collections.Generic;
 using Microsoft.AspNetCore.Identity;
@@ -13,6 +14,19 @@ namespace BookActivity.Domain.Interfaces
 {
     public interface IDbContext
     {
+        DbSet<BookAnalysis> BookAnalyses
+        {
+            get;
+        }
+        DbSet<BookImpression> BookImpressions
+        {
+            get;
+        }
+        DbSet<DnaUsage> DnaUsage
+        {
+            get;
+        }
+
         DbSet<AchievementProfile> AchievementProfiles
         {
             get;

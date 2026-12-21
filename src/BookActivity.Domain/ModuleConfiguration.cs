@@ -51,6 +51,7 @@ using BookActivity.Shared.Models;
 using FluentValidation;
 using FluentValidation.Results;
 using MediatR;
+using BookActivity.Domain.Dna;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System;
@@ -87,6 +88,10 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<SubmitBookRequest, bool>, BookRequestHandler>();
             services.AddScoped<IRequestHandler<PendingBookRequests, BookRequest[]>, BookRequestHandler>();
             services.AddScoped<IRequestHandler<ResolveBookRequest, ApiErrorCode?>, BookRequestHandler>();
+            services.AddScoped<IRequestHandler<GetReaderDna, ReaderDna>, DnaQueryHandler>();
+            services.AddScoped<IRequestHandler<GetBookDna, BookDna>, DnaQueryHandler>();
+            services.AddScoped<IRequestHandler<SaveDnaFeedback, ValidationResult>, DnaFeedbackHandler>();
+            RegisterValidation<SaveDnaFeedback, DnaFeedbackValidator>(services);
             services.AddScoped<IRequestHandler<GetDiary, DiarySummary>, DiaryQuery>();
             services.AddScoped<IRequestHandler<SaveGoals, bool>, DiaryCommands>();
             services.AddScoped<IRequestHandler<SaveReadingTimeZone, bool>, DiaryCommands>();
