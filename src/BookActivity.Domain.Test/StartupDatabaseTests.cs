@@ -72,6 +72,16 @@ public class StartupDatabaseTests
             await api.StopAsync();
             await using var restricted = new NpgsqlConnection(runtime.ConnectionString);
             await restricted.OpenAsync();
+            await using (var dna = new NpgsqlCommand("""
+                SELECT "BookId" FROM book_analyses LIMIT 0;
+                SELECT "ActiveBookId" FROM book_impressions LIMIT 0;
+                INSERT INTO dna_usage ("Day", "Requests") VALUES (CURRENT_DATE, 0)
+                    ON CONFLICT ("Day") DO UPDATE SET "Requests" = dna_usage."Requests";
+                """, restricted))
+            {
+                await dna.ExecuteNonQueryAsync();
+            }
+
             foreach (var sql in new[]
             {
                 "CREATE TABLE public.forbidden (id int)", "CREATE TABLE hangfire.forbidden (id int)",

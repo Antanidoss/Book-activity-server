@@ -4,7 +4,8 @@ GRANT SELECT ON public."__EFMigrationsHistory", public.achievement_activity,
     public.role_claims, public.user_claims TO book_activity_api;
 GRANT SELECT, INSERT ON public.data_protection_keys, public.roles, public.user_roles,
     public.user_logins TO book_activity_api;
-GRANT SELECT, INSERT, UPDATE ON public.users TO book_activity_api;
+GRANT SELECT, INSERT, UPDATE ON public.users, public.book_analyses,
+    public.book_impressions, public.dna_usage TO book_activity_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON
     public.achievement_profiles, public.active_books, public.authors, public.book_author,
     public.book_category, public.book_note_likes, public.book_notes, public.book_opinion_dislikes,
