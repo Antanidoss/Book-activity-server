@@ -34,6 +34,9 @@ public sealed class DnaController(ISender sender, CurrentUser user) : Controller
         }
 
         var result = await sender.Send(new SaveDnaFeedback(user.Id, bookId, input), ct);
-        return result.IsValid ? NoContent() : BadRequest(new { errorCode = StatusCodes.Status400BadRequest });
+        return result.IsValid ? NoContent() : BadRequest(new
+        {
+            errorCode = StatusCodes.Status400BadRequest
+        });
     }
 }

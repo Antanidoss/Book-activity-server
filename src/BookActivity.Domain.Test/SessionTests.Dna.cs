@@ -24,7 +24,11 @@ public partial class SessionTests
         Guid bookId = default;
         await WithServicesAsync(async (_, db) => bookId = (await DbDataCreator.CreateBookAsync(db)).Id);
         var traits = OpenAiBookAnalyzerTests.UnknownTraits();
-        traits["humor"] = new { score = 5, reason = "Ироничный рассказчик." };
+        traits["humor"] = new
+        {
+            score = 5,
+            reason = "Ироничный рассказчик."
+        };
         using var http = OpenAiBookAnalyzerTests.Client(OpenAiBookAnalyzerTests.Reply(JsonSerializer.Serialize(traits)));
         await WithApi(async (client, _) =>
         {
@@ -54,7 +58,12 @@ public partial class SessionTests
             var book = await DbDataCreator.CreateBookAsync(db);
             var url = $"{DnaUrl}/books/{book.Id}";
             var feedback = url + "/feedback";
-            var answer = new { liked = new[] { "humor" }, pace = "fast", mood = "light" };
+            var answer = new
+            {
+                liked = new[] { "humor" },
+                pace = "fast",
+                mood = "light"
+            };
             Assert.That((await client.GetAsync(DnaUrl)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That((await client.GetAsync(url)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That((await client.PutAsJsonAsync(feedback, answer)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));

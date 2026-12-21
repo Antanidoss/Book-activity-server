@@ -14,9 +14,18 @@ namespace BookActivity.Domain.Interfaces
 {
     public interface IDbContext
     {
-        DbSet<BookAnalysis> BookAnalyses { get; }
-        DbSet<BookImpression> BookImpressions { get; }
-        DbSet<DnaUsage> DnaUsage { get; }
+        DbSet<BookAnalysis> BookAnalyses
+        {
+            get;
+        }
+        DbSet<BookImpression> BookImpressions
+        {
+            get;
+        }
+        DbSet<DnaUsage> DnaUsage
+        {
+            get;
+        }
 
         DbSet<AchievementProfile> AchievementProfiles
         {

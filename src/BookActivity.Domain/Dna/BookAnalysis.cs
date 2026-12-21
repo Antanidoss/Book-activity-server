@@ -7,10 +7,22 @@ namespace BookActivity.Domain.Dna;
 
 public sealed class BookAnalysis
 {
-    public Guid BookId { get; init; }
-    public Book Book { get; init; }
-    public DateTime? SourceUpdatedAt { get; private set; }
-    public DateTime? RetryAfter { get; set; }
+    public Guid BookId
+    {
+        get; init;
+    }
+    public Book Book
+    {
+        get; init;
+    }
+    public DateTime? SourceUpdatedAt
+    {
+        get; private set;
+    }
+    public DateTime? RetryAfter
+    {
+        get; set;
+    }
 
     // Persisted positions follow DnaTrait.Keys. Zero means unknown.
     public int[] Scores { get; private set; } = [];
