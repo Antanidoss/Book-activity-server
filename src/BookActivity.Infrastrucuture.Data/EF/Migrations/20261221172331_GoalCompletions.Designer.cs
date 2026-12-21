@@ -40,6 +40,64 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.ToTable("user_favorite_categories", (string)null);
                 });
 
+            modelBuilder.Entity("BookActivity.Domain.Dna.BookAnalysis", b =>
+                {
+                    b.Property<Guid>("BookId")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<string[]>("Reasons")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<DateTime?>("RetryAfter")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<int[]>("Scores")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<DateTime?>("SourceUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BookId");
+
+                    b.ToTable("book_analyses");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Dna.BookImpression", b =>
+                {
+                    b.Property<Guid>("ActiveBookId")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<string[]>("Liked")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("Mood")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Pace")
+                        .HasColumnType("text");
+
+                    b.HasKey("ActiveBookId");
+
+                    b.ToTable("book_impressions");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Dna.DnaUsage", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Requests")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("dna_usage");
+                });
+
             modelBuilder.Entity("BookActivity.Domain.Models.AchievementProfile", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1396,6 +1454,26 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasOne("BookActivity.Domain.Models.Category", null)
                         .WithMany()
                         .HasForeignKey("FavoriteCategoriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Dna.BookAnalysis", b =>
+                {
+                    b.HasOne("BookActivity.Domain.Models.Book", "Book")
+                        .WithOne()
+                        .HasForeignKey("BookActivity.Domain.Dna.BookAnalysis", "BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Book");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Dna.BookImpression", b =>
+                {
+                    b.HasOne("BookActivity.Domain.Models.ActiveBook", null)
+                        .WithOne()
+                        .HasForeignKey("BookActivity.Domain.Dna.BookImpression", "ActiveBookId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -1,6 +1,7 @@
 using BookActivity.Api.Common.Extensions;
 using BookActivity.Api.Common.Constants;
 using BookActivity.Api.PasswordRecovery;
+using BookActivity.Api.Dna;
 using BookActivity.Api.Middleware;
 using BookActivity.Shared.Models;
 using Microsoft.OpenApi;
@@ -47,6 +48,9 @@ namespace BookActivity.Api
             services.AddSingleton<BookActivity.Domain.Commands.AppUserCommands.EmailVerification.IAccountMail>(
                 provider => provider.GetRequiredService<PasswordRecoveryMail>());
             services.AddHostedService(provider => provider.GetRequiredService<PasswordRecoveryMail>());
+            services.AddHttpClient<OpenAiBookAnalyzer>(client => client.Timeout = TimeSpan.FromSeconds(60))
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+            services.AddHostedService<DnaWorker>();
             services.AddHttpClient(nameof(OpenLibrarySearch))
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
                 {

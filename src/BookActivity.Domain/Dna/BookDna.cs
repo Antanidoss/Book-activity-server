@@ -1,0 +1,6 @@
+using System;
+
+namespace BookActivity.Domain.Dna;
+
+public sealed record BookDna(int? Match, DnaTrait[] Traits, DnaFeedback Feedback, bool Completed,
+    string[] SharedTraits, Guid ViewerId);

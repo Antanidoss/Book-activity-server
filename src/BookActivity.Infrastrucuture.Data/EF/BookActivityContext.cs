@@ -1,4 +1,5 @@
 using BookActivity.Domain.Models;
+using BookActivity.Domain.Dna;
 using BookActivity.Domain.Achievements;
 using System.Collections.Generic;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -24,6 +25,10 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             get; set;
         }
+
+        public DbSet<BookAnalysis> BookAnalyses => Set<BookAnalysis>();
+        public DbSet<BookImpression> BookImpressions => Set<BookImpression>();
+        public DbSet<DnaUsage> DnaUsage => Set<DnaUsage>();
 
         public DbSet<AchievementProfile> AchievementProfiles
         {
@@ -273,6 +278,18 @@ namespace BookActivity.Infrastructure.Data.EF
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            builder.Entity<BookAnalysis>().HasKey(a => a.BookId);
+            builder.Entity<BookAnalysis>().HasOne(a => a.Book).WithOne()
+                .HasForeignKey<BookAnalysis>(a => a.BookId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<BookAnalysis>().Property(a => a.Scores).IsRequired();
+            builder.Entity<BookAnalysis>().Property(a => a.Reasons).IsRequired();
+            builder.Entity<BookAnalysis>().Property(a => a.RetryAfter).IsConcurrencyToken();
+            builder.Entity<BookImpression>().HasKey(i => i.ActiveBookId);
+            builder.Entity<BookImpression>().HasOne<ActiveBook>().WithOne()
+                .HasForeignKey<BookImpression>(i => i.ActiveBookId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<BookImpression>().Property(i => i.Liked).IsRequired();
+            builder.Entity<DnaUsage>().HasKey(u => u.Day);
+
             builder.Entity<EmailChallenge>().HasIndex(x => x.SentAt);
 
             var requests = builder.Entity<BookRequest>();
