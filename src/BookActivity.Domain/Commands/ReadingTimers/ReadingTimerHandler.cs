@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Commands.ReaderFiles;
+using BookActivity.Domain.Diary;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using MediatR;
@@ -74,7 +75,8 @@ internal sealed class ReadingTimerHandler(IDbContext db, ISender sender, TimePro
             end = now;
         }
 
-        if (end > session.FinishedAt)
+        var advanced = end > session.FinishedAt;
+        if (advanced)
         {
             // Reports from other tabs can arrive in either order. Subtract only their covered intervals.
             var from = session.FinishedAt.Value;
@@ -103,13 +105,24 @@ internal sealed class ReadingTimerHandler(IDbContext db, ISender sender, TimePro
                 uncovered += end - from;
             }
 
-            session.DurationSeconds += Math.Min((int)Math.Round(uncovered.TotalSeconds), 60);
+            var added = Math.Min((int)Math.Round(uncovered.TotalSeconds), 60);
+            if (session.GoalDay.HasValue)
+            {
+                var day = ReadingDays.Local(end, await ReadingDays.ZoneAsync(db, request.UserId, ct));
+                session.GoalSeconds = (day == session.GoalDay ? session.GoalSeconds : 0) + added;
+                session.GoalDay = day;
+            }
+
+            session.DurationSeconds += added;
             session.FinishedAt = end;
             session.EndProgress = file.ReadingFraction;
             session.Version++;
         }
 
         await db.SaveChangesAsync(ct);
+        if (advanced && session.DurationSeconds > 0)
+            await GoalHistory.CheckAsync(db, request.UserId, GoalCompletion.Minutes, end, ct);
+
         await transaction.CommitAsync(ct);
         return new(ReaderFileStatus.Ok);
     }
@@ -117,8 +130,9 @@ internal sealed class ReadingTimerHandler(IDbContext db, ISender sender, TimePro
     public async Task<TimerResult> Handle(ReadingTimer request, CancellationToken ct)
     {
         var starting = request.Action == TimerAction.Start;
-        await using var transaction = starting ? await db.Database.BeginTransactionAsync(ct) : null;
-        if (starting)
+        var finishing = request.Action == TimerAction.Finish;
+        await using var transaction = starting || finishing ? await db.Database.BeginTransactionAsync(ct) : null;
+        if (transaction != null)
         {
             await db.AcquireLockAsync(TimerLock(request.UserId), ct);
         }
@@ -228,7 +242,10 @@ internal sealed class ReadingTimerHandler(IDbContext db, ISender sender, TimePro
                 await db.SaveChangesAsync(ct);
             }
 
-            if (starting)
+            if (finishing && session.DurationSeconds > 0)
+                await GoalHistory.CheckAsync(db, request.UserId, GoalCompletion.Minutes, now, ct);
+
+            if (transaction != null)
             {
                 await transaction.CommitAsync(ct);
             }

@@ -12,6 +12,8 @@ namespace BookActivity.Domain.Diary;
 
 public static class ReadingDays
 {
+    internal static DateOnly Monday(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+
     public static DateOnly Local(DateTime utc, TimeZoneInfo zone) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, zone));
 
@@ -49,7 +51,7 @@ public static class ReadingDays
 
     internal static async Task CheckAwardAsync(IDbContext db, ReadingEvent entry, CancellationToken ct)
     {
-        var zone = await ZoneAsync(db, entry.UserId, ct);
+        var zone = await GoalHistory.CheckAsync(db, entry.UserId, GoalCompletion.Days, entry.Timestamp, ct);
         var today = Local(entry.Timestamp, zone);
         var since = entry.Timestamp.AddDays(-2);
         var recent = await db.ReadingEvents.Where(e => e.UserId == entry.UserId && e.Id != entry.Id &&

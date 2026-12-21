@@ -68,6 +68,8 @@ namespace BookActivity.Domain.Interfaces
             get; set;
         }
 
+        DbSet<GoalCompletion> GoalCompletions { get; }
+
         DbSet<ReadingGoal> ReadingGoals
         {
             get; set;

@@ -14,6 +14,81 @@ namespace BookActivity.Domain.Test;
 public class DiaryTests : BaseTest
 {
     [Test]
+    public async Task MovingOneSessionAcrossLocalMidnightCannotEarnTwoDays()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var api = services.GetRequiredService<ISender>();
+            var user = _currentUser.Id;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, user);
+            db.ActiveBooks.Add(active);
+            var end = DateTime.UtcNow;
+            var session = new ReadingSession
+            {
+                UserId = user,
+                ActiveBookId = active.Id,
+                ReadingNumber = 1,
+                StartedAt = end.AddMinutes(-5),
+                FinishedAt = end,
+                DurationSeconds = 300
+            };
+            db.ReadingSessions.Add(session);
+            await db.SaveChangesAsync();
+
+            await api.Send(new SaveGoals(user, new GoalsInput(null, 5, null, null, "UTC")));
+            var zone = end.Hour < 12 ? "Etc/GMT+12" : "Pacific/Kiritimati";
+            await api.Send(new SaveReadingTimeZone(user, zone));
+            var diary = await api.Send(new GetDiary(user));
+            Assert.That(diary.GoalHistory, Has.Count.EqualTo(1));
+            Assert.That(diary.Minutes, Is.Zero);
+            await api.Send(new SaveReadingTimeZone(user, "UTC"));
+            Assert.That((await api.Send(new GetDiary(user))).Minutes, Is.EqualTo(5));
+        });
+    }
+
+    [Test]
+    public async Task GoalChangesCountOnlyTheCurrentLocalPeriodAndForecastUsesTimedProgress()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var api = services.GetRequiredService<ISender>();
+            var user = _currentUser.Id;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, user);
+            db.ActiveBooks.Add(active);
+            var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Minsk");
+            var today = ReadingDays.Local(DateTime.UtcNow, zone);
+            var midnight = TimeZoneInfo.ConvertTimeToUtc(today.ToDateTime(TimeOnly.MinValue), zone);
+            foreach (var end in new[] { midnight.AddMinutes(-1), midnight.AddMinutes(1) })
+            {
+                db.ReadingSessions.Add(new ReadingSession
+                {
+                    UserId = user,
+                    ActiveBookId = active.Id,
+                    ReadingNumber = 1,
+                    StartedAt = end.AddMinutes(-30),
+                    FinishedAt = end,
+                    DurationSeconds = 1800,
+                    StartProgress = .1,
+                    EndProgress = .2
+                });
+            }
+
+            await db.SaveChangesAsync();
+            var input = new GoalsInput(null, 31, null, null, zone.Id);
+            await api.Send(new SaveGoals(user, input));
+            var diary = await api.Send(new GetDiary(user));
+            Assert.That(diary.GoalHistory, Is.Empty);
+            Assert.That(diary.BooksPerHour, Is.EqualTo(.1).Within(.0001));
+            await api.Send(new SaveGoals(user, input with { Minutes = 30 }));
+            await api.Send(new SaveGoals(user, input));
+            diary = await api.Send(new GetDiary(user));
+            Assert.That(diary.GoalHistory.Single(), Is.EqualTo(new CompletedGoal("minutes", today, 30)));
+        });
+    }
+
+    [Test]
     public async Task CompletedMinutesAndSpeedSurviveFileRemoval()
     {
         await WithServicesAsync(async (services, db) =>
@@ -39,6 +114,7 @@ public class DiaryTests : BaseTest
 
             var summary = await api.Send(new GetDiary(user));
             Assert.That(summary.Minutes, Is.EqualTo(30));
+            Assert.That(summary.BooksPerHour, Is.Null);
             Assert.That(summary.PagesPerHour, Is.EqualTo(40));
             Assert.That(summary.Entries.Single().History.Single().Seconds, Is.EqualTo(1800));
             Assert.That(summary.Streak, Is.Zero);

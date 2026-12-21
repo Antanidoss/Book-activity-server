@@ -1,3 +1,4 @@
+using BookActivity.Domain.Diary;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +12,18 @@ namespace BookActivity.Domain.Achievements;
 
 public static class AchievementAwards
 {
+    internal static Task LockAsync(IDbContext db, Guid userId, CancellationToken ct) =>
+        db.AcquireLockAsync($"achievements:{userId}", ct);
+
     // Keep the qualifying action and the award in the same transaction, including the command's domain events.
     internal static async Task SaveActivityAsync(IDbContext db, Guid userId, string activity, CancellationToken ct)
     {
         await using var transaction = db.Database.CurrentTransaction == null
             ? await db.Database.BeginTransactionAsync(ct) : null;
         await db.SaveCommandChangesAsync(ct);
+        if (activity == AchievementCatalog.Finished)
+            await GoalHistory.CheckAsync(db, userId, GoalCompletion.Books, DateTime.UtcNow, ct);
+
         await RefreshAsync(db, userId, activity, ct);
         if (transaction != null)
             await transaction.CommitAsync(ct);
@@ -34,7 +41,7 @@ public static class AchievementAwards
     internal static async Task<AchievementProfile> RefreshAsync(IDbContext db, Guid userId, string activity,
         CancellationToken ct, int? record = null)
     {
-        await db.AcquireLockAsync($"achievements:{userId}", ct);
+        await LockAsync(db, userId, ct);
         var existing = await db.AchievementProfiles.AsNoTracking().SingleOrDefaultAsync(p => p.UserId == userId, ct);
         var profile = existing ?? new AchievementProfile { UserId = userId };
         var previousHistory = profile.ContributionIds;

@@ -17,7 +17,8 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
 {
     public async Task<ReaderFileResult> Handle(UpdatePaperPage request, CancellationToken ct)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = db.Database.CurrentTransaction == null
+            ? await db.Database.BeginTransactionAsync(ct) : null;
         var ownedBook = db.ActiveBooks.Where(book => book.Id == request.ActiveBookId && book.UserId == request.UserId);
         var book = await ownedBook
             .Select(book => new { book.BookId, book.ReadingNumber, book.PaperPageCount, book.ReadingFraction, book.TimeOfUpdate })
@@ -92,7 +93,9 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
             await ReadingDays.CheckAwardAsync(db, entry, ct);
         }
 
-        await transaction.CommitAsync(ct);
+        if (transaction != null)
+            await transaction.CommitAsync(ct);
+
         await mediator.PublishEventsAsync(new[] { progress }, CancellationToken.None);
 
         return new(ReaderFileStatus.Ok);

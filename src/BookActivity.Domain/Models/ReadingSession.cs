@@ -41,6 +41,10 @@ public sealed class ReadingSession
         get; set;
     }
 
+    public DateOnly? GoalDay { get; set; }
+
+    public int? GoalSeconds { get; set; }
+
     public int? PageCount
     {
         get; set;

@@ -692,6 +692,25 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.ToTable("feed_views");
                 });
 
+            modelBuilder.Entity("BookActivity.Domain.Models.GoalCompletion", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Target")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "Kind", "PeriodStart");
+
+                    b.ToTable("goal_completions");
+                });
+
             modelBuilder.Entity("BookActivity.Domain.Models.LibraryPlan", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1183,6 +1202,12 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<DateTime?>("FinishedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("GoalDay")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("GoalSeconds")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("PageCount")
                         .HasColumnType("integer");
 
@@ -1584,6 +1609,15 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                 });
 
             modelBuilder.Entity("BookActivity.Domain.Models.FeedView", b =>
+                {
+                    b.HasOne("BookActivity.Domain.Models.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.GoalCompletion", b =>
                 {
                     b.HasOne("BookActivity.Domain.Models.AppUser", null)
                         .WithMany()

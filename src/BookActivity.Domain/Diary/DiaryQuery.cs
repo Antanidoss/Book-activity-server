@@ -20,7 +20,10 @@ internal sealed class DiaryQuery(IDbContext db) : IRequestHandler<GetDiary, Diar
         var zone = goals.TimeZone.Length == 0 ? TimeZoneInfo.Utc : TimeZoneInfo.FindSystemTimeZoneById(goals.TimeZone);
         DateOnly Local(DateTime utc) => ReadingDays.Local(utc, zone);
         var today = Local(DateTime.UtcNow);
-        var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        var monday = ReadingDays.Monday(today);
+        var goalHistory = await db.GoalCompletions.Where(c => c.UserId == userId)
+            .OrderByDescending(c => c.PeriodStart).ThenBy(c => c.Kind)
+            .Select(c => new CompletedGoal(c.Kind, c.PeriodStart, c.Target)).ToListAsync(ct);
         var books = await db.ActiveBooks.Where(b => b.UserId == userId)
             .Select(b => new
             {
@@ -42,6 +45,8 @@ internal sealed class DiaryQuery(IDbContext db) : IRequestHandler<GetDiary, Diar
                 s.ReadingNumber,
                 s.StartedAt,
                 s.FinishedAt,
+                s.GoalDay,
+                s.GoalSeconds,
                 s.PageCount,
                 s.StartProgress,
                 s.EndProgress,
@@ -49,8 +54,10 @@ internal sealed class DiaryQuery(IDbContext db) : IRequestHandler<GetDiary, Diar
             }).ToListAsync(ct);
         var durations = sessions.GroupBy(s => (s.ActiveBookId, s.ReadingNumber))
             .ToDictionary(g => g.Key, g => g.Sum(s => (long)s.DurationSeconds));
-        var timed = sessions.Where(s => s.PageCount > 0 && s.EndProgress >= s.StartProgress).ToList();
+        var timed = sessions.Where(s => s.EndProgress >= s.StartProgress).ToList();
         var timedPages = 0d;
+        var timedBooks = 0d;
+        var pageSeconds = 0L;
         foreach (var reading in timed.GroupBy(s => (s.ActiveBookId, s.ReadingNumber)))
         {
             var until = DateTime.MinValue;
@@ -64,7 +71,14 @@ internal sealed class DiaryQuery(IDbContext db) : IRequestHandler<GetDiary, Diar
                 }
 
                 var start = Math.Max(progress, session.StartProgress);
-                timedPages += Math.Max(0, session.EndProgress.Value - start) * session.PageCount.Value;
+                var advance = Math.Max(0, session.EndProgress.Value - start);
+                timedBooks += advance;
+                if (session.PageCount > 0)
+                {
+                    timedPages += advance * session.PageCount.Value;
+                    pageSeconds += session.DurationSeconds;
+                }
+
                 progress = Math.Max(progress, session.EndProgress.Value);
                 until = session.FinishedAt.Value > until ? session.FinishedAt.Value : until;
             }
@@ -143,10 +157,13 @@ internal sealed class DiaryQuery(IDbContext db) : IRequestHandler<GetDiary, Diar
         }
 
         var (streak, record) = ReadingDays.Streak(days, today);
-        var seconds = sessions.Where(s => Local(s.FinishedAt.Value) == today).Sum(s => (long)s.DurationSeconds);
+        var seconds = sessions.Where(s => (s.GoalDay ?? Local(s.FinishedAt.Value)) == today)
+            .Sum(s => (long)(s.GoalSeconds ?? s.DurationSeconds));
+        var timedSeconds = timed.Sum(s => (long)s.DurationSeconds);
         return new DiarySummary(goals, today, pages, seconds / 60, days.Count(d => d >= monday), thisYear.Count,
             streak, record, days.Contains(today), completed.Count, totalReadings,
             sessions.Sum(s => (long)s.DurationSeconds), sessions.Count,
-            timed.Count == 0 ? null : Math.Round(timedPages * 3600 / timed.Sum(s => (long)s.DurationSeconds)), entries);
+            pageSeconds == 0 ? null : Math.Round(timedPages * 3600 / pageSeconds), entries, goalHistory,
+            timedSeconds >= 3600 && timedBooks > 0 ? timedBooks * 3600 / timedSeconds : null);
     }
 }
