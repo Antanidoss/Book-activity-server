@@ -4,6 +4,13 @@ namespace BookActivity.Shared.Models
 {
     public class CurrentUser
     {
+        public const string RegistrationSessionKey = "book-activity:registration-session";
+
+        public bool RegistrationSession
+        {
+            get; set;
+        }
+
         public Guid Id
         {
             get; set;
