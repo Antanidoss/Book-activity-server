@@ -6,6 +6,8 @@ using BookActivity.Api;
 using BookActivity.Common.Test;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Initialization;
+using HotChocolate;
+using HotChocolate.Execution;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -18,6 +20,135 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryWorkerTests : BaseTest
 {
+    [Test]
+    public async Task UsesRussianLabelsByAuthorKeyForNewAndExistingBooksAndKeepsOriginalSearch()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var existing = OpenLibraryImportTests.Document(1, "Первая") with
+            {
+                AuthorKeys = ["OL1A", "OL2A"],
+                AuthorNames = ["Jane Austen", "Lev Tolstoy"]
+            };
+            var incoming = OpenLibraryImportTests.Document(2, "Вторая") with
+            {
+                AuthorKeys = ["OL3A", "OL4A", "OL5A", "OL6A"],
+                AuthorNames = ["J. K. Rowling", "Unknown Author", "Иван Иванов", "Another Writer"]
+            };
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [existing.ToBook()], [1], 1, default);
+            await db.SaveChangesAsync();
+            var edited = await db.Authors.SingleAsync(a => a.FirstName == "Jane");
+            edited.FirstName = "Janet";
+            await db.SaveChangesAsync();
+            var api = new SearchHandler((query, offset) =>
+                Page([query.Contains("OL1M") ? existing : incoming], offset, 1),
+                query => JsonContentResponse(query.Contains("/type/author")
+                    ? """
+                      [{"key":"/authors/OL3A","remote_ids":{"wikidata":"Q3"}},
+                       {"key":"/authors/OL1A","remote_ids":{"wikidata":"Q1"}},
+                       {"key":"/authors/OL2A","remote_ids":{"wikidata":"Q2"}},
+                       {"key":"/authors/OL6A","remote_ids":{"wikidata":"Q6"}}]
+                      """
+                    : "[]"),
+                wikidata: uri =>
+                {
+                    var ids = QueryHelpers.ParseQuery(uri.Query)["ids"].ToString().Split('|');
+                    Assert.That(ids, Is.EquivalentTo(new[] { "Q1", "Q2", "Q3", "Q6" }));
+                    return JsonContentResponse("""
+                        {"entities":{"Q1":{"labels":{"ru":{"value":"Джейн Остин"}}},
+                                     "Q2":{"labels":{"ru":{"value":"Толстой, Лев Николаевич"}}},
+                                     "Q3":{"labels":{"ru":{"value":"Джоан Роулинг"}}},
+                                     "Q6":{"labels":{"ru":{"value":"Неверное имя (писатель)"}}}}}
+                        """);
+                });
+
+            await Worker(services, api).RunAsync(default);
+
+            db.ChangeTracker.Clear();
+            var authors = await db.Authors.OrderBy(a => a.OpenLibraryAuthorKey)
+                .Select(a => a.FirstName + " " + a.Surname).ToArrayAsync();
+            Assert.That(authors, Is.EqualTo(new[]
+            {
+                "Janet Austen", "Лев Николаевич Толстой", "Джоан Роулинг", "Unknown Author", "Иван Иванов", "Another Writer"
+            }));
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            foreach (var term in new[] { "rowling", "РОУЛИНГ", "Lev Tolstoy", "Толстой" })
+            {
+                var result = await executor.ExecuteAsync($$"""{ books(search: "{{term}}") { totalCount } }""");
+                using var json = JsonDocument.Parse(result.ToJson());
+                var books = json.RootElement.GetProperty("data").GetProperty("books");
+                Assert.That(books.GetProperty("totalCount").GetInt32(), Is.EqualTo(1), term);
+            }
+        });
+    }
+
+    [Test]
+    public async Task BrokenSecondBatchKeepsEarlierNamesWithoutDuplicatingLocalAuthorNames()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            db.Authors.Add(new BookActivity.Domain.Models.Author("Джейн", "Остин"));
+            await db.SaveChangesAsync();
+            var ids = Enumerable.Range(1, 51);
+            var document = OpenLibraryImportTests.Document(1, "Сборник") with
+            {
+                AuthorKeys = ids.Select(i => $"OL{i}A").ToArray(),
+                AuthorNames = ["Jane Austen", "Mark Twain", .. ids.Skip(2).Select(i => $"Author {i}")]
+            };
+            var calls = 0;
+            var api = new SearchHandler((_, _) => Page([document], 0, 1),
+                query => JsonContentResponse(query.Contains("/type/author")
+                    ? """
+                      [{"key":"/authors/OL1A","remote_ids":{"wikidata":"Q1"}},
+                       {"key":"/authors/OL2A","remote_ids":{"wikidata":"Q2"}},
+                       {"key":"/authors/OL51A","remote_ids":{"wikidata":"Q51"}}]
+                      """
+                    : "[]"),
+                wikidata: _ => ++calls == 1
+                    ? JsonContentResponse("""
+                        {"entities":{"Q1":{"labels":{"ru":{"value":"Джейн Остин"}}},
+                                     "Q2":{"labels":{"ru":{"value":"Марк Твен"}}}}}
+                        """)
+                    : throw new IOException("Response stream closed"));
+
+            await Worker(services, api).RunAsync(default);
+
+            Assert.That(calls, Is.EqualTo(2));
+            Assert.That(await db.Authors.CountAsync(a => a.Surname == "Остин"), Is.EqualTo(1));
+            Assert.That(await db.Authors.AnyAsync(a => a.Surname == "Austen"), Is.True);
+            Assert.That(await db.Authors.AnyAsync(a => a.Surname == "Твен"), Is.True);
+        });
+    }
+
+    [TestCase(HttpStatusCode.ServiceUnavailable)]
+    [TestCase(HttpStatusCode.OK)]
+    public async Task ImportsOriginalNameWhenWikidataIsUnavailable(HttpStatusCode status)
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var document = OpenLibraryImportTests.Document(1, "Книга") with
+            {
+                AuthorKeys = ["OL1A"],
+                AuthorNames = ["Jane Austen"]
+            };
+            var api = new SearchHandler((_, _) => Page([document], 0, 1),
+                query => JsonContentResponse(query.Contains("/type/author")
+                    ? """[{"key":"/authors/OL1A","remote_ids":{"wikidata":"Q1"}}]"""
+                    : "[]"),
+                wikidata: _ => status == HttpStatusCode.OK
+                    ? JsonContentResponse("invalid json")
+                    : new HttpResponseMessage(status));
+
+            await Worker(services, api).RunAsync(default);
+
+            Assert.That(await database.Authors.Select(a => a.Surname).SingleAsync(), Is.EqualTo("Austen"));
+        });
+    }
+
+    private static HttpResponseMessage JsonContentResponse(string json) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+
     [Test]
     public async Task DailyImportAlsoBackfillsMissingDescriptionsOutsideTheRegularRefreshBatch()
     {
@@ -615,7 +746,8 @@ public class OpenLibraryWorkerTests : BaseTest
 
     private sealed class SearchHandler(Func<string, int, HttpResponseMessage> respond,
         Func<string, HttpResponseMessage> describe = null,
-        Func<HttpRequestMessage, Task<HttpResponseMessage>> translate = null) : HttpMessageHandler, IHttpClientFactory
+        Func<HttpRequestMessage, Task<HttpResponseMessage>> translate = null,
+        Func<Uri, HttpResponseMessage> wikidata = null) : HttpMessageHandler, IHttpClientFactory
     {
         private int requests;
         public int Requests => requests;
@@ -625,6 +757,11 @@ public class OpenLibraryWorkerTests : BaseTest
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var uri = request.RequestUri!;
+            if (uri.Host == "www.wikidata.org")
+            {
+                return Task.FromResult(wikidata(uri));
+            }
+
             if (uri.AbsolutePath == "/get" && request.Method == HttpMethod.Get)
                 return translate!(request);
 

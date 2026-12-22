@@ -72,13 +72,18 @@ internal sealed class OpenLibraryCatalogLookup(Dictionary<string, int> titleCoun
         var surnames = incoming.ToLookup(a => a.Surname, a => a.FirstName, StringComparer.OrdinalIgnoreCase);
         var firstLengths = DatabaseLengths(incoming.Select(a => a.FirstName));
         var lastLengths = DatabaseLengths(incoming.Select(a => a.Surname));
-        var possible = db.Authors.Where(a => firstLengths.Contains(a.FirstName.Length) && lastLengths.Contains(a.Surname.Length))
-            .Select(a => new { a.Id, a.FirstName, a.Surname });
+        var names = incoming.Select(a => a.FirstName + " " + a.Surname).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var lengths = DatabaseLengths(names);
+        var possible = db.Authors.Where(a =>
+                (firstLengths.Contains(a.FirstName.Length) && lastLengths.Contains(a.Surname.Length)) ||
+                (a.OriginalName != null && lengths.Contains(a.OriginalName.Length)))
+            .Select(a => new { a.Id, a.FirstName, a.Surname, a.OriginalName });
 
         var ids = new List<Guid>();
         await foreach (var author in possible.AsAsyncEnumerable().WithCancellation(ct))
         {
-            if (surnames[author.Surname].Contains(author.FirstName, StringComparer.OrdinalIgnoreCase))
+            if (names.Contains(author.OriginalName) ||
+                surnames[author.Surname].Contains(author.FirstName, StringComparer.OrdinalIgnoreCase))
             {
                 ids.Add(author.Id);
             }
@@ -100,9 +105,11 @@ internal sealed class OpenLibraryCatalogLookup(Dictionary<string, int> titleCoun
                 continue;
             }
 
+            var fullName = author.FirstName + " " + author.Surname;
             if (authors.Concat(newAuthors).Any(a =>
-                string.Equals(a.FirstName, author.FirstName, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(a.Surname, author.Surname, StringComparison.OrdinalIgnoreCase)))
+                string.Equals(a.OriginalName, fullName, StringComparison.OrdinalIgnoreCase) ||
+                (string.Equals(a.FirstName, author.FirstName, StringComparison.OrdinalIgnoreCase) &&
+                 string.Equals(a.Surname, author.Surname, StringComparison.OrdinalIgnoreCase))))
             {
                 return [];
             }

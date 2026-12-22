@@ -34,7 +34,8 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
             books = books.Where(book =>
                 book.Title.ToLower().Contains(text) ||
                 book.BookAuthors.Any(link =>
-                    (link.Author.FirstName + " " + link.Author.Surname).ToLower().Contains(text)) ||
+                    (link.Author.FirstName + " " + link.Author.Surname).ToLower().Contains(text) ||
+                    (link.Author.OriginalName != null && link.Author.OriginalName.ToLower().Contains(text))) ||
                 (matchIsbn && book.Isbn != null && book.Isbn.Replace("-", "").Replace(" ", "").ToUpper() == isbn));
         }
 

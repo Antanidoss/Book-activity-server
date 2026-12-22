@@ -60,7 +60,8 @@ public sealed class CatalogImporter
         await context.AcquireLockAsync(Category.CreationLock);
 
         // Read metadata only: existing cover bytes can be much larger than the catalog itself.
-        var existingAuthors = await context.Authors.AsNoTracking().Select(a => new { a.Id, a.FirstName, a.Surname })
+        var existingAuthors = await context.Authors.AsNoTracking()
+            .Select(a => new { a.Id, a.FirstName, a.Surname, a.OriginalName })
             .ToListAsync();
         var existingCategories = await context.Categories.AsNoTracking().Select(c => new { c.Id, c.Title })
             .ToListAsync();
@@ -69,12 +70,17 @@ public sealed class CatalogImporter
         var knownCategories = existingCategories.Select(c => c.Id).ToHashSet();
         var knownBooks = existingBooks.Select(b => b.Id).ToHashSet();
         var authorNames = existingAuthors.ToLookup(a => (a.FirstName, a.Surname));
+        var originalNames = existingAuthors.Where(a => a.OriginalName != null).ToLookup(a => a.OriginalName);
         var categoryNames = existingCategories.ToLookup(c => c.Title.Trim(), StringComparer.OrdinalIgnoreCase);
         var bookNames = existingBooks.ToLookup(b => b.Title);
 
         foreach (var author in authors.Where(a => !knownAuthors.Contains(a.Id)))
-            RejectCollision($"Author '{author.FirstName} {author.Surname}'", author.Id,
-                authorNames[(author.FirstName, author.Surname)].Select(a => a.Id));
+        {
+            var name = author.FirstName + " " + author.Surname;
+            var matches = authorNames[(author.FirstName, author.Surname)].Concat(originalNames[name]);
+            RejectCollision($"Author '{name}'", author.Id, matches.Select(a => a.Id));
+        }
+
         foreach (var category in categories.Where(c => !knownCategories.Contains(c.Id)))
             RejectCollision(
                 $"Category '{category.Title}'", category.Id, categoryNames[category.Title].Select(c => c.Id));

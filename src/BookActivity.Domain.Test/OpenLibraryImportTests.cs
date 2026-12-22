@@ -8,6 +8,32 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryImportTests : BaseTest
 {
+    [Test]
+    public async Task LocalizedAuthorStillMatchesByKeyAndPreventsDuplicateOriginalNames()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var author = new Author("Джейн", "Остин")
+            {
+                OpenLibraryAuthorKey = "/authors/OL1A",
+                OriginalName = "Jane Austen"
+            };
+            db.Authors.Add(author);
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            var otherKey = Document(1, "Дубль") with { AuthorKeys = ["OL2A"], AuthorNames = ["JANE AUSTEN"] };
+            var sameKey = Document(2, "Эмма") with { AuthorKeys = ["OL1A"], AuthorNames = ["Jane Austen"] };
+
+            await OpenLibraryCatalogImporter.ImportPageAsync(
+                db, [otherKey.ToBook(), sameKey.ToBook()], [1], 2, default);
+            await db.SaveChangesAsync();
+
+            Assert.That(await db.Books.Select(b => b.Title).SingleAsync(), Is.EqualTo("Эмма"));
+            Assert.That(await db.Authors.Select(a => a.Id).SingleAsync(), Is.EqualTo(author.Id));
+        });
+    }
+
     [Test, Category("ReaderCatalogSearchAudit")]
     public async Task TrimsEditionTitleBeforeCheckingTheCatalogLengthLimit()
     {
