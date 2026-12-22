@@ -57,7 +57,14 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<DateTime?>("SourceUpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.PrimitiveCollection<string[]>("TagKeys")
+                        .HasColumnType("text[]");
+
                     b.HasKey("BookId");
+
+                    b.HasIndex("TagKeys");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TagKeys"), "gin");
 
                     b.ToTable("book_analyses");
                 });
@@ -80,6 +87,22 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasKey("ActiveBookId");
 
                     b.ToTable("book_impressions");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Dna.BookTag", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("book_tags");
                 });
 
             modelBuilder.Entity("BookActivity.Domain.Dna.DnaUsage", b =>

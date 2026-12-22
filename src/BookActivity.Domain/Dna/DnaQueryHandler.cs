@@ -20,6 +20,10 @@ internal sealed class DnaQueryHandler(IDbContext db) :
         var completed = await db.Finished(user).CountAsync(ct);
         var favorites = await Favorites(user, ct);
         var inProgress = favorites.Count(f => f.InProgress);
+        var topics = favorites.SelectMany(f => (f.TagKeys ?? []).Select(key => new { Key = key, f.Weight }))
+            .GroupBy(t => t.Key).OrderByDescending(group => group.Sum(t => t.Weight))
+            .ThenBy(group => group.Key, StringComparer.Ordinal).Take(BookTag.Limit).Select(group => group.Key).ToArray();
+        var interests = await db.TagNamesAsync(topics, ct);
         var weights = Weights(favorites);
         var traits = Enumerable.Range(0, weights.Length).Where(i => weights[i] > 0)
             .Select(i => new
@@ -32,7 +36,7 @@ internal sealed class DnaQueryHandler(IDbContext db) :
             .OrderByDescending(t => weights[t.Index]).ThenBy(t => t.Total).ToArray();
         if (traits.Length == 0)
         {
-            return new ReaderDna(completed, favorites.Length, inProgress, []);
+            return new ReaderDna(completed, favorites.Length, inProgress, [], interests);
         }
 
         var groups = traits.GroupBy(t => DnaTrait.GroupOf(t.Index)).ToArray();
@@ -71,7 +75,7 @@ internal sealed class DnaQueryHandler(IDbContext db) :
                 } : null;
             return new ReaderDnaSection(group.Key, sectionTraits, recommendation);
         }).ToArray();
-        return new ReaderDna(completed, favorites.Length, inProgress, sections);
+        return new ReaderDna(completed, favorites.Length, inProgress, sections, interests);
     }
 
     public async Task<BookDna> Handle(GetBookDna request, CancellationToken ct)
@@ -120,7 +124,7 @@ internal sealed class DnaQueryHandler(IDbContext db) :
          join f in db.BookImpressions on b.Id equals f.ActiveBookId into feedback
          from f in feedback.DefaultIfEmpty()
          orderby b == null, o.Grade descending, o.BookId
-         select new DnaFavorite(o.BookId, o.Grade, a.Scores, f.Liked, b == null)).ToArrayAsync(ct);
+         select new DnaFavorite(o.BookId, o.Grade, a.Scores, f.Liked, b == null, a.TagKeys)).ToArrayAsync(ct);
 
     private static int[] Weights(DnaFavorite[] favorites) => Enumerable.Range(0, DnaTrait.Keys.Length)
         .Select(i => favorites.Sum(f => f.Score(i) >= Strong ? f.Weight : 0)).ToArray();

@@ -14,6 +14,11 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
     private const string Type = "type";
     private const string Score = "score";
     private const string Reason = "reason";
+    private const string Tags = "tags";
+    private const string Name = "name";
+    private const string Evidence = "evidence";
+    private const int MinEvidenceLength = 8;
+    private const int MaxEvidenceLength = 160;
     private const int MaxReasonLength = 160;
     private const string RussianLetter = "[А-Яа-яЁё]";
     private const string MissingEvidence =
@@ -43,6 +48,15 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         предложение на русском о содержании без цитат, ссылок, разметки и спойлеров.
         Никогда не объясняй оценку отсутствием информации. Если не хватает подтверждений для трёх черт
         или невозможно определить тип, верни пустые groups и traits. Не добавляй черты ради количества.
+
+        Независимо от groups и traits, даже если они пусты, в tags верни от 0 до 7 разных публичных тегов
+        по основным темам и жанрам книги. Для каждого в evidence приведи дословный непрерывный фрагмент
+        description длиной 8–160 символов, прямо подтверждающий тег. Если таких тегов нет, верни пустой массив.
+        В name пиши короткий общепринятый термин по-русски, технические термины допустимы по-английски.
+        Для одинаковых тем используй одинаковые названия, например Маркетинг, Интервью с клиентами, Стартапы,
+        Хоррор, Программирование. Добавляй и другие темы, если они подтверждены. Не дублируй категории
+        и черты ДНК, не давай несколько синонимов одной темы. Исключи спойлеры, имена авторов, названия книг,
+        сведения об издании и случайные упоминания.
         """;
 
     private static readonly JsonSerializerOptions InputOptions = new()
@@ -50,6 +64,12 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)
     };
     private static readonly JsonDocumentOptions JsonOptions = new() { AllowDuplicateProperties = false };
+    private static readonly object EvidenceSchema = new
+    {
+        type = "string",
+        minLength = MinEvidenceLength,
+        maxLength = MaxEvidenceLength
+    };
     private static readonly object Format = new
     {
         type = "json_schema",
@@ -59,7 +79,7 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         {
             type = "object",
             additionalProperties = false,
-            required = new[] { "groups", "traits" },
+            required = new[] { "groups", "traits", Tags },
             properties = new
             {
                 groups = new
@@ -80,7 +100,7 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
                     {
                         type = "object",
                         additionalProperties = false,
-                        required = new[] { "key", Score, Reason, "evidence" },
+                        required = new[] { "key", Score, Reason, Evidence },
                         properties = new
                         {
                             key = new
@@ -100,12 +120,28 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
                                 maxLength = MaxReasonLength,
                                 pattern = RussianLetter
                             },
-                            evidence = new
+                            evidence = EvidenceSchema
+                        }
+                    }
+                },
+                tags = new
+                {
+                    type = "array",
+                    maxItems = BookTag.Limit,
+                    items = new
+                    {
+                        type = "object",
+                        additionalProperties = false,
+                        required = new[] { Name, Evidence },
+                        properties = new
+                        {
+                            name = new
                             {
                                 type = "string",
-                                minLength = 8,
-                                maxLength = MaxReasonLength
-                            }
+                                minLength = 1,
+                                maxLength = BookTag.MaxLength
+                            },
+                            evidence = EvidenceSchema
                         }
                     }
                 }
@@ -113,8 +149,8 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         }
     };
 
-    public async Task<DnaTrait[]> AnalyzeAsync(string title, string[] authors, string description, string[] categories,
-        CancellationToken ct)
+    public async Task<(DnaTrait[] Traits, string[] Tags)> AnalyzeAsync(
+        string title, string[] authors, string description, string[] categories, CancellationToken ct)
     {
         var key = configuration["OpenAI:ApiKey"]?.Trim();
         if (string.IsNullOrEmpty(key) || key.Any(c => c is < '!' or > '~'))
@@ -168,7 +204,7 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         }
     }
 
-    private static DnaTrait[] ParseResponse(JsonElement response, string description)
+    private static (DnaTrait[] Traits, string[] Tags) ParseResponse(JsonElement response, string description)
     {
         if (response.GetProperty(Status).GetString() != Completed ||
             response.TryGetProperty("error", out var error) && error.ValueKind != JsonValueKind.Null ||
@@ -189,16 +225,18 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         var content = message.GetProperty("content").EnumerateArray().Single();
         if (content.GetProperty(Type).GetString() != "output_text")
         {
-            throw new InvalidDataException("OpenAI did not return book traits.");
+            throw new InvalidDataException("OpenAI did not return a book analysis.");
         }
 
         var result = JsonElement.Parse(content.GetProperty("text").GetString() ?? "", JsonOptions);
         var groups = result.GetProperty("groups").EnumerateArray().Select(g => g.GetString()).ToArray();
         var traits = result.GetProperty("traits");
-        if (result.GetPropertyCount() != 2 || groups.Length > 2 || groups.Distinct().Count() != groups.Length ||
+        var tags = result.GetProperty(Tags);
+        if (result.GetPropertyCount() != 3 || tags.GetArrayLength() > BookTag.Limit ||
+            groups.Length > 2 || groups.Distinct().Count() != groups.Length ||
             groups.Any(g => g == null || !DnaTrait.Groups.ContainsKey(g)) || traits.GetArrayLength() > 5)
         {
-            throw new InvalidDataException("Unexpected book trait set.");
+            throw new InvalidDataException("Unexpected book analysis.");
         }
 
         var allowed = groups.SelectMany(g => DnaTrait.Groups[g]).ToHashSet();
@@ -209,7 +247,7 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
             var key = trait.GetProperty("key").GetString();
             var score = trait.GetProperty(Score).GetInt32();
             var reason = trait.GetProperty(Reason).GetString()?.Trim();
-            var evidence = trait.GetProperty("evidence").GetString()?.Trim();
+            var evidence = trait.GetProperty(Evidence).GetString()?.Trim();
             if (trait.GetPropertyCount() != 4 || !DnaTrait.Keys.Contains(key) || !seen.Add(key) ||
                 score is < 1 or > 5 || reason is not { Length: <= MaxReasonLength } ||
                 !Regex.IsMatch(reason, RussianLetter))
@@ -217,14 +255,34 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
                 throw new InvalidDataException("Invalid book trait.");
             }
 
-            if (allowed.Contains(key) && score >= 3 && evidence is { Length: >= 8 and <= MaxReasonLength } &&
-                description.Contains(evidence, StringComparison.Ordinal) &&
+            if (allowed.Contains(key) && score >= 3 && HasEvidence(description, evidence) &&
                 !Regex.IsMatch(reason, MissingEvidence, RegexOptions.IgnoreCase))
             {
                 known.Add(new DnaTrait(key, score, reason));
             }
         }
 
-        return known.Count >= 3 ? known.ToArray() : [];
+        var names = new List<string>();
+        foreach (var tag in tags.EnumerateArray())
+        {
+            var name = tag.GetProperty(Name).GetString()?.Trim();
+            var evidence = tag.GetProperty(Evidence).GetString();
+            if (tag.GetPropertyCount() != 2 || name is not { Length: > 0 and <= BookTag.MaxLength } ||
+                evidence == null)
+            {
+                throw new InvalidDataException("Invalid book tag.");
+            }
+
+            if (HasEvidence(description, evidence))
+            {
+                names.Add(name);
+            }
+        }
+
+        return (known.Count >= 3 ? known.ToArray() : [], names.ToArray());
     }
+
+    private static bool HasEvidence(string description, string evidence) =>
+        evidence is { Length: >= MinEvidenceLength and <= MaxEvidenceLength } &&
+        !string.IsNullOrWhiteSpace(evidence) && description.Contains(evidence, StringComparison.Ordinal);
 }

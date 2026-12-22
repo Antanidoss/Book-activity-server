@@ -88,7 +88,9 @@ public class StartupDatabaseTests
             await using var restricted = new NpgsqlConnection(runtime.ConnectionString);
             await restricted.OpenAsync();
             await using (var dna = new NpgsqlCommand("""
-                SELECT "BookId" FROM book_analyses LIMIT 0;
+                SELECT "BookId", "TagKeys" FROM book_analyses LIMIT 0;
+                INSERT INTO book_tags ("Key", "Name") VALUES ('test', 'Test');
+                SELECT "Name" FROM book_tags LIMIT 0;
                 SELECT "ActiveBookId" FROM book_impressions LIMIT 0;
                 INSERT INTO dna_usage ("Day", "Requests") VALUES (CURRENT_DATE, 0)
                     ON CONFLICT ("Day") DO UPDATE SET "Requests" = dna_usage."Requests";
@@ -103,6 +105,7 @@ public class StartupDatabaseTests
                 "DELETE FROM public.\"__EFMigrationsHistory\" WHERE false", "DELETE FROM hangfire.schema WHERE false",
                 "DELETE FROM public.data_protection_keys WHERE false", "DELETE FROM public.users WHERE false",
                 "DELETE FROM public.user_logins WHERE false",
+                "DELETE FROM public.book_tags WHERE false",
                 "DELETE FROM public.goal_completions WHERE false",
                 "UPDATE public.goal_completions SET \"Target\" = 1 WHERE false",
                 "UPDATE public.user_logins SET \"UserId\" = \"UserId\" WHERE false"

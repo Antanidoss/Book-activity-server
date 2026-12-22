@@ -16,6 +16,98 @@ public sealed class DnaAnalysisTests : BaseTest
         new Dictionary<string, string> { ["OpenAI:ApiKey"] = "test" }).Build();
 
     [Test]
+    public async Task BackfillsTagsOnceWithoutLosingExistingDnaAndReusesNamesAcrossBooks()
+    {
+        const string evidence = "Ужасы и городские легенды";
+        static string ReplyWithTopic(string topic) => JsonSerializer.Serialize(new
+        {
+            groups = Array.Empty<string>(),
+            traits = Array.Empty<object>(),
+            tags = new[]
+            {
+                new { name = "Ужасы", evidence },
+                new { name = "Horror", evidence },
+                new { name = topic, evidence }
+            }
+        });
+
+        await WithServicesAsync(async (_, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db, "First", evidence);
+            var old = new BookAnalysis { BookId = book.Id };
+            old.Complete(book.TimeOfUpdate, [new DnaTrait("tension", 5, "Напряжение.")]);
+            db.BookAnalyses.Add(old);
+            await db.SaveChangesAsync();
+            var json = ReplyWithTopic("Городские легенды");
+            using var http = OpenAiBookAnalyzerTests.Client(OpenAiBookAnalyzerTests.Reply(json));
+            var handler = new AnalyzeBookHandler(db, new OpenAiBookAnalyzer(http, Config), TimeProvider.System);
+            Assert.That(await handler.Handle(new AnalyzeBook(0), default), Is.False);
+            Assert.That(await handler.Handle(new AnalyzeBook(1), default), Is.True);
+            Assert.That(await handler.Handle(new AnalyzeBook(2), default), Is.False);
+            db.ClearChangeTracker();
+            var current = await db.CurrentAnalyses().SingleAsync();
+            Assert.That(current.Traits().Single().Key, Is.EqualTo("tension"));
+            Assert.That(current.TagKeys, Has.Length.EqualTo(2));
+            await DbDataCreator.CreateBookAsync(db, "Second", evidence, [], []);
+            using var again = OpenAiBookAnalyzerTests.Client(OpenAiBookAnalyzerTests.Reply(
+                ReplyWithTopic("ГОРОДСКИЕ   ЛЕГЕНДЫ")));
+            var next = new AnalyzeBookHandler(db, new OpenAiBookAnalyzer(again, Config), TimeProvider.System);
+            Assert.That(await next.Handle(new AnalyzeBook(2), default), Is.True);
+            Assert.That(await db.BookTags.Select(t => t.Name).ToArrayAsync(),
+                Is.EquivalentTo(new[] { "Хоррор", "Городские легенды" }));
+            var other = await db.CurrentAnalyses().SingleAsync(a => a.BookId != book.Id);
+            Assert.That(other.Traits(), Is.Empty);
+            Assert.That(other.TagKeys, Is.EqualTo(current.TagKeys));
+        });
+    }
+
+    [Test]
+    public async Task MetadataEditClearsTagsEvenIfAnOlderWorkerRepopulatesOnlyTraits()
+    {
+        await WithServicesAsync(async (_, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var tag = BookTag.Parse("Маркетинг");
+            db.BookTags.Add(tag);
+            var analysis = new BookAnalysis { BookId = book.Id };
+            analysis.Complete(book.TimeOfUpdate, [], [tag.Key]);
+            db.BookAnalyses.Add(analysis);
+            await db.SaveChangesAsync();
+
+            book.Description = "Совсем другая тема";
+            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE book_analyses SET "SourceUpdatedAt" = now() WHERE "BookId" = {book.Id}
+                """);
+            db.ClearChangeTracker();
+            Assert.That((await db.CurrentAnalyses().SingleAsync()).TagKeys, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task FailedTagBackfillKeepsCurrentTraitsAndDefersRetry()
+    {
+        await WithServicesAsync(async (_, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var analysis = new BookAnalysis { BookId = book.Id };
+            analysis.Complete(book.TimeOfUpdate, [new DnaTrait("methods", 5, "Методика.")]);
+            db.BookAnalyses.Add(analysis);
+            await db.SaveChangesAsync();
+            using var http = OpenAiBookAnalyzerTests.Client(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+            var handler = new AnalyzeBookHandler(db, new OpenAiBookAnalyzer(http, Config), TimeProvider.System);
+            Assert.ThrowsAsync<HttpRequestException>(() => handler.Handle(new AnalyzeBook(2), default));
+            db.ClearChangeTracker();
+            var current = await db.CurrentAnalyses().SingleAsync();
+            Assert.That(current.Traits().Single().Key, Is.EqualTo("methods"));
+            Assert.That(current.TagKeys, Is.Null);
+            Assert.That(current.RetryAfter, Is.GreaterThan(DateTime.UtcNow));
+            Assert.That(await handler.Handle(new AnalyzeBook(2), default), Is.False);
+            Assert.That((await db.DnaUsage.SingleAsync()).Requests, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
     public async Task RefreshesLegacyEightTraitRowsOnceWithinQuota()
     {
         await WithServicesAsync(async (_, db) =>

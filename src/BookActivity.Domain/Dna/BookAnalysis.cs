@@ -28,13 +28,26 @@ public sealed class BookAnalysis
     public int[] Scores { get; private set; } = [];
     public string[] Reasons { get; private set; } = [];
 
-    public void Complete(DateTime sourceUpdatedAt, DnaTrait[] traits)
+    // Null queues older analyses for tagging. An empty array is a completed analysis.
+    public string[] TagKeys
     {
+        get; private set;
+    }
+
+    public void Complete(DateTime sourceUpdatedAt, DnaTrait[] traits, string[] tagKeys = null)
+    {
+        TagKeys = tagKeys;
+        RetryAfter = null;
+        if (SourceUpdatedAt != null && Scores.Length == DnaTrait.Keys.Length && Reasons.Length == DnaTrait.Keys.Length)
+        {
+            // Backfilling topics must not replace existing traits for unchanged metadata.
+            return;
+        }
+
         var byKey = traits.ToDictionary(t => t.Key);
         Scores = DnaTrait.Keys.Select(key => byKey.GetValueOrDefault(key)?.Score ?? 0).ToArray();
         Reasons = DnaTrait.Keys.Select(key => byKey.GetValueOrDefault(key)?.Reason ?? "").ToArray();
         SourceUpdatedAt = sourceUpdatedAt;
-        RetryAfter = null;
     }
 
     public DnaTrait[] Traits() => DnaTrait.Keys

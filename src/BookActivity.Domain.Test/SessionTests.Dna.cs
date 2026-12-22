@@ -19,6 +19,101 @@ public partial class SessionTests
     private const string ViewerHeader = "X-Expected-User-Id";
 
     [Test]
+    public async Task PublicBookTagsAndCatalogFilterWorkWithoutDnaAndHideStaleResults()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var horror = BookTag.Parse("Хоррор");
+            var mystery = BookTag.Parse("Мистика");
+            db.BookTags.AddRange(horror, mystery);
+            var first = await DbDataCreator.CreateBookAsync(db, "First Night", authorIds: [], categoryIds: []);
+            foreach (var title in new[] { first.Title, "Last Night", "Night", "Dawn" })
+            {
+                var book = title == first.Title ? first :
+                    await DbDataCreator.CreateBookAsync(db, title, authorIds: [], categoryIds: []);
+                var analysis = new BookAnalysis { BookId = book.Id };
+                analysis.Complete(book.TimeOfUpdate, [], title == "Night" ? [mystery.Key] : [horror.Key]);
+                db.BookAnalyses.Add(analysis);
+            }
+
+            await db.SaveChangesAsync();
+            async Task<JsonElement> Query()
+            {
+                var response = await client.PostAsJsonAsync("/graphql", new
+                {
+                    query = """
+                        query Tags($bookId: UUID!, $tag: String) {
+                          bookTags(bookId: $bookId)
+                          books(tag: $tag, search: "night", order: { title: ASC }, take: 1) {
+                            totalCount items { title }
+                          }
+                          unknown: books(tag: "хор", take: 1) { totalCount }
+                        }
+                        """,
+                    variables = new
+                    {
+                        bookId = first.Id,
+                        tag = " Horror "
+                    }
+                });
+                var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.That(result.TryGetProperty("errors", out _), Is.False, result.ToString());
+                return result.GetProperty("data");
+            }
+
+            var data = await Query();
+            Assert.That(data.GetProperty("bookTags")[0].GetString(), Is.EqualTo(horror.Name));
+            Assert.That(data.GetProperty("books").GetProperty("totalCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(data.GetProperty("books").GetProperty("items")[0].GetProperty("title").GetString(),
+                Is.EqualTo(first.Title));
+            Assert.That(data.GetProperty("unknown").GetProperty("totalCount").GetInt32(), Is.Zero);
+            first.Description = "Different story";
+            await db.SaveChangesAsync();
+            data = await Query();
+            Assert.That(data.GetProperty("bookTags").GetArrayLength(), Is.Zero);
+            Assert.That(data.GetProperty("books").GetProperty("totalCount").GetInt32(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task InterestsArePrivateAndWeightedEvenWithoutTraits()
+    {
+        await WithApi(async (client, services) =>
+        {
+            Assert.That((await client.GetAsync(DnaUrl)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            await Login(client);
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var started = BookTag.Parse("Маркетинг");
+            var finished = BookTag.Parse("Программирование");
+            var shared = BookTag.Parse("Стартапы");
+            var ignored = BookTag.Parse("Хоррор");
+            db.BookTags.AddRange(started, finished, shared, ignored);
+            async Task Add(string title, double progress, float grade, params string[] keys)
+            {
+                var book = await DbDataCreator.CreateBookAsync(db, title, authorIds: [], categoryIds: []);
+                var analysis = new BookAnalysis { BookId = book.Id };
+                analysis.Complete(book.TimeOfUpdate, [], keys);
+                db.BookAnalyses.Add(analysis);
+                db.ActiveBooks.Add(new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = progress });
+                db.BookOpinions.Add(new BookOpinion(grade, title, _currentUser.Id, book.Id));
+            }
+
+            await Add("Started", 0.3, 4.5f, started.Key, shared.Key);
+            await Add("Finished", 1, 4, finished.Key, shared.Key);
+            await Add("Low rating", 1, 3.5f, ignored.Key);
+            await Add("Not started", 0, 5, ignored.Key);
+            await db.SaveChangesAsync();
+            var profile = await client.GetFromJsonAsync<JsonElement>(DnaUrl);
+            Assert.That(profile.GetProperty("sections").GetArrayLength(), Is.Zero);
+            Assert.That(profile.GetProperty("interests").Deserialize<string[]>(),
+                Is.EqualTo(new[] { shared.Name, finished.Name, started.Name }));
+        });
+    }
+
+    [Test]
     public async Task DnaIncludesStartedFavoritesOnceAndOnlyAllowsFeedbackAfterCompletion()
     {
         await WithApi(async (client, services) =>
