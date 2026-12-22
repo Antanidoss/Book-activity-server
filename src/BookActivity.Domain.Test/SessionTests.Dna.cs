@@ -264,6 +264,7 @@ public partial class SessionTests
             var legacy = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{business.Id}");
             Assert.That(legacy.SharedTraits, Is.Empty);
             Assert.That(legacy.Traits, Is.Empty);
+            Assert.That(legacy.Axes, Is.Null, "Pending style analysis must not offer unsupported ratings.");
             var detail = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{business.Id}?adaptive=true");
             Assert.That(detail.Match, Is.EqualTo(100));
             Assert.That(detail.SharedTraits, Is.EquivalentTo(new[] { "practice", "cases" }));

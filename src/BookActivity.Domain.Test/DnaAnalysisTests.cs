@@ -23,6 +23,8 @@ public sealed class DnaAnalysisTests : BaseTest
         {
             groups = Array.Empty<string>(),
             traits = Array.Empty<object>(),
+            axes = Array.Empty<object>(),
+            formats = Array.Empty<object>(),
             tags = new[]
             {
                 new { name = "Ужасы", evidence },
@@ -47,6 +49,7 @@ public sealed class DnaAnalysisTests : BaseTest
             db.ClearChangeTracker();
             var current = await db.CurrentAnalyses().SingleAsync();
             Assert.That(current.Traits().Single().Key, Is.EqualTo("tension"));
+            Assert.That(current.StyleGroups, Is.EqualTo(new[] { "fiction" }));
             Assert.That(current.TagKeys, Has.Length.EqualTo(2));
             await DbDataCreator.CreateBookAsync(db, "Second", evidence, [], []);
             using var again = OpenAiBookAnalyzerTests.Client(OpenAiBookAnalyzerTests.Reply(
@@ -58,6 +61,47 @@ public sealed class DnaAnalysisTests : BaseTest
             var other = await db.CurrentAnalyses().SingleAsync(a => a.BookId != book.Id);
             Assert.That(other.Traits(), Is.Empty);
             Assert.That(other.TagKeys, Is.EqualTo(current.TagKeys));
+        });
+    }
+
+    [Test]
+    public async Task BackfillsReadingStyleOnceAlongsideTagsAndClearsItOnMetadataEdits()
+    {
+        const string evidence = "В книге есть примеры диалогов";
+        await WithServicesAsync(async (_, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db, "Спроси маму", evidence);
+            var analysis = new BookAnalysis { BookId = book.Id };
+            analysis.Complete(book.TimeOfUpdate, [], []);
+            db.BookAnalyses.Add(analysis);
+            await db.SaveChangesAsync();
+
+            var json = JsonSerializer.Serialize(new
+            {
+                groups = new[] { "business" },
+                traits = Array.Empty<object>(),
+                tags = Array.Empty<object>(),
+                axes = new[] { new { key = "illustration", score = 4, evidence } },
+                formats = new[] { new { key = "dialogues", evidence } }
+            });
+            using var http = OpenAiBookAnalyzerTests.Client(OpenAiBookAnalyzerTests.Reply(json));
+            var handler = new AnalyzeBookHandler(db, new OpenAiBookAnalyzer(http, Config), TimeProvider.System);
+            Assert.That(await handler.Handle(new AnalyzeBook(2), default), Is.True);
+            Assert.That(await handler.Handle(new AnalyzeBook(2), default), Is.False);
+            db.ClearChangeTracker();
+            var current = await db.CurrentAnalyses().SingleAsync();
+            Assert.That(current.StyleGroups, Is.EqualTo(new[] { "business" }));
+            Assert.That(current.StyleScores, Is.EqualTo(new[] { 0, 0, 0, 4, 0 }));
+            Assert.That(current.Formats, Is.EqualTo(new[] { "dialogues" }));
+            Assert.That((await db.DnaUsage.SingleAsync()).Requests, Is.EqualTo(1));
+
+            (await db.Books.SingleAsync()).Description = "Иная аннотация";
+            await db.SaveChangesAsync();
+            db.ClearChangeTracker();
+            var stale = await db.BookAnalyses.SingleAsync();
+            Assert.That(stale.StyleScores, Is.Null);
+            Assert.That(stale.StyleGroups, Is.Null);
+            Assert.That(stale.Formats, Is.Null);
         });
     }
 

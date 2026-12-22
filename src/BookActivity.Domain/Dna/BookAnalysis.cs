@@ -1,7 +1,7 @@
 using BookActivity.Domain.Models;
 using System;
-using System.Linq;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace BookActivity.Domain.Dna;
 
@@ -34,16 +34,43 @@ public sealed class BookAnalysis
         get; private set;
     }
 
-    public void Complete(DateTime sourceUpdatedAt, DnaTrait[] traits, string[] tagKeys = null)
+    public string[] StyleGroups
     {
-        TagKeys = tagKeys;
+        get; private set;
+    }
+    public int[] StyleScores
+    {
+        get; private set;
+    }
+    public string[] Formats
+    {
+        get; private set;
+    }
+
+    public void Complete(DateTime sourceUpdatedAt, DnaTrait[] traits, string[] tagKeys = null, ReadingStyle style = null)
+    {
+        StyleGroups = style?.Groups;
+        StyleScores = style?.Scores;
+        Formats = style?.Formats;
         RetryAfter = null;
         if (SourceUpdatedAt != null && Scores.Length == DnaTrait.Keys.Length && Reasons.Length == DnaTrait.Keys.Length)
         {
-            // Backfilling topics must not replace existing traits for unchanged metadata.
-            return;
+            tagKeys = TagKeys ?? tagKeys;
+            var previous = DnaTrait.GroupsFor(Scores);
+            if (StyleGroups is { Length: 0 })
+            {
+                StyleGroups = previous;
+            }
+
+            // Keep existing traits only if they belong to the new classification.
+            if (StyleGroups == null || (previous.Length > 0 && previous.All(StyleGroups.Contains)))
+            {
+                TagKeys = tagKeys;
+                return;
+            }
         }
 
+        TagKeys = tagKeys;
         var byKey = traits.ToDictionary(t => t.Key);
         Scores = DnaTrait.Keys.Select(key => byKey.GetValueOrDefault(key)?.Score ?? 0).ToArray();
         Reasons = DnaTrait.Keys.Select(key => byKey.GetValueOrDefault(key)?.Reason ?? "").ToArray();

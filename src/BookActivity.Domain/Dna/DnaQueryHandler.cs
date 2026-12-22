@@ -34,11 +34,6 @@ internal sealed class DnaQueryHandler(IDbContext db) :
                 Examples = favorites.Where(f => f.Score(i) >= Strong).Take(2).Select(f => f.Id).ToArray()
             })
             .OrderByDescending(t => weights[t.Index]).ThenBy(t => t.Total).ToArray();
-        if (traits.Length == 0)
-        {
-            return new ReaderDna(completed, favorites.Length, inProgress, [], interests);
-        }
-
         var groups = traits.GroupBy(t => DnaTrait.GroupOf(t.Index)).ToArray();
         var recommendations = new Dictionary<string, (Guid Id, int Match)>();
         var ids = traits.SelectMany(t => t.Examples).ToHashSet();
@@ -50,6 +45,17 @@ internal sealed class DnaQueryHandler(IDbContext db) :
                 recommendations.Add(group.Key, best.Value);
                 ids.Add(best.Value.Id);
             }
+        }
+
+        var suggestion = await RecommendStyle(user, favorites, ids, ct);
+        if (suggestion.HasValue)
+        {
+            ids.Add(suggestion.Value.Id);
+        }
+
+        if (ids.Count == 0)
+        {
+            return new ReaderDna(completed, favorites.Length, inProgress, [], interests, null);
         }
 
         var books = await db.Books.Where(b => ids.Contains(b.Id)).Select(b => new
@@ -75,7 +81,12 @@ internal sealed class DnaQueryHandler(IDbContext db) :
                 } : null;
             return new ReaderDnaSection(group.Key, sectionTraits, recommendation);
         }).ToArray();
-        return new ReaderDna(completed, favorites.Length, inProgress, sections, interests);
+        var styleBook = suggestion is { } style && cards.TryGetValue(style.Id, out var recommended)
+            ? recommended with
+            {
+                Match = style.Match
+            } : null;
+        return new ReaderDna(completed, favorites.Length, inProgress, sections, interests, styleBook);
     }
 
     public async Task<BookDna> Handle(GetBookDna request, CancellationToken ct)
@@ -92,24 +103,38 @@ internal sealed class DnaQueryHandler(IDbContext db) :
             return null;
         }
 
-        var feedback = book.FinishedId == null ? null : await db.BookImpressions
-            .Where(i => i.ActiveBookId == book.FinishedId)
-            .Select(i => new DnaFeedback(i.Liked, i.Pace, i.Mood)).SingleOrDefaultAsync(ct);
+        var impression = book.FinishedId == null ? null : await db.BookImpressions.AsNoTracking()
+            .SingleOrDefaultAsync(i => i.ActiveBookId == book.FinishedId, ct);
         var traits = book.Analysis?.Traits() ?? [];
+        var groups = book.Analysis?.StyleGroups ?? (traits.Length == 0 ? [] : DnaTrait.GroupsFor(book.Analysis.Scores));
+        var nonfiction = groups.Any(g => g != "fiction");
+        var favorites = traits.Length > 0 || nonfiction
+            ? (await Favorites(request.UserId, ct)).Where(f => f.Id != request.BookId).ToArray()
+            : [];
         int? match = null;
         string[] shared = [];
         if (traits.Length > 0)
         {
-            var favorites = await Favorites(request.UserId, ct);
-            var weights = Weights(favorites.Where(f => f.Id != request.BookId).ToArray());
+            var weights = Weights(favorites);
             var scores = book.Analysis.Scores;
             match = Match(weights, scores);
             shared = Enumerable.Range(0, weights.Length).Where(i => weights[i] > 0 && scores[i] >= Strong)
                 .OrderByDescending(i => weights[i]).Take(2).Select(i => DnaTrait.Keys[i]).ToArray();
         }
 
-        return new BookDna(match, traits, feedback, book.FinishedId.HasValue, shared, request.UserId,
-            traits.Length == 0 ? [] : DnaTrait.GroupsFor(book.Analysis.Scores));
+        ReadingAxis[] axes = book.Analysis?.StyleGroups == null ? null : [];
+        int? styleMatch = null;
+        if (nonfiction && axes != null)
+        {
+            var ids = favorites.Select(f => f.Id).Append(request.BookId).ToArray();
+            var consensus = await db.ConsensusAsync(ids, ct);
+            var style = new ReadingStyle(groups, book.Analysis.StyleScores, book.Analysis.Formats);
+            axes = style.Axes(consensus.GetValueOrDefault(request.BookId));
+            styleMatch = new StylePreferences(favorites, consensus).Match(axes);
+        }
+
+        return new BookDna(match, traits, impression?.Feedback(request.IncludeRatings), book.FinishedId.HasValue,
+            shared, request.UserId, groups, axes, nonfiction ? book.Analysis.Formats ?? [] : [], styleMatch);
     }
 
     private Task<DnaFavorite[]> Favorites(Guid user, CancellationToken ct) =>
@@ -124,7 +149,8 @@ internal sealed class DnaQueryHandler(IDbContext db) :
          join f in db.BookImpressions on b.Id equals f.ActiveBookId into feedback
          from f in feedback.DefaultIfEmpty()
          orderby b == null, o.Grade descending, o.BookId
-         select new DnaFavorite(o.BookId, o.Grade, a.Scores, f.Liked, b == null, a.TagKeys)).ToArrayAsync(ct);
+         select new DnaFavorite(o.BookId, o.Grade, a.Scores, f.Liked, b == null, a.TagKeys,
+             a.StyleGroups, a.StyleScores, f.StyleRatings)).ToArrayAsync(ct);
 
     private static int[] Weights(DnaFavorite[] favorites) => Enumerable.Range(0, DnaTrait.Keys.Length)
         .Select(i => favorites.Sum(f => f.Score(i) >= Strong ? f.Weight : 0)).ToArray();
@@ -146,6 +172,32 @@ internal sealed class DnaQueryHandler(IDbContext db) :
 
         // Do not infer a match from a small fraction of the reader's preferences.
         return total == 0 || total * 2 < relevant ? null : (int)Math.Round(25d * sum / total);
+    }
+
+    private async Task<(Guid Id, int Match)?> RecommendStyle(Guid user, DnaFavorite[] favorites,
+        HashSet<Guid> excluded, CancellationToken ct)
+    {
+        var ids = favorites.Where(f => f.StyleGroups?.Any(g => g != "fiction") == true).Select(f => f.Id).ToArray();
+        var preferences = new StylePreferences(favorites, await db.ConsensusAsync(ids, ct));
+        if (!preferences.HasData)
+        {
+            return null;
+        }
+
+        var candidates = await db.CurrentAnalyses().Where(a =>
+                a.StyleGroups != null && (a.StyleGroups.Length > 1 ||
+                    (a.StyleGroups.Length == 1 && a.StyleGroups[0] != "fiction")) && !excluded.Contains(a.BookId) &&
+                !a.Book.ActiveBooks.Any(b => b.UserId == user) && !a.Book.BookOpinions.Any(o => o.UserId == user))
+            .OrderByDescending(a => a.Book.TimeOfCreation).ThenBy(a => a.BookId)
+            .Select(a => new { a.BookId, Style = new ReadingStyle(a.StyleGroups, a.StyleScores, a.Formats) })
+            .Take(100).ToListAsync(ct);
+        var consensus = await db.ConsensusAsync(candidates.Select(a => a.BookId).ToArray(), ct);
+        var best = candidates.Select(a => new
+        {
+            a.BookId,
+            Match = preferences.Match(a.Style.Axes(consensus.GetValueOrDefault(a.BookId)))
+        }).Where(a => a.Match >= 60).MaxBy(a => a.Match);
+        return best == null ? null : (best.BookId, best.Match.Value);
     }
 
     private async Task<(Guid Id, int Match)?> Recommend(Guid user, int top, int[] weights, CancellationToken ct)

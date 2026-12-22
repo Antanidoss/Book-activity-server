@@ -42,6 +42,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<Guid>("BookId")
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<string[]>("Formats")
+                        .HasColumnType("text[]");
+
                     b.PrimitiveCollection<string[]>("Reasons")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -56,6 +59,12 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     b.Property<DateTime?>("SourceUpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<string[]>("StyleGroups")
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<int[]>("StyleScores")
+                        .HasColumnType("integer[]");
 
                     b.PrimitiveCollection<string[]>("TagKeys")
                         .HasColumnType("text[]");
@@ -83,6 +92,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     b.Property<string>("Pace")
                         .HasColumnType("text");
+
+                    b.PrimitiveCollection<int[]>("StyleRatings")
+                        .HasColumnType("integer[]");
 
                     b.HasKey("ActiveBookId");
 

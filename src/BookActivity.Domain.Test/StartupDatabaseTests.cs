@@ -88,10 +88,10 @@ public class StartupDatabaseTests
             await using var restricted = new NpgsqlConnection(runtime.ConnectionString);
             await restricted.OpenAsync();
             await using (var dna = new NpgsqlCommand("""
-                SELECT "BookId", "TagKeys" FROM book_analyses LIMIT 0;
+                SELECT "BookId", "TagKeys", "StyleGroups", "StyleScores", "Formats" FROM book_analyses LIMIT 0;
                 INSERT INTO book_tags ("Key", "Name") VALUES ('test', 'Test');
                 SELECT "Name" FROM book_tags LIMIT 0;
-                SELECT "ActiveBookId" FROM book_impressions LIMIT 0;
+                SELECT "ActiveBookId", "StyleRatings" FROM book_impressions LIMIT 0;
                 INSERT INTO dna_usage ("Day", "Requests") VALUES (CURRENT_DATE, 0)
                     ON CONFLICT ("Day") DO UPDATE SET "Requests" = dna_usage."Requests";
                 """, restricted))
