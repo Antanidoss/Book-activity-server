@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -10,14 +11,29 @@ public sealed class BookTag
     public const int MaxLength = 48;
     public const int Limit = 7;
 
+    public static readonly IReadOnlyDictionary<string, BookTag> Formats = new Dictionary<string, BookTag>
+    {
+        ["dialogues"] = Parse("Примеры диалогов"),
+        ["work"] = Parse("Для работы"),
+        ["exercises"] = Parse("Упражнения"),
+        ["cases"] = Parse("Разбор кейсов"),
+        ["checklists"] = Parse("Чек-листы"),
+        ["diagrams"] = Parse("Схемы")
+    };
+
     public string Key
     {
         get; private init;
     }
+
     public string Name
     {
         get; private init;
     }
+
+    public static string FormatKey(string tagKey) => Formats.FirstOrDefault(pair => pair.Value.Key == tagKey).Key;
+
+    public static bool IsVisible(string key) => key is not ("прикладная" or "для начинающих");
 
     public static BookTag Parse(string value)
     {
@@ -43,6 +59,7 @@ public sealed class BookTag
             "customer development" or "custdev" or "кастдев" => "Customer Development",
             _ => char.ToUpperInvariant(name[0]) + name[1..]
         };
-        return new BookTag { Key = name.ToLowerInvariant().Replace('ё', 'е'), Name = name };
+        var key = name.ToLowerInvariant().Replace('ё', 'е');
+        return IsVisible(key) ? new BookTag { Key = key, Name = name } : null;
     }
 }

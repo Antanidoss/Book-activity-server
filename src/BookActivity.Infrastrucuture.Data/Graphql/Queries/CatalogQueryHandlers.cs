@@ -24,7 +24,9 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
         if (!string.IsNullOrWhiteSpace(request.Tag))
         {
             var key = BookTag.Parse(request.Tag)?.Key;
-            var matching = context.CurrentAnalyses().Where(a => a.TagKeys.Contains(key));
+            var format = BookTag.FormatKey(key);
+            var matching = context.CurrentAnalyses().Where(a =>
+                a.TagKeys.Contains(key) || (format != null && a.Formats.Contains(format)));
             books = key == null ? books.Where(_ => false) : books.Where(b => matching.Any(a => a.BookId == b.Id));
         }
 

@@ -27,7 +27,7 @@ public sealed class DnaController(ISender sender, CurrentUser user) : Controller
         }
 
         // Older tabs can only render fiction labels, including the shared traits in a match.
-        return Ok(!adaptive && result.Groups.Any(group => group != "fiction")
+        return Ok(!adaptive && result.Groups.Any(group => group != DnaTrait.Fiction)
             ? result with
             {
                 Traits = [],

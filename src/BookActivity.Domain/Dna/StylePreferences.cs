@@ -7,7 +7,7 @@ namespace BookActivity.Domain.Dna;
 internal sealed class StylePreferences
 {
     private const int MinimumShared = 2;
-    private readonly List<(int Weight, Dictionary<string, int> Scores)> _books = [];
+    private readonly List<(DnaFavorite Favorite, Dictionary<string, int> Scores)> _books = [];
 
     public StylePreferences(DnaFavorite[] favorites, Dictionary<Guid, int[]> consensus)
     {
@@ -25,14 +25,33 @@ internal sealed class StylePreferences
                 }
             }
 
-            if (scores.Count >= MinimumShared)
+            if (scores.Count > 0)
             {
-                _books.Add((favorite.Weight, scores));
+                _books.Add((favorite, scores));
             }
         }
     }
 
-    public bool HasData => _books.Count > 0;
+    public IEnumerable<(string Group, string Key, int Score, int Total, Guid[] Examples)> Profile()
+    {
+        foreach (var group in DnaTrait.Groups.Keys.Where(g => g != DnaTrait.Fiction))
+        {
+            var books = _books.Where(b => b.Favorite.StyleGroups.Contains(group)).ToArray();
+            foreach (var key in ReadingStyle.Keys.Where(k => ReadingStyle.Supports([group], k)))
+            {
+                var known = books.Where(b => b.Scores.ContainsKey(key)).ToArray();
+                if (known.Length == 0)
+                {
+                    continue;
+                }
+
+                var sum = known.Sum(b => b.Favorite.Weight * b.Scores[key]);
+                var mean = (double)sum / known.Sum(b => b.Favorite.Weight);
+                var examples = known.Take(2).Select(b => b.Favorite.Id).ToArray();
+                yield return (group, key, (int)Math.Round(mean, MidpointRounding.AwayFromZero), known.Length, examples);
+            }
+        }
+    }
 
     public int? Match(ReadingAxis[] axes)
     {
@@ -59,8 +78,8 @@ internal sealed class StylePreferences
             if (shared >= MinimumShared)
             {
                 // Each favorite has the same influence regardless of how many axes are known.
-                total += book.Weight * (100 - 25d * distance / shared);
-                weight += book.Weight;
+                total += book.Favorite.Weight * (100 - 25d * distance / shared);
+                weight += book.Favorite.Weight;
             }
         }
 

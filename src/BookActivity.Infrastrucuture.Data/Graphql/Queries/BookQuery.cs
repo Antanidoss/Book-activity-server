@@ -75,9 +75,13 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
 
         public async Task<string[]> GetBookTags([Service] BookActivityContext context, Guid bookId, CancellationToken ct)
         {
-            var keys = await context.CurrentAnalyses().Where(a => a.BookId == bookId)
-                .Select(a => a.TagKeys).SingleOrDefaultAsync(ct);
-            return await context.TagNamesAsync(keys, ct);
+            var analysis = await context.CurrentAnalyses().Where(a => a.BookId == bookId)
+                .Select(a => new { a.TagKeys, a.Formats }).SingleOrDefaultAsync(ct);
+            var keys = (analysis?.TagKeys ?? []).Where(BookTag.IsVisible).ToArray();
+            var names = await context.TagNamesAsync(keys, ct);
+            var formats = (analysis?.Formats ?? []).Where(BookTag.Formats.ContainsKey)
+                .Select(key => BookTag.Formats[key]).Where(tag => !keys.Contains(tag.Key));
+            return names.Concat(formats.Select(tag => tag.Name)).Distinct().ToArray();
         }
 
         [UseOffsetPaging(IncludeTotalCount = true)]

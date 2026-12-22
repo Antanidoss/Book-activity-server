@@ -45,6 +45,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.PrimitiveCollection<string[]>("Formats")
                         .HasColumnType("text[]");
 
+                    b.PrimitiveCollection<string[]>("GenreKeys")
+                        .HasColumnType("text[]");
+
                     b.PrimitiveCollection<string[]>("Reasons")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -70,6 +73,10 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .HasColumnType("text[]");
 
                     b.HasKey("BookId");
+
+                    b.HasIndex("Formats");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Formats"), "gin");
 
                     b.HasIndex("TagKeys");
 

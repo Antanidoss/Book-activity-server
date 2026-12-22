@@ -8,15 +8,14 @@ public sealed record ReadingStyle(string[] Groups, int[] Scores, string[] Format
 {
     // Persisted positions, independent of the original trait vector. Zero means unknown.
     public static readonly string[] Keys = ["application", "difficulty", "guidance", "illustration", "focus"];
-    public static readonly string[] FormatKeys =
-        ["applied", "beginner", "dialogues", "work", "exercises", "cases", "checklists", "diagrams"];
+    public static readonly string[] FormatKeys = BookTag.Formats.Keys.ToArray();
     public const int MaxFormats = 4;
     public const int MinimumReaders = 3;
 
     public static bool Supports(string[] groups, string key) =>
         Keys.Contains(key) && groups != null && (key == "focus"
             ? groups.Contains("business")
-            : groups.Any(g => g != "fiction" && DnaTrait.Groups.ContainsKey(g)));
+            : groups.Any(g => g != DnaTrait.Fiction && DnaTrait.Groups.ContainsKey(g)));
 
     internal static int[] Consensus(IEnumerable<int[]> votes)
     {
