@@ -73,6 +73,10 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
             return mediator.Send(new SearchBooks(range.From, range.To, sort, search, tag));
         }
 
+        public Task<LibrarySection[]> GetLibraryPicks([Service] ISender mediator, [Service] IServiceProvider services,
+            CancellationToken ct) =>
+            mediator.Send(new GetLibraryPicks(services.GetService<CurrentUser>()?.Id), ct);
+
         public async Task<string[]> GetBookTags([Service] BookActivityContext context, Guid bookId, CancellationToken ct)
         {
             var analysis = await context.CurrentAnalyses().Where(a => a.BookId == bookId)
