@@ -179,7 +179,7 @@ public partial class SessionTests
     }
 
     [Test]
-    public async Task DnaWeightsFinishedBooksTwiceAsMuchForTraitsMatchesAndRecommendations()
+    public async Task DnaWeightsFinishedBooksTwiceAsMuchForTraitsAndMatches()
     {
         await WithApi(async (client, services) =>
         {
@@ -213,8 +213,6 @@ public partial class SessionTests
             Assert.That(profile.Favorites, Is.EqualTo(2));
             Assert.That(profile.Traits.Select(t => t.Key), Is.EqualTo(new[] { "humor", "characters" }));
             Assert.That(profile.Traits.All(t => t.Count == 1 && t.Total == 2), Is.True);
-            Assert.That(profile.Recommendation.Id, Is.EqualTo(next.Id));
-            Assert.That(profile.Recommendation.Match, Is.EqualTo(83));
             var url = $"{DnaUrl}/books/{next.Id}";
             Assert.That((await client.GetFromJsonAsync<BookDna>(url)).Match, Is.EqualTo(83));
             reading.ReadingFraction = 1;
@@ -255,7 +253,7 @@ public partial class SessionTests
             await Add("Роман", true, "characters", "choices", "humor", "style");
             var favorite = await Add("Маркетинг", true, "practice", "methods", "cases");
             var business = await Add("Общение с клиентами", false, "practice", "methods", "cases");
-            var fiction = await Add("Проза", false, "characters", "choices", "humor");
+            await Add("Проза", false, "characters", "choices", "humor");
             var mixed = await Add("Научные методы в бизнесе", false, "research", "depth", "practice", "cases");
             var unknown = await Add("Физика", false, "research", "discoveries", "depth");
             client.DefaultRequestHeaders.Add(ViewerHeader, _currentUser.Id.ToString());
@@ -278,12 +276,11 @@ public partial class SessionTests
             var sections = profile.GetProperty("sections").EnumerateArray()
                 .ToDictionary(section => section.GetProperty("group").GetString());
             Assert.That(sections.Keys, Is.EquivalentTo(new[] { "business", "fiction" }));
-            Assert.That(sections["fiction"].GetProperty("recommendation").GetProperty("id").GetGuid(), Is.EqualTo(fiction.Id));
+            Assert.That(profile.TryGetProperty("recommendation", out _), Is.False);
+            Assert.That(sections.Values.Any(s => s.TryGetProperty("recommendation", out _)), Is.False);
             var section = sections["business"];
             Assert.That(section.GetProperty("traits").Deserialize<ReaderTrait[]>(JsonSerializerOptions.Web)
                 .Select(t => t.Key), Is.EquivalentTo(new[] { "practice", "methods", "cases", "psychology" }));
-            Assert.That(section.GetProperty("recommendation").GetProperty("id").GetGuid(),
-                Is.AnyOf(business.Id, mixed.Id));
             Assert.That(profile.GetProperty("traits").EnumerateArray().Select(t => t.GetProperty("key").GetString()),
                 Is.EquivalentTo(new[] { "characters", "choices", "humor", "style" }));
         });
@@ -452,11 +449,9 @@ public partial class SessionTests
             Assert.That(trait.Total, Is.EqualTo(1));
             Assert.That(trait.Examples.Single().Id, Is.EqualTo(first.Id));
             Assert.That(trait.Examples[0].Grade, Is.EqualTo(5));
-            Assert.That(profile.Recommendation.Id, Is.EqualTo(next.Id));
             var detail = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{next.Id}");
             Assert.That(detail.Match, Is.EqualTo(75));
             Assert.That(detail.SharedTraits, Is.EqualTo(new[] { "characters" }));
-            Assert.That(detail.Match, Is.EqualTo(profile.Recommendation.Match));
             Assert.That(detail.Traits.First().Reason, Is.EqualTo("Сложный герой."));
             Assert.That((await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{first.Id}")).Match, Is.Null);
 
@@ -468,7 +463,7 @@ public partial class SessionTests
             profile = await client.GetFromJsonAsync<ReaderDna>(DnaUrl);
             Assert.That(profile.Traits[0].Count, Is.EqualTo(2));
             Assert.That(profile.Traits[1].Key, Is.EqualTo("style"));
-            Assert.That(profile.Recommendation, Is.Null);
+            Assert.That((await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{next.Id}")).Match, Is.Null);
         });
     }
 }

@@ -5,6 +5,7 @@ using BookActivity.Domain.Models;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace BookActivity.Domain.Test;
 
@@ -182,18 +183,14 @@ public partial class SessionTests
                 new BookOpinion(4, "Started", _currentUser.Id, second.Id));
             await db.SaveChangesAsync();
             await Login(client);
-            var profile = await client.GetFromJsonAsync<ReaderDna>(DnaUrl);
-            Assert.That(profile.Sections, Is.Empty);
-            Assert.That(profile.StyleRecommendation.Id, Is.EqualTo(candidate.Id));
-            Assert.That(profile.StyleRecommendation.Match, Is.EqualTo(67));
+            var profile = await client.GetFromJsonAsync<JsonElement>(DnaUrl);
+            Assert.That(profile.GetProperty("sections").GetArrayLength(), Is.Zero);
+            Assert.That(profile.TryGetProperty("styleRecommendation", out _), Is.False);
             async Task<int?> Match(Book book) =>
                 (await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{book.Id}?adaptive=true")).StyleMatch;
             Assert.That(await Match(candidate), Is.EqualTo(67));
             Assert.That(await Match(partial), Is.Null);
             Assert.That(await Match(second), Is.Zero);
-            db.ActiveBooks.Add(new ActiveBook(candidate.Id, _currentUser.Id));
-            await db.SaveChangesAsync();
-            Assert.That((await client.GetFromJsonAsync<ReaderDna>(DnaUrl)).StyleRecommendation, Is.Null);
         });
     }
 }

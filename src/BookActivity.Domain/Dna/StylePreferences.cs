@@ -32,8 +32,6 @@ internal sealed class StylePreferences
         }
     }
 
-    public bool HasData => _books.Count > 0;
-
     public int? Match(ReadingAxis[] axes)
     {
         if (axes.Length < MinimumShared)
