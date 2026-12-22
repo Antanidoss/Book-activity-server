@@ -158,6 +158,23 @@ public class CatalogImportTests : BaseTest
     }
 
     [Test]
+    public async Task ReportsCollisionWithOriginalNameOfLocalizedAuthor()
+    {
+        await WithServicesAsync(async (_, db) =>
+        {
+            var context = (BookActivityContext)db;
+            var existing = new Author("Джек", "Лондон") { OriginalName = "Jack London" };
+            context.Authors.Add(existing);
+            await context.SaveChangesAsync();
+
+            var error = Assert.ThrowsAsync<InvalidDataException>(
+                () => new CatalogImporter().ImportAsync(context, _directory));
+            Assert.That(error.Message, Does.Contain(existing.Id.ToString()));
+            Assert.That(await context.Authors.CountAsync(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
     public async Task LegacyCollision_ReportsExistingId_WithoutChangingData()
     {
         await WithServicesAsync(async (_, db) =>

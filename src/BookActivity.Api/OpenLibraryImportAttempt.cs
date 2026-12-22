@@ -30,6 +30,8 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
                 await translator.FillAsync(db, page.Books, ct);
             }
 
+            var candidates = (pageNumber == 0 ? updates : []).Concat(page?.Books ?? []);
+            var names = await OpenLibraryAuthorName.LoadAsync(candidates, search, logger, ct);
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             await db.AcquireLockAsync(OpenLibraryLease.LockName, ct);
@@ -50,6 +52,7 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
             }
 
             var exhausted = page != null && await ImportDiscoveryPageAsync(state, page, placeholder, limit, ct);
+            await OpenLibraryAuthorName.ApplyAsync(db, names, ct);
             var cycleCount = state.PendingCount;
             var complete = cycleCount >= limit || exhausted;
             // A resumed manual cycle must not consume the morning's scheduled batch.
