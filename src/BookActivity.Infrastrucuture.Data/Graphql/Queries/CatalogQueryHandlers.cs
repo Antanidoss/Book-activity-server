@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Commands.BookCommands.Validations;
+using BookActivity.Domain.Dna;
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Specifications.BookSpecs;
 using BookActivity.Infrastructure.Data.EF;
@@ -20,6 +21,13 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
     public Task<IQueryable<Book>> Handle(SearchBooks request, CancellationToken cancellationToken)
     {
         var books = context.Books.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(request.Tag))
+        {
+            var key = BookTag.Parse(request.Tag)?.Key;
+            var matching = context.CurrentAnalyses().Where(a => a.TagKeys.Contains(key));
+            books = key == null ? books.Where(_ => false) : books.Where(b => matching.Any(a => a.BookId == b.Id));
+        }
+
         if (request.MinimumRating != BookOpinion.GradeMin || request.MaximumRating != BookOpinion.GradeMax)
         {
             books = books.Where(new BookByRatingRange(request.MinimumRating, request.MaximumRating));

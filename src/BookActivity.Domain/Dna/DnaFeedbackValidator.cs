@@ -12,6 +12,8 @@ internal sealed class DnaFeedbackValidator : AbstractValidator<SaveDnaFeedback>
             input.Liked.All(DnaTrait.Keys.Contains) && input.Liked.Distinct().Count() == input.Liked.Length &&
             input.Pace is null or "slow" or "steady" or "fast" &&
             input.Mood is null or "light" or "sad" or "anxious" or "mixed" &&
-            (input.Liked.Length > 0 || input.Pace != null || input.Mood != null));
+            (input.Ratings == null || input.Ratings.All(r => ReadingStyle.Keys.Contains(r.Key) &&
+                r.Value >= 1 && r.Value <= 5)) &&
+            (input.Liked.Length > 0 || input.Pace != null || input.Mood != null || input.Ratings != null));
     }
 }
