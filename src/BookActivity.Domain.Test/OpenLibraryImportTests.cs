@@ -22,8 +22,16 @@ public class OpenLibraryImportTests : BaseTest
             db.Authors.Add(author);
             await db.SaveChangesAsync();
             db.ChangeTracker.Clear();
-            var otherKey = Document(1, "Дубль") with { AuthorKeys = ["OL2A"], AuthorNames = ["JANE AUSTEN"] };
-            var sameKey = Document(2, "Эмма") with { AuthorKeys = ["OL1A"], AuthorNames = ["Jane Austen"] };
+            var otherKey = Document(1, "Дубль") with
+            {
+                AuthorKeys = ["OL2A"],
+                AuthorNames = ["JANE AUSTEN"]
+            };
+            var sameKey = Document(2, "Эмма") with
+            {
+                AuthorKeys = ["OL1A"],
+                AuthorNames = ["Jane Austen"]
+            };
 
             await OpenLibraryCatalogImporter.ImportPageAsync(
                 db, [otherKey.ToBook(), sameKey.ToBook()], [1], 2, default);

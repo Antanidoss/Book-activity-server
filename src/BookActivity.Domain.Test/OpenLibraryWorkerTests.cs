@@ -4,8 +4,11 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using BookActivity.Api;
 using BookActivity.Common.Test;
+using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Initialization;
+using Hangfire;
+using Hangfire.Storage;
 using HotChocolate;
 using HotChocolate.Execution;
 using Microsoft.AspNetCore.WebUtilities;
@@ -20,6 +23,133 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryWorkerTests : BaseTest
 {
+    [Test]
+    public async Task BackfillReschedulesWithSameCutoffWhenOpenLibraryRequestsADelay()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            db.Authors.Add(new Author("Jane", "Austen")
+            {
+                OpenLibraryAuthorKey = "/authors/OL1A"
+            });
+            await db.SaveChangesAsync();
+            var before = DateTime.UtcNow;
+            var api = new SearchHandler((_, _) => throw new InvalidOperationException(),
+                _ => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                {
+                    Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(2)) }
+                });
+            var connection = Mock.Of<IStorageConnection>();
+            var storage = Mock.Of<JobStorage>(s => s.GetConnection() == connection);
+            var jobs = new Mock<IBackgroundJobClient>();
+            var worker = new AuthorNameBackfill(db, api, new ConfigurationBuilder().Build(), storage,
+                jobs.Object, NullLogger<AuthorNameBackfill>.Instance);
+
+            await worker.ExecuteAsync(before, default);
+
+            jobs.Verify(j => j.Create(It.Is<Hangfire.Common.Job>(job => (DateTime)job.Args[0] == before),
+                It.Is<Hangfire.States.IState>(state =>
+                    ((Hangfire.States.ScheduledState)state).EnqueueAt >= before.AddHours(2))), Times.Once);
+        });
+    }
+
+    [Test]
+    public async Task BackfillChecksTitlesSkipsAmbiguityAndResumesAfterFailureOnlyOnce()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var linked = new Author("Jane", "Austen") { OpenLibraryAuthorKey = "/authors/OL1A" };
+            var edited = new Author("Janet", "Austen") { OpenLibraryAuthorKey = "/authors/OL2A" };
+            var unlinked = new Author("Jack", "London");
+            var ambiguous = new Author("John", "Smith");
+            var changed = new Author("Mark", "Twain");
+            db.Books.Add(new Book("Tom Sawyer", "", [1], [new BookAuthor(changed)]));
+            db.Authors.AddRange(linked, edited, new Author("Иван", "Иванов"));
+            db.Books.Add(new Book("The Sea-Wolf", "", [1], [new BookAuthor(unlinked)]));
+            db.Books.Add(new Book("Stories", "", [1], [new BookAuthor(ambiguous)]));
+            await db.SaveChangesAsync();
+            var before = DateTime.UtcNow;
+            db.Authors.Add(new Author("Later", "Writer") { OpenLibraryAuthorKey = "/authors/OL9A" });
+            await db.SaveChangesAsync();
+
+            var progress = new Dictionary<string, string>();
+            var connection = new Mock<IStorageConnection>();
+            connection.Setup(c => c.GetAllEntriesFromHash("author-names-ru-v1")).Returns(progress);
+            connection.Setup(c => c.SetRangeInHash("author-names-ru-v1",
+                    It.IsAny<IEnumerable<KeyValuePair<string, string>>>()))
+                .Callback<string, IEnumerable<KeyValuePair<string, string>>>((_, entries) =>
+                {
+                    foreach (var entry in entries)
+                    {
+                        progress[entry.Key] = entry.Value;
+                    }
+                });
+            var storage = Mock.Of<JobStorage>(s => s.GetConnection() == connection.Object);
+            var attempts = 0;
+            var api = new SearchHandler((query, _) => query.Contains("Tom Sawyer")
+                ? JsonContentResponse("""
+                    {"start":0,"numFound":1,"docs":[
+                      {"title":"Tom Sawyer","author_key":["OL7A"],"author_name":["Mark Twain"]}]}
+                    """)
+                : query.Contains("The Sea-Wolf")
+                ? JsonContentResponse("""
+                    {"start":0,"numFound":2,"docs":[
+                      {"title":"The Sea-Wolf","author_key":["OL3A"],"author_name":["Jack London"]},
+                      {"title":"Another book","author_key":["OL4A"],"author_name":["Jack London"]}]}
+                    """)
+                : JsonContentResponse("""
+                    {"start":0,"numFound":2,"docs":[
+                      {"title":"Stories","author_key":["OL5A"],"author_name":["John Smith"]},
+                      {"title":"Stories","author_key":["OL6A"],"author_name":["John Smith"]}]}
+                    """),
+                query =>
+                {
+                    Assert.That(query, Does.Not.Contain("OL9A").And.Not.Contain("OL5A").And.Not.Contain("OL6A"));
+                    if (attempts == 1)
+                    {
+                        db.Books.Where(b => b.Title == "Tom Sawyer").ExecuteUpdate(s => s.SetProperty(
+                            b => b.Title, "A different book"));
+                    }
+
+                    return JsonContentResponse("""
+                        [{"key":"/authors/OL1A","name":"Jane Austen","remote_ids":{"wikidata":"Q1"}},
+                         {"key":"/authors/OL2A","name":"Jane Austen","remote_ids":{"wikidata":"Q2"}},
+                         {"key":"/authors/OL3A","name":"Jack London","remote_ids":{"wikidata":"Q3"}},
+                         {"key":"/authors/OL7A","name":"Mark Twain","remote_ids":{"wikidata":"Q7"}}]
+                        """);
+                },
+                wikidata: _ => ++attempts == 1 ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                    : JsonContentResponse("""
+                        {"entities":{"Q1":{"labels":{"ru":{"value":"Джейн Остин"}}},
+                                     "Q2":{"labels":{"ru":{"value":"Другая Остин"}}},
+                                     "Q3":{"labels":{"ru":{"value":"Джек Лондон"}}},
+                                     "Q7":{"labels":{"ru":{"value":"Марк Твен"}}}}}
+                        """));
+            var worker = new AuthorNameBackfill(db, api, new ConfigurationBuilder().Build(), storage,
+                Mock.Of<IBackgroundJobClient>(),
+                NullLogger<AuthorNameBackfill>.Instance);
+
+            Assert.ThrowsAsync<HttpRequestException>(() => worker.ExecuteAsync(before, default));
+            Assert.That(progress.ContainsKey("cursor"), Is.False);
+            await worker.ExecuteAsync(before, default);
+            await worker.ExecuteAsync(before, default);
+
+            Assert.That(attempts, Is.EqualTo(2));
+            Assert.That(api.Requests, Is.EqualTo(6));
+            db.ChangeTracker.Clear();
+            Assert.That(await db.Authors.Where(a => a.Id == linked.Id).Select(a => a.Surname).SingleAsync(),
+                Is.EqualTo("Остин"));
+            Assert.That(await db.Authors.CountAsync(a => a.OriginalName != null), Is.EqualTo(2));
+            var saved = await db.Books.Where(b => b.Title == "The Sea-Wolf")
+                .SelectMany(b => b.BookAuthors).Select(a => a.Author).SingleAsync();
+            Assert.That(saved.Id, Is.EqualTo(unlinked.Id));
+            Assert.That(saved.Surname, Is.EqualTo("Лондон"));
+            Assert.That(saved.OriginalName, Is.EqualTo("Jack London"));
+        });
+    }
+
     [Test]
     public async Task UsesRussianLabelsByAuthorKeyForNewAndExistingBooksAndKeepsOriginalSearch()
     {
@@ -88,7 +218,7 @@ public class OpenLibraryWorkerTests : BaseTest
     {
         await WithServicesAsync(async (services, db) =>
         {
-            db.Authors.Add(new BookActivity.Domain.Models.Author("Джейн", "Остин"));
+            db.Authors.Add(new Author("Джейн", "Остин"));
             await db.SaveChangesAsync();
             var ids = Enumerable.Range(1, 51);
             var document = OpenLibraryImportTests.Document(1, "Сборник") with
@@ -147,7 +277,10 @@ public class OpenLibraryWorkerTests : BaseTest
     }
 
     private static HttpResponseMessage JsonContentResponse(string json) =>
-        new(HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+        new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+        };
 
     [Test]
     public async Task DailyImportAlsoBackfillsMissingDescriptionsOutsideTheRegularRefreshBatch()
@@ -780,6 +913,12 @@ public class OpenLibraryWorkerTests : BaseTest
 
             Assert.That(uri.AbsolutePath, Is.EqualTo("/search.json"));
             var query = QueryHelpers.ParseQuery(uri.Query);
+            if (query["q"].ToString().StartsWith("author:"))
+            {
+                Interlocked.Increment(ref requests);
+                return Task.FromResult(respond(query["q"].ToString(), 0));
+            }
+
             Assert.That(query["fields"].ToString().Split(','), Does.Contain("subject"));
             Assert.That(query["fields"].ToString().Split(','), Does.Contain("editions.isbn"));
             Assert.That(query["q"].ToString(), Does.Contain("language:rus"));

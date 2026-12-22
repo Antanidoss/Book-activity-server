@@ -44,7 +44,7 @@ internal sealed record OpenLibraryAuthorName(string Original, string FirstName, 
         return result;
     }
 
-    private static OpenLibraryAuthorName Parse(string original, string name)
+    internal static OpenLibraryAuthorName Parse(string original, string name)
     {
         if (name.Length > 2 * Author.MaxNameLength + 2 || !Regex.IsMatch(name, @"\A[А-Яа-яЁё .,’'‑\-\u00a0]+\z"))
         {
@@ -67,7 +67,8 @@ internal sealed record OpenLibraryAuthorName(string Original, string FirstName, 
     }
 
     public static async Task ApplyAsync(BookActivityContext db,
-        Dictionary<string, OpenLibraryAuthorName> names, CancellationToken ct)
+        Dictionary<string, OpenLibraryAuthorName> names, CancellationToken ct,
+        Dictionary<Guid, string> targets = null)
     {
         if (names.Count == 0)
         {
@@ -75,15 +76,33 @@ internal sealed record OpenLibraryAuthorName(string Original, string FirstName, 
         }
 
         var keys = names.Keys.ToArray();
+        var ids = targets?.Keys.ToArray() ?? [];
         var surnames = names.Values.Select(n => n.Surname.ToLower()).Distinct().ToArray();
-        await db.Authors.Where(a => keys.Contains(a.OpenLibraryAuthorKey) || surnames.Contains(a.Surname.ToLower()))
-            .LoadAsync(ct);
+        await db.Authors.Where(a => keys.Contains(a.OpenLibraryAuthorKey) || ids.Contains(a.Id) ||
+            surnames.Contains(a.Surname.ToLower())).LoadAsync(ct);
+        var linked = db.Authors.Local.Select(a => a.OpenLibraryAuthorKey).ToHashSet();
         var taken = db.Authors.Local.Select(a => a.FirstName + " " + a.Surname)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var author in db.Authors.Local)
         {
-            if (author.OpenLibraryAuthorKey != null && author.OriginalName == null &&
-                names.TryGetValue(author.OpenLibraryAuthorKey, out var name) &&
+            var key = author.OpenLibraryAuthorKey;
+            if (targets != null)
+            {
+                if (!targets.TryGetValue(author.Id, out var target) ||
+                    (key == null ? linked.Contains(target) : key != target))
+                {
+                    continue;
+                }
+
+                key = target;
+            }
+
+            if (key == null)
+            {
+                continue;
+            }
+
+            if (author.OriginalName == null && names.TryGetValue(key, out var name) &&
                 author.FirstName + " " + author.Surname == name.Original &&
                 taken.Add(name.FirstName + " " + name.Surname))
             {

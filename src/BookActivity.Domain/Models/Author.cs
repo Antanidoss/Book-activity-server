@@ -21,7 +21,10 @@ namespace BookActivity.Domain.Models
             get; set;
         }
 
-        public string OriginalName { get; set; }
+        public string OriginalName
+        {
+            get; set;
+        }
 
         public ICollection<BookAuthor> BookAuthors
         {

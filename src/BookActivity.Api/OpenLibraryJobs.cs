@@ -16,6 +16,7 @@ internal static class OpenLibraryJobs
         services.AddAntiforgery();
         services.AddHttpContextAccessor();
         services.AddSingleton<OpenLibraryWorker>();
+        services.AddScoped<AuthorNameBackfill>();
         services.AddHangfire((provider, options) => options
             .UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(configuration.GetPostgresSqlConnectionString()),
                 new PostgreSqlStorageOptions { PrepareSchemaIfNecessary = false })
@@ -61,9 +62,10 @@ internal static class OpenLibraryJobs
         jobs.AddOrUpdate<OpenLibraryWorker>(JobId, worker => worker.ExecuteAsync(null, CancellationToken.None),
             Cron.Daily(ImportHourUtc));
 
+        var client = app.ApplicationServices.GetRequiredService<IBackgroundJobClient>();
+        AuthorNameBackfill.ScheduleOnce(app.ApplicationServices.GetRequiredService<JobStorage>(), client);
         if (environment.IsDevelopment())
         {
-            var client = app.ApplicationServices.GetRequiredService<IBackgroundJobClient>();
             client.Enqueue<OpenLibraryWorker>(worker => worker.ExecuteAsync(null, CancellationToken.None));
         }
     }
