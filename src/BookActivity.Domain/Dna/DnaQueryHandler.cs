@@ -20,12 +20,14 @@ internal sealed class DnaQueryHandler(IDbContext db) :
         var completed = await db.Finished(user).CountAsync(ct);
         var favorites = await Favorites(user, ct);
         var inProgress = favorites.Count(f => f.InProgress);
-        var topics = favorites.SelectMany(f => (f.TagKeys ?? []).Select(key => new { Key = key, f.Weight }))
+        var topics = favorites.SelectMany(f => (f.TagKeys ?? [])
+                .Where(key => BookTag.IsVisible(key) && BookTag.FormatKey(key) == null)
+                .Select(key => new { Key = key, f.Weight }))
             .GroupBy(t => t.Key).OrderByDescending(group => group.Sum(t => t.Weight))
             .ThenBy(group => group.Key, StringComparer.Ordinal).Take(BookTag.Limit).Select(group => group.Key).ToArray();
         var interests = await db.TagNamesAsync(topics, ct);
         var weights = Weights(favorites);
-        var traits = Enumerable.Range(0, weights.Length).Where(i => weights[i] > 0)
+        var traits = DnaTrait.Indices[DnaTrait.Fiction].Where(i => weights[i] > 0)
             .Select(i => new
             {
                 Index = i,
@@ -34,8 +36,10 @@ internal sealed class DnaQueryHandler(IDbContext db) :
                 Examples = favorites.Where(f => f.Score(i) >= Strong).Take(2).Select(f => f.Id).ToArray()
             })
             .OrderByDescending(t => weights[t.Index]).ThenBy(t => t.Total).ToArray();
-        var groups = traits.GroupBy(t => DnaTrait.GroupOf(t.Index)).ToArray();
-        var ids = traits.SelectMany(t => t.Examples).ToHashSet();
+        var nonfiction = favorites.Where(f => f.StyleGroups?.Any(g => g != DnaTrait.Fiction) == true).ToArray();
+        var consensus = await db.ConsensusAsync(nonfiction.Select(f => f.Id).ToArray(), ct);
+        var axes = new StylePreferences(nonfiction, consensus).Profile().ToArray();
+        var ids = traits.SelectMany(t => t.Examples).Concat(axes.SelectMany(a => a.Examples)).ToHashSet();
         if (ids.Count == 0)
         {
             return new ReaderDna(completed, favorites.Length, inProgress, [], interests);
@@ -53,13 +57,21 @@ internal sealed class DnaQueryHandler(IDbContext db) :
         var cards = books.ToDictionary(b => b.Id, b => new DnaBook(b.Id, b.Title, string.Join(", ", b.Authors),
             b.ImageData == null ? null : Convert.ToBase64String(b.ImageData), b.OpenLibraryCoverId,
             favorites.FirstOrDefault(f => f.Id == b.Id)?.Grade));
-        var sections = groups.Select(group =>
+        DnaBook[] Examples(Guid[] examples) => examples.Where(cards.ContainsKey).Select(id => cards[id]).ToArray();
+        var sections = new List<ReaderDnaSection>();
+        if (traits.Length > 0)
         {
-            var sectionTraits = group.Select(t => new ReaderTrait(DnaTrait.Keys[t.Index], t.Count, t.Total,
-                t.Examples.Where(cards.ContainsKey).Select(id => cards[id]).ToArray())).ToArray();
-            return new ReaderDnaSection(group.Key, sectionTraits);
-        }).ToArray();
-        return new ReaderDna(completed, favorites.Length, inProgress, sections, interests);
+            sections.Add(new ReaderDnaSection(DnaTrait.Fiction, traits.Select(t =>
+                new ReaderTrait(DnaTrait.Keys[t.Index], t.Count, t.Total, Examples(t.Examples))).ToArray(), []));
+        }
+
+        foreach (var group in axes.GroupBy(a => a.Group))
+        {
+            sections.Add(new ReaderDnaSection(group.Key, [], group.Select(a =>
+                new ReaderAxis(a.Key, a.Score, a.Total, Examples(a.Examples))).ToArray()));
+        }
+
+        return new ReaderDna(completed, favorites.Length, inProgress, sections.ToArray(), interests);
     }
 
     public async Task<BookDna> Handle(GetBookDna request, CancellationToken ct)
@@ -80,7 +92,7 @@ internal sealed class DnaQueryHandler(IDbContext db) :
             .SingleOrDefaultAsync(i => i.ActiveBookId == book.FinishedId, ct);
         var traits = book.Analysis?.Traits() ?? [];
         var groups = book.Analysis?.StyleGroups ?? (traits.Length == 0 ? [] : DnaTrait.GroupsFor(book.Analysis.Scores));
-        var nonfiction = groups.Any(g => g != "fiction");
+        var nonfiction = groups.Any(g => g != DnaTrait.Fiction);
         var favorites = traits.Length > 0 || nonfiction
             ? (await Favorites(request.UserId, ct)).Where(f => f.Id != request.BookId).ToArray()
             : [];

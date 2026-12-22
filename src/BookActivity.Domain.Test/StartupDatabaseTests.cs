@@ -92,7 +92,8 @@ public class StartupDatabaseTests
             await using var restricted = new NpgsqlConnection(runtime.ConnectionString);
             await restricted.OpenAsync();
             await using (var dna = new NpgsqlCommand("""
-                SELECT "BookId", "TagKeys", "StyleGroups", "StyleScores", "Formats" FROM book_analyses LIMIT 0;
+                SELECT "BookId", "TagKeys", "GenreKeys", "StyleGroups", "StyleScores", "Formats"
+                FROM book_analyses LIMIT 0;
                 INSERT INTO book_tags ("Key", "Name") VALUES ('test', 'Test');
                 SELECT "Name" FROM book_tags LIMIT 0;
                 SELECT "ActiveBookId", "StyleRatings" FROM book_impressions LIMIT 0;

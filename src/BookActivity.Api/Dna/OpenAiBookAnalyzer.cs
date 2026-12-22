@@ -19,6 +19,9 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
     private const string Axes = "axes";
     private const string Formats = "formats";
     private const string Name = "name";
+    private const string Kind = "kind";
+    private const string Topic = "topic";
+    private const string Genre = "genre";
     private const string Evidence = "evidence";
     private const int MinEvidenceLength = 8;
     private const int MaxEvidenceLength = 160;
@@ -66,18 +69,19 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         4 — ближе к правому, 5 — правый полюс. Если оценка неизвестна, пропусти ось, никогда не ставь 3.
         Для difficulty обязательно прямое указание на требуемые знания, подготовку, сложность
         или доступность изложения. Сложная тема сама по себе ничего не говорит о сложности чтения.
-        В formats выбери до четырёх наиболее характерных форматов: applied — Прикладная,
-        beginner — Для начинающих, dialogues — Примеры диалогов, work — Для работы,
+        В formats выбери до четырёх наиболее характерных форматов: dialogues — Примеры диалогов, work — Для работы,
         exercises — Упражнения, cases — Кейсы, checklists — Чек-листы, diagrams — Схемы.
 
         Независимо от groups и traits, даже если они пусты, в tags верни от 0 до 7 разных публичных тегов
         по основным темам и жанрам книги. Для каждого в evidence приведи дословный непрерывный фрагмент
         description длиной 8–160 символов, прямо подтверждающий тег. Если таких тегов нет, верни пустой массив.
+        В kind укажи topic для темы (о чём книга) или genre для жанра (например, Хоррор).
         В name пиши короткий общепринятый термин по-русски, технические термины допустимы по-английски.
-        Для одинаковых тем используй одинаковые названия, например Маркетинг, Интервью с клиентами, Стартапы,
-        Хоррор, Программирование. Добавляй и другие темы, если они подтверждены. Не дублируй категории
-        и черты ДНК, не давай несколько синонимов одной темы. Исключи спойлеры, имена авторов, названия книг,
-        сведения об издании и случайные упоминания.
+        Для одинаковых тем и жанров используй одинаковые названия. Вместе с узкими темами добавь более широкую
+        основную тему, если она уместна и прямо подтверждена в description. Например, к «Интервью с клиентами»
+        добавь «Маркетинг», только если аннотация подтверждает и маркетинг. Не додумывай связи между темами.
+        Не дублируй категории книги, черты ДНК, шкалы и форматы подачи. Не давай несколько синонимов одной метки.
+        Исключи спойлеры, имена авторов, названия книг, сведения об издании и случайные упоминания.
         """;
 
     private static readonly JsonSerializerOptions InputOptions = new()
@@ -154,7 +158,7 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
                     {
                         type = "object",
                         additionalProperties = false,
-                        required = new[] { Name, Evidence },
+                        required = new[] { Name, Kind, Evidence },
                         properties = new
                         {
                             name = new
@@ -162,6 +166,11 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
                                 type = "string",
                                 minLength = 1,
                                 maxLength = BookTag.MaxLength
+                            },
+                            kind = new
+                            {
+                                type = "string",
+                                @enum = new[] { Topic, Genre }
                             },
                             evidence = EvidenceSchema
                         }
@@ -212,7 +221,7 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         }
     };
 
-    public async Task<(DnaTrait[] Traits, string[] Tags, ReadingStyle Style)> AnalyzeAsync(
+    public async Task<(DnaTrait[] Traits, string[] Tags, ReadingStyle Style, string[] Genres)> AnalyzeAsync(
         string title, string[] authors, string description, string[] categories, CancellationToken ct)
     {
         var key = configuration["OpenAI:ApiKey"]?.Trim();
@@ -267,7 +276,7 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         }
     }
 
-    private static (DnaTrait[] Traits, string[] Tags, ReadingStyle Style) ParseResponse(
+    private static (DnaTrait[] Traits, string[] Tags, ReadingStyle Style, string[] Genres) ParseResponse(
         JsonElement response, string description)
     {
         if (response.GetProperty(Status).GetString() != Completed ||
@@ -327,12 +336,14 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         }
 
         var names = new List<string>();
+        var genres = new List<string>();
         foreach (var tag in tags.EnumerateArray())
         {
             var name = tag.GetProperty(Name).GetString()?.Trim();
+            var kind = tag.GetProperty(Kind).GetString();
             var evidence = tag.GetProperty(Evidence).GetString();
-            if (tag.GetPropertyCount() != 2 || name is not { Length: > 0 and <= BookTag.MaxLength } ||
-                evidence == null)
+            if (tag.GetPropertyCount() != 3 || name is not { Length: > 0 and <= BookTag.MaxLength } ||
+                kind is not (Topic or Genre) || evidence == null)
             {
                 throw new InvalidDataException("Invalid book tag.");
             }
@@ -340,10 +351,15 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
             if (HasEvidence(description, evidence))
             {
                 names.Add(name);
+                if (kind == Genre)
+                {
+                    genres.Add(name);
+                }
             }
         }
 
-        return (known.Count >= 3 ? known.ToArray() : [], names.ToArray(), ParseStyle(result, groups, description));
+        return (known.Count >= 3 ? known.ToArray() : [], names.ToArray(),
+            ParseStyle(result, groups, description), genres.ToArray());
     }
 
     private static ReadingStyle ParseStyle(JsonElement result, string[] groups, string description)
@@ -375,7 +391,7 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         }
 
         seen.Clear();
-        var nonfiction = groups.Any(group => group != "fiction");
+        var nonfiction = groups.Any(group => group != DnaTrait.Fiction);
         var supported = new List<string>();
         foreach (var format in formats.EnumerateArray())
         {

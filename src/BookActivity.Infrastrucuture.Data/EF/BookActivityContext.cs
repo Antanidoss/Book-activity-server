@@ -286,6 +286,7 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<BookAnalysis>().Property(a => a.Reasons).IsRequired();
             builder.Entity<BookAnalysis>().Property(a => a.RetryAfter).IsConcurrencyToken();
             builder.Entity<BookAnalysis>().HasIndex(a => a.TagKeys).HasMethod("gin");
+            builder.Entity<BookAnalysis>().HasIndex(a => a.Formats).HasMethod("gin");
             builder.Entity<BookTag>().HasKey(t => t.Key);
             builder.Entity<BookTag>().Property(t => t.Key).HasMaxLength(BookTag.MaxLength);
             builder.Entity<BookTag>().Property(t => t.Name).HasMaxLength(BookTag.MaxLength).IsRequired();

@@ -6,10 +6,12 @@ namespace BookActivity.Domain.Dna;
 
 public sealed record DnaTrait(string Key, int Score, string Reason)
 {
+    public const string Fiction = "fiction";
+
     // Persisted positions are append-only. A wider vector also queues older analyses for refresh.
     public static readonly IReadOnlyDictionary<string, string[]> Groups = new Dictionary<string, string[]>
     {
-        ["fiction"] = ["characters", "emotion", "choices", "tension", "history", "humor", "atmosphere", "style"],
+        [Fiction] = ["characters", "emotion", "choices", "tension", "history", "humor", "atmosphere", "style"],
         ["business"] = ["practice", "cases", "methods", "strategy", "psychology", "steps"],
         ["science"] = ["depth", "clarity", "research", "discoveries", "evidence"],
         ["biography"] = ["journey", "personality", "turningPoints", "era"],
@@ -21,8 +23,6 @@ public sealed record DnaTrait(string Key, int Score, string Reason)
 
     internal static readonly IReadOnlyDictionary<string, int[]> Indices = Groups.ToDictionary(
         group => group.Key, group => group.Value.Select(key => Array.IndexOf(Keys, key)).ToArray());
-
-    internal static string GroupOf(int index) => Indices.First(group => group.Value.Contains(index)).Key;
 
     internal static string[] GroupsFor(int[] scores) => Indices
         .Where(group => group.Value.Any(i => scores[i] > 0)).Select(group => group.Key).ToArray();

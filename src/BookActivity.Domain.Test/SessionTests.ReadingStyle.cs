@@ -184,13 +184,68 @@ public partial class SessionTests
             await db.SaveChangesAsync();
             await Login(client);
             var profile = await client.GetFromJsonAsync<JsonElement>(DnaUrl);
-            Assert.That(profile.GetProperty("sections").GetArrayLength(), Is.Zero);
+            var sections = profile.GetProperty("sections").Deserialize<ReaderDnaSection[]>(JsonSerializerOptions.Web);
+            Assert.That(sections.Select(s => s.Group), Is.EquivalentTo(new[] { "business", "science" }));
+            Assert.That(sections.Single(s => s.Group == "business").Axes.Select(a => a.Score),
+                Is.EqualTo(new[] { 5, 5, 5 }));
+            Assert.That(sections.Single(s => s.Group == "science").Axes.Select(a => a.Score),
+                Is.EqualTo(new[] { 1, 1 }));
             Assert.That(profile.TryGetProperty("styleRecommendation", out _), Is.False);
             async Task<int?> Match(Book book) =>
                 (await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{book.Id}?adaptive=true")).StyleMatch;
             Assert.That(await Match(candidate), Is.EqualTo(67));
             Assert.That(await Match(partial), Is.Null);
             Assert.That(await Match(second), Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task ReadingStyleProfileWeightsEachKnownAxisWithinItsGroupAndPrefersPersonalVotes()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var mixed = await DbDataCreator.CreateBookAsync(db, "Mixed", authorIds: [], categoryIds: []);
+            var analysis = new BookAnalysis { BookId = mixed.Id };
+            analysis.Complete(mixed.TimeOfUpdate, [], [],
+                new ReadingStyle(["business", "science"], [3, 1, 0, 0, 4], []));
+            db.BookAnalyses.Add(analysis);
+            var started = await StyleBook(db, "Single", "business", [1, 0, 0, 0, 0]);
+            db.ActiveBooks.Add(new ActiveBook(started.Id, _currentUser.Id) { ReadingFraction = 0.2 });
+            db.BookOpinions.AddRange(new BookOpinion(4, "Read", _currentUser.Id, mixed.Id),
+                new BookOpinion(5, "Started", _currentUser.Id, started.Id));
+            for (var i = 0; i < 4; i++)
+            {
+                var userId = _currentUser.Id;
+                if (i > 0)
+                {
+                    var user = new AppUser($"Reader{i}", $"reader{i}@example.org");
+                    db.Users.Add(user);
+                    userId = user.Id;
+                }
+
+                var copy = new ActiveBook(mixed.Id, userId) { ReadingFraction = 1 };
+                db.ActiveBooks.Add(copy);
+                db.BookImpressions.Add(new BookImpression
+                {
+                    ActiveBookId = copy.Id,
+                    Liked = [],
+                    StyleRatings = i == 0 ? [5, 0, 0, 0, 0] : [1, 2, 0, 0, 0]
+                });
+            }
+
+            await db.SaveChangesAsync();
+            await Login(client);
+            var profile = await client.GetFromJsonAsync<ReaderDna>(DnaUrl);
+            var business = profile.Sections.Single(s => s.Group == "business").Axes;
+            Assert.That(business.Select(a => a.Key), Is.EqualTo(new[] { "application", "difficulty", "focus" }));
+            Assert.That(business.Select(a => a.Score), Is.EqualTo(new[] { 4, 2, 4 }));
+            Assert.That(business.Select(a => a.Total), Is.EqualTo(new[] { 2, 1, 1 }));
+            Assert.That(business[0].Examples.Select(e => e.Title), Is.EqualTo(new[] { "Mixed", "Single" }));
+            Assert.That(business[1].Examples.Single().Title, Is.EqualTo("Mixed"));
+            var science = profile.Sections.Single(s => s.Group == "science").Axes;
+            Assert.That(science.Select(a => a.Score), Is.EqualTo(new[] { 5, 2 }));
         });
     }
 }

@@ -27,9 +27,9 @@ public sealed class DnaAnalysisTests : BaseTest
             formats = Array.Empty<object>(),
             tags = new[]
             {
-                new { name = "Ужасы", evidence },
-                new { name = "Horror", evidence },
-                new { name = topic, evidence }
+                new { name = "Ужасы", kind = "genre", evidence },
+                new { name = "Horror", kind = "genre", evidence },
+                new { name = topic, kind = "topic", evidence }
             }
         });
 
@@ -51,6 +51,7 @@ public sealed class DnaAnalysisTests : BaseTest
             Assert.That(current.Traits().Single().Key, Is.EqualTo("tension"));
             Assert.That(current.StyleGroups, Is.EqualTo(new[] { "fiction" }));
             Assert.That(current.TagKeys, Has.Length.EqualTo(2));
+            Assert.That(current.GenreKeys, Is.EqualTo(new[] { "хоррор" }));
             await DbDataCreator.CreateBookAsync(db, "Second", evidence, [], []);
             using var again = OpenAiBookAnalyzerTests.Client(OpenAiBookAnalyzerTests.Reply(
                 ReplyWithTopic("ГОРОДСКИЕ   ЛЕГЕНДЫ")));
@@ -61,6 +62,7 @@ public sealed class DnaAnalysisTests : BaseTest
             var other = await db.CurrentAnalyses().SingleAsync(a => a.BookId != book.Id);
             Assert.That(other.Traits(), Is.Empty);
             Assert.That(other.TagKeys, Is.EqualTo(current.TagKeys));
+            Assert.That(other.GenreKeys, Is.EqualTo(current.GenreKeys));
         });
     }
 
@@ -111,10 +113,10 @@ public sealed class DnaAnalysisTests : BaseTest
         await WithServicesAsync(async (_, db) =>
         {
             var book = await DbDataCreator.CreateBookAsync(db);
-            var tag = BookTag.Parse("Маркетинг");
+            var tag = BookTag.Parse("Хоррор");
             db.BookTags.Add(tag);
             var analysis = new BookAnalysis { BookId = book.Id };
-            analysis.Complete(book.TimeOfUpdate, [], [tag.Key]);
+            analysis.Complete(book.TimeOfUpdate, [], [tag.Key], genreKeys: [tag.Key]);
             db.BookAnalyses.Add(analysis);
             await db.SaveChangesAsync();
 
@@ -124,7 +126,9 @@ public sealed class DnaAnalysisTests : BaseTest
                 UPDATE book_analyses SET "SourceUpdatedAt" = now() WHERE "BookId" = {book.Id}
                 """);
             db.ClearChangeTracker();
-            Assert.That((await db.CurrentAnalyses().SingleAsync()).TagKeys, Is.Null);
+            var current = await db.CurrentAnalyses().SingleAsync();
+            Assert.That(current.TagKeys, Is.Null);
+            Assert.That(current.GenreKeys, Is.Null);
         });
     }
 

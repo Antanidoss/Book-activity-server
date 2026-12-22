@@ -34,6 +34,12 @@ public sealed class BookAnalysis
         get; private set;
     }
 
+    // Subset of TagKeys. Null means the older analysis did not distinguish genres from topics.
+    public string[] GenreKeys
+    {
+        get; private set;
+    }
+
     public string[] StyleGroups
     {
         get; private set;
@@ -47,15 +53,23 @@ public sealed class BookAnalysis
         get; private set;
     }
 
-    public void Complete(DateTime sourceUpdatedAt, DnaTrait[] traits, string[] tagKeys = null, ReadingStyle style = null)
+    public void Complete(DateTime sourceUpdatedAt, DnaTrait[] traits, string[] tagKeys = null,
+        ReadingStyle style = null, string[] genreKeys = null)
     {
         StyleGroups = style?.Groups;
         StyleScores = style?.Scores;
         Formats = style?.Formats;
         RetryAfter = null;
-        if (SourceUpdatedAt != null && Scores.Length == DnaTrait.Keys.Length && Reasons.Length == DnaTrait.Keys.Length)
+        var current = SourceUpdatedAt != null && Scores.Length == DnaTrait.Keys.Length &&
+            Reasons.Length == DnaTrait.Keys.Length;
+        if (!current || TagKeys == null)
         {
-            tagKeys = TagKeys ?? tagKeys;
+            TagKeys = tagKeys;
+            GenreKeys = genreKeys;
+        }
+
+        if (current)
+        {
             var previous = DnaTrait.GroupsFor(Scores);
             if (StyleGroups is { Length: 0 })
             {
@@ -65,12 +79,10 @@ public sealed class BookAnalysis
             // Keep existing traits only if they belong to the new classification.
             if (StyleGroups == null || (previous.Length > 0 && previous.All(StyleGroups.Contains)))
             {
-                TagKeys = tagKeys;
                 return;
             }
         }
 
-        TagKeys = tagKeys;
         var byKey = traits.ToDictionary(t => t.Key);
         Scores = DnaTrait.Keys.Select(key => byKey.GetValueOrDefault(key)?.Score ?? 0).ToArray();
         Reasons = DnaTrait.Keys.Select(key => byKey.GetValueOrDefault(key)?.Reason ?? "").ToArray();

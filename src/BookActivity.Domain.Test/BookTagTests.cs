@@ -26,6 +26,8 @@ public class BookTagTests
     [TestCase("Промо\nтекст")]
     [TestCase("<script>")]
     [TestCase("0123456")]
+    [TestCase("Прикладная")]
+    [TestCase(" для  НАЧИНАЮЩИХ ")]
     [TestCase("Длинная строка из описания книги вместо короткого названия метки")]
     public void SkipsInvalidLabels(string value)
     {
