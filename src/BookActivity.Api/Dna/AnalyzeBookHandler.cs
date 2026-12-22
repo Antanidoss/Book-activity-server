@@ -25,7 +25,7 @@ public sealed class AnalyzeBookHandler(IDbContext db, OpenAiBookAnalyzer analyze
                 b.Description != OpenLibraryCatalogImporter.MissingDescription &&
                 b.Description != OpenLibraryCatalogImporter.LegacyMissingDescription &&
                 b.Description.Trim() != "" &&
-                !db.CurrentAnalyses().Any(a => a.BookId == b.Id) &&
+                !db.CurrentAnalyses().Any(a => a.BookId == b.Id && a.TagKeys != null && a.StyleScores != null) &&
                 !db.BookAnalyses.Any(a => a.BookId == b.Id && a.RetryAfter > now))
             .OrderByDescending(b => b.BookOpinions.Any(o => o.Grade >= 4))
             .ThenByDescending(b => b.ActiveBooks.Any())
@@ -63,9 +63,23 @@ public sealed class AnalyzeBookHandler(IDbContext db, OpenAiBookAnalyzer analyze
             Authors = b.BookAuthors.Select(a => (a.Author.FirstName + " " + a.Author.Surname).Trim()).ToArray(),
             Categories = b.BookCategories.Select(c => c.Category.Title).ToArray()
         }).SingleAsync(ct);
-        var traits = await analyzer.AnalyzeAsync(book.Title, book.Authors, book.Description, book.Categories, ct);
-        analysis.Complete(book.TimeOfUpdate, traits);
+        var (traits, names, style) = await analyzer.AnalyzeAsync(
+            book.Title, book.Authors, book.Description, book.Categories, ct);
+        var tags = names.Select(BookTag.Parse).Where(t => t != null).DistinctBy(t => t.Key).ToArray();
+        var keys = tags.Select(t => t.Key).ToArray();
+
+        await using var save = await db.Database.BeginTransactionAsync(ct);
+        if (keys.Length > 0)
+        {
+            // Concurrent workers can discover the same topic on different books.
+            await db.AcquireLockAsync("dna:tags", ct);
+            var known = await db.BookTags.Where(t => keys.Contains(t.Key)).Select(t => t.Key).ToArrayAsync(ct);
+            db.BookTags.AddRange(tags.Where(t => !known.Contains(t.Key)));
+        }
+
+        analysis.Complete(book.TimeOfUpdate, traits, keys, style);
         await db.SaveChangesAsync(ct);
+        await save.CommitAsync(ct);
         return true;
     }
 }

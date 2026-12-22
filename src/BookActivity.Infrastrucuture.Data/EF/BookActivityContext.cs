@@ -27,6 +27,7 @@ namespace BookActivity.Infrastructure.Data.EF
         }
 
         public DbSet<BookAnalysis> BookAnalyses => Set<BookAnalysis>();
+        public DbSet<BookTag> BookTags => Set<BookTag>();
         public DbSet<BookImpression> BookImpressions => Set<BookImpression>();
         public DbSet<DnaUsage> DnaUsage => Set<DnaUsage>();
 
@@ -284,6 +285,10 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<BookAnalysis>().Property(a => a.Scores).IsRequired();
             builder.Entity<BookAnalysis>().Property(a => a.Reasons).IsRequired();
             builder.Entity<BookAnalysis>().Property(a => a.RetryAfter).IsConcurrencyToken();
+            builder.Entity<BookAnalysis>().HasIndex(a => a.TagKeys).HasMethod("gin");
+            builder.Entity<BookTag>().HasKey(t => t.Key);
+            builder.Entity<BookTag>().Property(t => t.Key).HasMaxLength(BookTag.MaxLength);
+            builder.Entity<BookTag>().Property(t => t.Name).HasMaxLength(BookTag.MaxLength).IsRequired();
             builder.Entity<BookImpression>().HasKey(i => i.ActiveBookId);
             builder.Entity<BookImpression>().HasOne<ActiveBook>().WithOne()
                 .HasForeignKey<BookImpression>(i => i.ActiveBookId).OnDelete(DeleteBehavior.Cascade);

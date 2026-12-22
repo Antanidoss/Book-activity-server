@@ -3,7 +3,7 @@ GRANT USAGE ON SCHEMA public TO book_activity_api;
 GRANT SELECT ON public."__EFMigrationsHistory", public.achievement_activity,
     public.role_claims, public.user_claims TO book_activity_api;
 GRANT SELECT, INSERT ON public.data_protection_keys, public.goal_completions, public.roles, public.user_roles,
-    public.user_logins TO book_activity_api;
+    public.user_logins, public.book_tags TO book_activity_api;
 GRANT SELECT, INSERT, UPDATE ON public.users, public.book_analyses,
     public.book_impressions, public.dna_usage TO book_activity_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON

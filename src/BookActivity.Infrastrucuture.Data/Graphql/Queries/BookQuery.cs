@@ -1,5 +1,6 @@
 using BookActivity.Domain.Commands.Feed;
 using BookActivity.Domain.Commands.Shelves;
+using BookActivity.Domain.Dna;
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Specifications.BookSpecs;
 using BookActivity.Infrastructure.Data.EF;
@@ -58,7 +59,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         public Task<IQueryable<Book>> GetBooks(
             [Service] ISender mediator, int averageRatingFrom = BookOpinion.GradeMin,
             int averageRatingTo = BookOpinion.GradeMax, CatalogBookSort? sort = null, string search = null,
-            CatalogRatingRangeInput ratingRange = null)
+            CatalogRatingRangeInput ratingRange = null, string tag = null)
         {
             var range = ratingRange ?? new CatalogRatingRangeInput(averageRatingFrom, averageRatingTo);
             if (!RatingValidation.Validate(range).IsValid)
@@ -69,7 +70,14 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
                     .Build());
             }
 
-            return mediator.Send(new SearchBooks(range.From, range.To, sort, search));
+            return mediator.Send(new SearchBooks(range.From, range.To, sort, search, tag));
+        }
+
+        public async Task<string[]> GetBookTags([Service] BookActivityContext context, Guid bookId, CancellationToken ct)
+        {
+            var keys = await context.CurrentAnalyses().Where(a => a.BookId == bookId)
+                .Select(a => a.TagKeys).SingleOrDefaultAsync(ct);
+            return await context.TagNamesAsync(keys, ct);
         }
 
         [UseOffsetPaging(IncludeTotalCount = true)]

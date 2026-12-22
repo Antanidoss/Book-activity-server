@@ -18,6 +18,10 @@ namespace BookActivity.Domain.Interfaces
         {
             get;
         }
+        DbSet<BookTag> BookTags
+        {
+            get;
+        }
         DbSet<BookImpression> BookImpressions
         {
             get;

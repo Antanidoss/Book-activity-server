@@ -20,7 +20,7 @@ public sealed class DnaController(ISender sender, CurrentUser user) : Controller
     [HttpGet(BookRoute)]
     public async Task<IActionResult> Book(Guid bookId, [FromQuery] bool adaptive, CancellationToken ct)
     {
-        var result = await sender.Send(new GetBookDna(user.Id, bookId), ct);
+        var result = await sender.Send(new GetBookDna(user.Id, bookId, adaptive), ct);
         if (result == null)
         {
             return NotFound();
