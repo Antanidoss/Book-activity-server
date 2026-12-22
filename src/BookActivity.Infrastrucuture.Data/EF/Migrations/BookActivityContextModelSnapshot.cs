@@ -319,6 +319,10 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("OriginalName")
+                        .HasMaxLength(101)
+                        .HasColumnType("character varying(101)");
+
                     b.Property<string>("Surname")
                         .IsRequired()
                         .HasMaxLength(50)

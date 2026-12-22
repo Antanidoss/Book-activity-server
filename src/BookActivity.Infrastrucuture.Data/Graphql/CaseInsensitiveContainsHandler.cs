@@ -24,7 +24,8 @@ public sealed class CaseInsensitiveContainsHandler : QueryableStringOperationHan
                 ((member.Member.DeclaringType == typeof(Book) && member.Member.Name == nameof(Book.Title)) ||
                  (member.Member.DeclaringType == typeof(Category) && member.Member.Name == nameof(Category.Title)) ||
                  (member.Member.DeclaringType == typeof(Author) &&
-                  (member.Member.Name == nameof(Author.FirstName) || member.Member.Name == nameof(Author.Surname))));
+                  member.Member.Name is nameof(Author.FirstName) or nameof(Author.Surname)
+                      or nameof(Author.OriginalName)));
             var text = catalogField ? Expression.Call(property, nameof(string.ToLower), Type.EmptyTypes) : property;
             var term = catalogField ? search.ToLower() : search;
             return Expression.AndAlso(

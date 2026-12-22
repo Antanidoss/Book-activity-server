@@ -67,10 +67,7 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
                 return;
             }
 
-            using var http = clients.CreateClient(nameof(OpenLibrarySearch));
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("BookActivity/1.0");
-            if (configuration["OpenLibrary:ContactEmail"] is { Length: > 0 } contact)
-                http.DefaultRequestHeaders.UserAgent.ParseAdd($"({contact})");
+            using var http = OpenLibrarySearch.CreateClient(clients, configuration);
             using var translationHttp = clients.CreateClient(nameof(OpenLibraryTranslation));
             var search = new OpenLibrarySearch(http);
             var endpoint = configuration["OpenLibrary:TranslationUrl"];

@@ -121,11 +121,11 @@ public class AchievementTests : BaseTest
             db.Users.Add(other);
             await db.SaveChangesAsync();
 
+            var author = await DbDataCreator.CreateAuthorAsync(db);
             var migrator = db.Database.GetService<IMigrator>();
             await migrator.MigrateAsync("20261210092643_AddExternalLogins");
             var fantasy = await DbDataCreator.CreateCategoryAsync(db, "Фэнтези");
             var alias = await DbDataCreator.CreateCategoryAsync(db, "Fantasy");
-            var author = await DbDataCreator.CreateAuthorAsync(db);
             for (var i = 0; i < 6; i++)
             {
                 var book = await DbDataCreator.CreateBookAsync(db, title: $"Book {i}", authorIds: [author.Id],

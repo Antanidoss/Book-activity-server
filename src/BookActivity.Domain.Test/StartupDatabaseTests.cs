@@ -84,6 +84,10 @@ public class StartupDatabaseTests
                 await Task.Delay(100, timeout.Token);
             }
 
+            var backfill = jobs.GetAllEntriesFromHash("author-names-ru-v1");
+            Assert.That(backfill, Is.Not.Null);
+            Assert.That(backfill["cursor"], Is.EqualTo("done"));
+
             await api.StopAsync();
             await using var restricted = new NpgsqlConnection(runtime.ConnectionString);
             await restricted.OpenAsync();

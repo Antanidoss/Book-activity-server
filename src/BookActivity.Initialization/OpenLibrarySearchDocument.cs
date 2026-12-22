@@ -12,6 +12,11 @@ public sealed record OpenLibrarySearchDocument(
     OpenLibraryEditions? Editions,
     [property: JsonPropertyName("subject")] string[]? Subjects = null)
 {
+    public string? Title
+    {
+        get; init;
+    }
+
     public OpenLibraryBook? ToBook() => ToBook(null);
 
     public OpenLibraryBook? ToBook(string? editionKey)
@@ -30,7 +35,7 @@ public sealed record OpenLibrarySearchDocument(
         };
     }
 
-    private List<Author> ReadAuthors()
+    public List<Author> ReadAuthors()
     {
         var result = new List<Author>();
         if (AuthorKeys == null || AuthorNames == null || AuthorKeys.Length != AuthorNames.Length)

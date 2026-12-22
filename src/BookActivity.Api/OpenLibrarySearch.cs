@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using BookActivity.Domain.Models;
 using BookActivity.Initialization;
@@ -12,6 +13,71 @@ internal sealed class OpenLibrarySearch(HttpClient http)
     private const string Fields = "key,subject,author_key,author_name,editions,editions.key,editions.title,editions.language,editions.cover_i,editions.isbn";
     private static readonly TimeSpan RequestSpacing = TimeSpan.FromSeconds(1);
     private DateTime nextRequest;
+
+    public static HttpClient CreateClient(IHttpClientFactory clients, IConfiguration configuration)
+    {
+        var client = clients.CreateClient(nameof(OpenLibrarySearch));
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("BookActivity/1.0");
+        if (configuration["OpenLibrary:ContactEmail"] is { Length: > 0 } contact)
+        {
+            client.DefaultRequestHeaders.UserAgent.ParseAdd($"({contact})");
+        }
+
+        return client;
+    }
+
+    public async Task<string> FindAuthorAsync(string name, IEnumerable<string> titles, CancellationToken ct)
+    {
+        static string Quote(string text) => "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+
+        var keys = new HashSet<string>();
+        foreach (var title in titles.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var query = $"author:{Quote(name)} AND title:{Quote(title)}";
+            var page = await QueryAsync(query, 0, PageSize, ct, "title,author_key,author_name,editions,editions.title");
+            if (page.NumFoundExact == false || page.NumFound != page.Docs.Length)
+            {
+                return null;
+            }
+
+            foreach (var doc in page.Docs)
+            {
+                if (doc == null)
+                {
+                    return null;
+                }
+
+                if (!string.Equals(doc.Title, title, StringComparison.OrdinalIgnoreCase) &&
+                    doc.Editions?.Docs?.Any(e =>
+                        string.Equals(e?.Title, title, StringComparison.OrdinalIgnoreCase)) != true)
+                {
+                    continue;
+                }
+
+                var authors = doc.ReadAuthors();
+                if (authors.Count == 0)
+                {
+                    return null;
+                }
+
+                foreach (var author in authors)
+                {
+                    var fullName = author.FirstName + " " + author.Surname;
+                    if (string.Equals(fullName, name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        keys.Add(author.OpenLibraryAuthorKey);
+                    }
+                }
+            }
+
+            if (keys.Count > 1)
+            {
+                return null;
+            }
+        }
+
+        return keys.SingleOrDefault();
+    }
 
     public async Task<OpenLibrarySearchPage> DiscoverAsync(int offset, CancellationToken ct)
     {
@@ -44,10 +110,11 @@ internal sealed class OpenLibrarySearch(HttpClient http)
         return books.ToArray();
     }
 
-    private async Task<OpenLibrarySearchResponse> QueryAsync(string query, int offset, int limit, CancellationToken ct)
+    private async Task<OpenLibrarySearchResponse> QueryAsync(string query, int offset, int limit, CancellationToken ct,
+        string fields = Fields)
     {
         var url = $"https://openlibrary.org/search.json?q={Uri.EscapeDataString(query)}&lang=ru" +
-            $"&offset={offset}&limit={limit}&fields={Fields}";
+            $"&offset={offset}&limit={limit}&fields={fields}";
         var page = await GetAsync<OpenLibrarySearchResponse>(url, ct);
         if (page.Docs == null || page.Start != offset || page.NumFound == null || page.NumFound < 0 || page.Docs.Length > limit ||
             (page.Docs.Length == 0 && offset < page.NumFound))
@@ -92,6 +159,59 @@ internal sealed class OpenLibrarySearch(HttpClient http)
                 book.ForeignDescription = foreign;
             }
         }
+    }
+
+    public async Task<Dictionary<string, string>> RussianAuthorNamesAsync(string[] batch, CancellationToken ct,
+        Dictionary<string, string> expectedNames = null)
+    {
+        var names = new Dictionary<string, string>();
+        var query = JsonSerializer.Serialize(new
+        {
+            type = "/type/author",
+            key = batch,
+            name = (string)null,
+            remote_ids = (string)null,
+            limit = batch.Length
+        });
+        var records = await GetAsync<JsonObject[]>(
+            "https://openlibrary.org/query.json?query=" + Uri.EscapeDataString(query), ct);
+        var ids = new Dictionary<string, string>();
+        foreach (var record in records)
+        {
+            var key = record?["key"]?.ToString();
+            var id = (record?["remote_ids"] as JsonObject)?["wikidata"]?.ToString();
+            if (batch.Contains(key) && id != null && Regex.IsMatch(id, @"\AQ[1-9][0-9]{0,18}\z") &&
+                (expectedNames == null || string.Equals(record["name"]?.ToString(), expectedNames[key],
+                    StringComparison.OrdinalIgnoreCase)))
+            {
+                ids[key] = id;
+            }
+        }
+
+        if (ids.Count == 0)
+        {
+            return names;
+        }
+
+        var url = "https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels&languages=ru" +
+            "&ids=" + string.Join("%7C", ids.Values.Distinct());
+        var response = await http.GetFromJsonAsync<JsonObject>(url, ct);
+        if (response?["entities"] is not JsonObject entities)
+        {
+            throw new InvalidDataException("Wikidata did not return author entities.");
+        }
+
+        foreach (var (key, id) in ids)
+        {
+            if (entities[id] is JsonObject entity && entity["labels"] is JsonObject labels &&
+                labels["ru"] is JsonObject russian && russian["value"] is JsonValue value &&
+                value.TryGetValue<string>(out var name))
+            {
+                names[key] = name;
+            }
+        }
+
+        return names;
     }
 
     private async Task<T> GetAsync<T>(string url, CancellationToken ct) where T : class
