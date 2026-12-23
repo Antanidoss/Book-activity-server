@@ -9,7 +9,7 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
     ILogger<OpenLibraryWorker> logger, IHttpClientFactory clients, IHostEnvironment environment)
 {
     private const int DefaultIntervalDays = 1;
-    private const int DefaultBookLimit = 100;
+    private const int DefaultBookLimit = 1_000;
     private const int MaxBookLimit = 10_000;
     internal static readonly TimeSpan AttemptTimeout = TimeSpan.FromMinutes(10);
     private readonly DateTime? developmentStartup = environment.IsDevelopment() ? DateTime.UtcNow : null;

@@ -9,7 +9,7 @@ namespace BookActivity.Api;
 internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibrarySearch search,
     OpenLibraryTranslation translator, ILogger logger, bool translateDiscovery = true)
 {
-    private const int DiscoveryPagesPerAttempt = 5;
+    private const int DiscoveryPagesPerAttempt = 50;
     private const int RefreshBatchSize = 50;
 
     public async Task RunAsync(Guid lease, int limit, DateTime? plannedSince, CancellationToken ct)
