@@ -650,6 +650,26 @@ public class OpenLibraryWorkerTests : BaseTest
     }
 
     [Test]
+    public async Task DailyImportAddsOneThousandNewBooksByDefaultAndSkipsDuplicates()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var books = Enumerable.Range(1, 1_001)
+                .Select(id => OpenLibraryImportTests.Document(id, $"Книга {id}"))
+                .Prepend(OpenLibraryImportTests.Document(1, "Книга 1")).ToArray();
+            var api = new SearchHandler((_, offset) => Page(books.Skip(offset).Take(100), offset, books.Length));
+
+            await Worker(services, api, limit: null).RunAsync(default);
+
+            Assert.That(await db.Books.CountAsync(), Is.EqualTo(1_000));
+            var state = await db.OpenLibraryImportStates.SingleAsync();
+            Assert.That(state.SearchOffset, Is.EqualTo(1_001));
+            Assert.That(state.PendingCount, Is.Zero);
+        });
+    }
+
+    [Test]
     public async Task ConcurrentWorkersImportOnlyOnceAndResumeAtFirstUnconsumedRowNextPeriod()
     {
         await WithServicesAsync(async (services, database) =>
@@ -864,12 +884,12 @@ public class OpenLibraryWorkerTests : BaseTest
             })
         };
 
-    private static OpenLibraryWorker Worker(IServiceProvider services, SearchHandler handler, int limit = 1,
+    private static OpenLibraryWorker Worker(IServiceProvider services, SearchHandler handler, int? limit = 1,
         string environment = "Production", string translationUrl = null, string provider = null)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
         {
-            ["OpenLibrary:BooksPerRun"] = limit.ToString(),
+            ["OpenLibrary:BooksPerRun"] = limit?.ToString(),
             ["OpenLibrary:TranslationUrl"] = translationUrl,
             ["OpenLibrary:TranslationProvider"] = provider
         }).Build();
