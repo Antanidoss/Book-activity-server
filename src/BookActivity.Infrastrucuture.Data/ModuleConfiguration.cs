@@ -47,6 +47,7 @@ namespace BookActivity.Infrastructure.Data
             services.AddScoped<IRequestHandler<DeleteReaderFile, ReaderFileResult>, ReaderFileHandler>();
             services.AddScoped<IRequestHandler<SearchBooks, System.Linq.IQueryable<Book>>, CatalogQueryHandlers>();
             services.AddScoped<IRequestHandler<GetLibraryPicks, LibrarySection[]>, LibraryPicksHandler>();
+            services.AddScoped<IRequestHandler<GetReaderPicks, ReaderSection[]>, ReaderPicksHandler>();
             services.AddScoped<IRequestHandler<SearchWantedBooks, System.Linq.IQueryable<Book>>,
                 CatalogQueryHandlers>();
             services.AddScoped<IRequestHandler<SearchUsers, System.Linq.IQueryable<AppUser>>, CatalogQueryHandlers>();

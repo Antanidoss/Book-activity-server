@@ -17,6 +17,8 @@ namespace BookActivity.Domain.Models
             get; set;
         }
 
+        public DateTime? RegisteredAt { get; private set; } = DateTime.UtcNow;
+
         public bool IsDemo
         {
             get; set;
