@@ -28,7 +28,12 @@ internal sealed class ReaderPicksHandler(BookActivityContext db) : IRequestHandl
         var pairs = from b in db.ActiveBooks
                     join reading in current on b.BookId equals reading.BookId
                     where b.ReadingFraction < 1 && eligibleIds.Contains(b.UserId)
-                    group b by new { b.UserId, b.BookId, reading.Progress } into g
+                    group b by new
+                    {
+                        b.UserId,
+                        b.BookId,
+                        reading.Progress
+                    } into g
                     select new
                     {
                         g.Key.UserId,
