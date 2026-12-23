@@ -63,15 +63,20 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
 
     public Task<IQueryable<AppUser>> Handle(SearchUsers request, CancellationToken cancellationToken)
     {
-        var adminRoleIds = context.Roles.Where(r => r.NormalizedName == RoleNamesConstants.Admin.ToUpperInvariant())
-            .Select(r => r.Id);
-        var users = context.Users.Where(u => !context.UserRoles.Any(r => r.UserId == u.Id && adminRoleIds.Contains(r.RoleId)));
-        if (!string.IsNullOrWhiteSpace(request.Name))
+        var users = Readers(context, request.SuggestTo);
+        foreach (var term in new[] { (Text: request.Name, Books: false), (Text: request.Search, Books: true) })
         {
-            var search = request.Name.Trim().ToLower();
+            if (string.IsNullOrWhiteSpace(term.Text))
+            {
+                continue;
+            }
+
+            var search = term.Text.Trim().ToLower();
             var nicknameSearch = search.StartsWith('@') ? search[1..] : search;
             users = users.Where(u => (nicknameSearch != "" && u.UserName.ToLower().Contains(nicknameSearch))
-                || ((u.FirstName ?? "") + " " + (u.LastName ?? "")).ToLower().Contains(search));
+                || ((u.FirstName ?? "") + " " + (u.LastName ?? "")).ToLower().Contains(search)
+                || (term.Books && u.ActiveBooks.Any(b => (b.ReadingFraction >= 1 || b.ReadingNumber > 1)
+                    && b.Book.Title.ToLower().Contains(search))));
         }
 
         if (!string.IsNullOrWhiteSpace(request.CompletedBook))
@@ -81,7 +86,33 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
                 && b.Book.Title.ToLower().Contains(search)));
         }
 
-        return Task.FromResult(users);
+        var since = DateTime.UtcNow.AddDays(-30);
+        var ordered = request.Sort switch
+        {
+            ReaderSort.Popular => users.OrderByDescending(u => u.Subscribers.Count),
+            ReaderSort.Trending => users.OrderByDescending(u => u.Subscribers.Count(s => s.TimeOfCreation >= since)),
+            ReaderSort.Completed => users.OrderByDescending(u => u.ActiveBooks.Count(b =>
+                b.ReadingFraction >= 1 || b.ReadingNumber > 1)),
+            ReaderSort.Reviews => users.OrderByDescending(u => u.BookOpinions.Count()),
+            ReaderSort.Newest => users.OrderByDescending(u => u.RegisteredAt.HasValue)
+                .ThenByDescending(u => u.RegisteredAt),
+            _ => null
+        };
+
+        return Task.FromResult(ordered == null ? users : ordered.ThenBy(u => u.Id));
+    }
+
+    internal static IQueryable<AppUser> Readers(BookActivityContext context, Guid? suggestTo)
+    {
+        var adminRoleIds = context.Roles.Where(r => r.NormalizedName == RoleNamesConstants.Admin.ToUpperInvariant())
+            .Select(r => r.Id);
+
+        var users = context.Users.Where(u => !context.UserRoles.Any(r =>
+            r.UserId == u.Id && adminRoleIds.Contains(r.RoleId)));
+
+        return suggestTo is Guid viewer
+            ? users.Where(u => u.Id != viewer && !u.Subscribers.Any(s => s.UserIdWhoSubscribed == viewer))
+            : users;
     }
 
     public Task<IQueryable<LibraryBook>> Handle(SearchLibraryBooks request, CancellationToken cancellationToken)
