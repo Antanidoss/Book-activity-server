@@ -41,12 +41,19 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
             var text = term.ToLower();
             var isbn = IsbnValidation.Normalize(term);
             var matchIsbn = isbn.Length > 0 && IsbnValidation.IsValid(isbn);
+            var tagKeys = context.BookTags.Where(tag => tag.Name.ToLower().Contains(text)).Select(tag => tag.Key);
+            var formatKeys = BookTag.Formats.Where(pair => pair.Value.Name.ToLowerInvariant().Contains(text))
+                .Select(pair => pair.Key).ToArray();
+            var tagged = context.CurrentAnalyses().Where(analysis =>
+                analysis.TagKeys.Any(key => tagKeys.Contains(key)) ||
+                analysis.Formats.Any(format => formatKeys.Contains(format)));
             books = books.Where(book =>
                 book.Title.ToLower().Contains(text) ||
                 book.BookAuthors.Any(link =>
                     (link.Author.FirstName + " " + link.Author.Surname).ToLower().Contains(text) ||
                     (link.Author.OriginalName != null && link.Author.OriginalName.ToLower().Contains(text))) ||
-                (matchIsbn && book.Isbn != null && book.Isbn.Replace("-", "").Replace(" ", "").ToUpper() == isbn));
+                (matchIsbn && book.Isbn != null && book.Isbn.Replace("-", "").Replace(" ", "").ToUpper() == isbn) ||
+                tagged.Any(analysis => analysis.BookId == book.Id));
         }
 
         books = request.Sort switch

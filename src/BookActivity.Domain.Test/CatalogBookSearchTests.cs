@@ -1,4 +1,5 @@
 using BookActivity.Common.Test;
+using BookActivity.Domain.Dna;
 using BookActivity.Domain.Models;
 using HotChocolate;
 using HotChocolate.Execution;
@@ -9,6 +10,36 @@ namespace BookActivity.Domain.Test;
 
 public class CatalogBookSearchTests : BaseTest
 {
+    [Test]
+    public async Task SearchesPartialTopicAndFormatTagsWithoutMatchingOtherBooks()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var topic = BookTag.Parse("Маркетинг");
+            db.BookTags.Add(topic);
+            var tagged = new Book("Tagged", "", [], []);
+            var analysis = new BookAnalysis { BookId = tagged.Id };
+            analysis.Complete(tagged.TimeOfUpdate, [], [topic.Key], new ReadingStyle([], [], ["cases"]));
+            db.Books.Add(tagged);
+            db.BookAnalyses.Add(analysis);
+            db.Books.Add(new Book("Other", "", [], []));
+            await db.SaveChangesAsync();
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+
+            foreach (var term in new[] { "МАРКЕТ", "кейс" })
+            {
+                var query = $$"""
+                    { books(search: "{{term}}", take: 5) { totalCount items { title } } }
+                    """;
+                var result = JObject.Parse((await executor.ExecuteAsync(query)).ToJson());
+                Assert.That(result["errors"], Is.Null, result.ToString());
+                var books = result["data"]["books"];
+                Assert.That((int)books["totalCount"], Is.EqualTo(1), term);
+                Assert.That((string)books["items"].Single()["title"], Is.EqualTo(tagged.Title), term);
+            }
+        });
+    }
+
     [Test]
     public async Task SearchesTitlesAuthorsAndFullIsbnsBeforePaging()
     {
