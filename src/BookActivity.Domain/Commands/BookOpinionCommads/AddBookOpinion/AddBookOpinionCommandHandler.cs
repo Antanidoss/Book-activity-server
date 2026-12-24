@@ -1,5 +1,6 @@
 using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
 using FluentValidation.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -19,13 +20,15 @@ internal sealed class AddBookOpinionCommandHandler(IDbContext db) : IRequestHand
         await db.AcquireLockAsync($"opinion:{request.BookId}:{request.UserId}", cancellationToken);
         if (!await db.Books.AnyAsync(b => b.Id == request.BookId, cancellationToken))
             return new(new[] { new ValidationFailure(nameof(request.BookId), "Book not found.") });
+
+        var description = BookOpinion.NormalizeDescription(request.Descriptions);
         var existing = await db.BookOpinions.FirstOrDefaultAsync(
             o => o.BookId == request.BookId && o.UserId == request.UserId, cancellationToken);
         if (existing != null)
-            return existing.Grade == request.Grade && existing.Description == request.Descriptions
+            return existing.Grade == request.Grade && existing.Description == description
                 ? new() : new(new[] { new ValidationFailure("", "You already reviewed this book.") });
 
-        db.BookOpinions.Add(new(request.Grade, request.Descriptions, request.UserId, request.BookId));
+        db.BookOpinions.Add(new(request.Grade, description, request.UserId, request.BookId));
         await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.Reviews, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new();

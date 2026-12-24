@@ -1,4 +1,5 @@
 ﻿using System;
+using BookActivity.Domain.Models;
 
 namespace BookActivity.Application.Models.Dto.Update
 {
@@ -14,10 +15,12 @@ namespace BookActivity.Application.Models.Dto.Update
         {
             get; set;
         }
-        public float Grade
+
+        public float? Grade
         {
             get; set;
         }
+
         public string Description
         {
             get; set;
@@ -26,11 +29,25 @@ namespace BookActivity.Application.Models.Dto.Update
         public override string Validate()
         {
             if (BookId == Guid.Empty)
+            {
                 return "Book is required.";
-            if (!float.IsFinite(Grade) || Grade < 0 || Grade > 5)
+            }
+
+            if (Grade is null && string.IsNullOrWhiteSpace(Description))
+            {
+                return "A grade or review text is required.";
+            }
+
+            if (Grade is float grade && (!float.IsFinite(grade) || grade < 0 || grade > 5))
+            {
                 return "Grade must be between 0 and 5.";
-            if (string.IsNullOrWhiteSpace(Description) || Description.Length > 1000)
-                return "Review must contain 1 to 1000 characters.";
+            }
+
+            if (Description?.Length > BookOpinion.MaxDescriptionLength)
+            {
+                return BookOpinion.DescriptionTooLong;
+            }
+
             return string.Empty;
         }
     }

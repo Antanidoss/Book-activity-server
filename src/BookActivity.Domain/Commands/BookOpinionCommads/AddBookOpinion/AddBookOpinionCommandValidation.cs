@@ -17,11 +17,9 @@ public sealed class AddBookOpinionCommandValidation : AbstractValidator<AddBookO
             if (!float.IsFinite(grade) || grade < Models.BookOpinion.GradeMin || grade > Models.BookOpinion.GradeMax)
                 context.AddFailure(nameof(AddBookOpinionCommand.Grade), "Grade must be between 0 and 5.");
         });
-        RuleFor(command => command.Descriptions).Custom((description, context) =>
-        {
-            if (string.IsNullOrWhiteSpace(description) || description.Length > Models.BookOpinion.MaxDescriptionLength)
-                context.AddFailure(nameof(AddBookOpinionCommand.Descriptions),
-                    "Review must contain 1 to 1000 characters.");
-        });
+
+        RuleFor(command => command.Descriptions)
+            .MaximumLength(Models.BookOpinion.MaxDescriptionLength)
+            .WithMessage(Models.BookOpinion.DescriptionTooLong);
     }
 }
