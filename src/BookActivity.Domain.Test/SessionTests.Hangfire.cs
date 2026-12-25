@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Moq;
 using Moq.Protected;
 
@@ -124,5 +125,86 @@ public partial class SessionTests
                 }))
             .ConfigureServices(services => services.AddHttpClient("OpenLibrarySearch")
                 .ConfigurePrimaryHttpMessageHandler(() => handler.Object)));
+    }
+
+    [Test]
+    public async Task OpenLibraryImportRunsWhileAuthorNameBackfillIsProcessing()
+    {
+        var backfillStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseBackfill = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new Mock<HttpMessageHandler>();
+        handler.Protected().Setup<Task<HttpResponseMessage>>("SendAsync",
+            ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .Returns(async (HttpRequestMessage request, CancellationToken ct) =>
+            {
+                if (request.RequestUri.AbsolutePath == "/query.json")
+                {
+                    if (Uri.UnescapeDataString(request.RequestUri.Query).Contains("/type/author"))
+                    {
+                        backfillStarted.TrySetResult();
+                        return await releaseBackfill.Task.WaitAsync(ct);
+                    }
+
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = JsonContent.Create(Array.Empty<object>())
+                    };
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new
+                    {
+                        start = 0,
+                        numFound = 1,
+                        docs = new[] { OpenLibraryImportTests.Document(1, "Импортированная книга") }
+                    })
+                };
+            });
+
+        await WithApi(async (_, services) =>
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            var ct = timeout.Token;
+            try
+            {
+                await backfillStarted.Task.WaitAsync(ct);
+                services.GetRequiredService<IBackgroundJobClient>().Enqueue<OpenLibraryWorker>(
+                    worker => worker.ExecuteAsync(null, CancellationToken.None));
+                using var scope = services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
+                while (!await db.Books.AnyAsync(book => book.Title == "Импортированная книга", ct))
+                {
+                    await Task.Delay(100, ct);
+                }
+            }
+            finally
+            {
+                releaseBackfill.TrySetResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(Array.Empty<object>())
+                });
+            }
+        }, host => host.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
+                new Dictionary<string, string> { ["OpenLibrary:Enabled"] = "true" }))
+            .ConfigureServices(services =>
+            {
+                services.Insert(0, ServiceDescriptor.Singleton<IHostedService, SeedBackfillAuthor>());
+                services.AddHttpClient("OpenLibrarySearch")
+                    .ConfigurePrimaryHttpMessageHandler(() => handler.Object);
+            }));
+    }
+
+    private sealed class SeedBackfillAuthor(IServiceScopeFactory scopes) : IHostedService
+    {
+        public async Task StartAsync(CancellationToken cancellationToken)
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
+            db.Authors.Add(new Author("Jane", "Austen") { OpenLibraryAuthorKey = "/authors/OL99A" });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }
