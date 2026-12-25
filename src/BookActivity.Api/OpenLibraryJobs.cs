@@ -21,7 +21,7 @@ internal static class OpenLibraryJobs
             .UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(configuration.GetPostgresSqlConnectionString()),
                 new PostgreSqlStorageOptions { PrepareSchemaIfNecessary = false })
             .UseFilter(new DashboardImportTrigger(provider.GetRequiredService<IHttpContextAccessor>())));
-        services.AddHangfireServer(options => options.WorkerCount = 1);
+        services.AddHangfireServer(options => options.WorkerCount = 2);
     }
 
     public static void InstallSchema(IConfiguration configuration)
