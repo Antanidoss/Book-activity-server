@@ -650,6 +650,128 @@ public class OpenLibraryWorkerTests : BaseTest
     }
 
     [Test]
+    public async Task DiscoveryReachesNewBooksBeyondFiftyFilteredPages()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var skipped = OpenLibraryImportTests.Document(1, "Latin title");
+            var book = OpenLibraryImportTests.Document(2, "Новая книга");
+            var api = new SearchHandler((_, offset) =>
+                Page(offset < 5_000 ? Enumerable.Repeat(skipped, 100) : [book], offset, 5_001));
+
+            await Worker(services, api).RunAsync(default);
+
+            var db = (BookActivityContext)database;
+            Assert.That(await db.Books.AnyAsync(b => b.Title == "Новая книга"), Is.True);
+            Assert.That((await db.OpenLibraryImportStates.SingleAsync()).SearchOffset, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task HostCancellationDoesNotEnqueueAnotherImport()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            using var shutdown = new CancellationTokenSource();
+            var jobs = new Mock<IBackgroundJobClient>(MockBehavior.Strict);
+            var api = new SearchHandler((_, _) =>
+            {
+                shutdown.Cancel();
+                throw new OperationCanceledException(shutdown.Token);
+            });
+
+            var worker = Worker(services, api, jobs: jobs.Object);
+            Assert.CatchAsync<OperationCanceledException>(() => worker.RunAsync(shutdown.Token));
+            Assert.That((await ((BookActivityContext)database).OpenLibraryImportStates.SingleAsync()).LeaseId, Is.Null);
+            jobs.VerifyNoOtherCalls();
+        });
+    }
+
+    [TestCase(null)]
+    [TestCase("manual-42")]
+    public async Task TimeoutContinuesFromCommittedPageWithRemainingQuotaOnlyOnce(string manualId)
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var clock = new AttemptClock();
+            var jobs = new Mock<IBackgroundJobClient>();
+            var api = new SearchHandler((query, offset) =>
+            {
+                Assert.That(query, Is.EqualTo("language:rus"));
+                if (offset == 0)
+                {
+                    return Page([OpenLibraryImportTests.Document(1, "Первая")], offset, 3);
+                }
+
+                clock.Expire();
+                throw new OperationCanceledException();
+            });
+
+            await Worker(services, api, limit: 2, jobs: jobs.Object, clock: clock).RunAsync(default, manualId);
+
+            var saved = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(saved.LeaseId, Is.Null);
+            Assert.That(saved.PendingCount, Is.EqualTo(1));
+            Assert.That(saved.SearchOffset, Is.EqualTo(1));
+            var queued = (Hangfire.Common.Job)jobs.Invocations.Single().Arguments[0];
+            var resumed = new SearchHandler((query, offset) =>
+            {
+                Assert.That(query, Is.EqualTo("language:rus"));
+                Assert.That(offset, Is.EqualTo(1));
+                return Page([OpenLibraryImportTests.Document(2, "Вторая"), OpenLibraryImportTests.Document(3, "Третья")], offset, 3);
+            });
+            var worker = Worker(services, resumed, limit: 2, jobs: jobs.Object);
+            await (Task)queued.Method.Invoke(worker, queued.Args.ToArray());
+            await (Task)queued.Method.Invoke(worker, queued.Args.ToArray());
+
+            var completed = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(await db.Books.CountAsync(), Is.EqualTo(2));
+            Assert.That(completed.SearchOffset, Is.EqualTo(2));
+            Assert.That(completed.PendingCount, Is.Zero);
+            Assert.That(completed.IsManualCycle, Is.Null);
+            Assert.That(completed.LastSuccess == DateTime.UnixEpoch, Is.EqualTo(manualId != null));
+            Assert.That(resumed.Requests, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task TimeoutDuringShortBackoffSchedulesAfterRetryAtAndStopsIfStuck()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var clock = new AttemptClock();
+            var jobs = new Mock<IBackgroundJobClient>();
+            var api = new SearchHandler((_, _) => new BackoffResponse(clock)
+            {
+                Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(30)) }
+            });
+
+            var earliest = DateTime.UtcNow.AddSeconds(30);
+            await Worker(services, api, jobs: jobs.Object, clock: clock).RunAsync(default);
+
+            var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(state.NextAttempt, Is.GreaterThanOrEqualTo(earliest));
+            var invocation = jobs.Invocations.Single();
+            var scheduled = (Hangfire.States.ScheduledState)invocation.Arguments[1];
+            Assert.That(scheduled.EnqueueAt, Is.GreaterThanOrEqualTo(state.NextAttempt.Value));
+            await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.NextAttempt, (DateTime?)null));
+
+            var stuck = new SearchHandler((_, _) =>
+            {
+                clock.Expire();
+                throw new OperationCanceledException();
+            });
+            var worker = Worker(services, stuck, jobs: jobs.Object, clock: clock);
+            var queued = (Hangfire.Common.Job)invocation.Arguments[0];
+            Assert.ThrowsAsync<TimeoutException>(() => (Task)queued.Method.Invoke(worker, queued.Args.ToArray()));
+            Assert.That(jobs.Invocations, Has.Count.EqualTo(1));
+            Assert.That((await db.OpenLibraryImportStates.AsNoTracking().SingleAsync()).LeaseId, Is.Null);
+        });
+    }
+
+    [Test]
     public async Task DailyImportAddsOneThousandNewBooksByDefaultAndSkipsDuplicates()
     {
         await WithServicesAsync(async (services, database) =>
@@ -957,7 +1079,8 @@ public class OpenLibraryWorkerTests : BaseTest
         };
 
     private static OpenLibraryWorker Worker(IServiceProvider services, SearchHandler handler, int? limit = 1,
-        string environment = "Production", string translationUrl = null, string provider = null)
+        string environment = "Production", string translationUrl = null, string provider = null,
+        IBackgroundJobClient jobs = null, TimeProvider clock = null)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
         {
@@ -966,7 +1089,32 @@ public class OpenLibraryWorkerTests : BaseTest
             ["OpenLibrary:TranslationProvider"] = provider
         }).Build();
         var host = Mock.Of<IHostEnvironment>(e => e.EnvironmentName == environment);
-        return new(services.GetRequiredService<IServiceScopeFactory>(), config, NullLogger<OpenLibraryWorker>.Instance, handler, host);
+        return new(services.GetRequiredService<IServiceScopeFactory>(), config, NullLogger<OpenLibraryWorker>.Instance,
+            handler, host, jobs ?? Mock.Of<IBackgroundJobClient>(), clock ?? TimeProvider.System);
+    }
+
+    private sealed class BackoffResponse(AttemptClock clock) : HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+    {
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            clock.Expire();
+        }
+    }
+
+    private sealed class AttemptClock : TimeProvider
+    {
+        public Action Expire
+        {
+            get; private set;
+        }
+
+        public override ITimer CreateTimer(TimerCallback callback, object state, TimeSpan dueTime, TimeSpan period)
+        {
+            Assert.That(dueTime, Is.EqualTo(TimeSpan.FromMinutes(10)));
+            Expire = () => callback(state);
+            return Mock.Of<ITimer>();
+        }
     }
 
     private sealed class SearchHandler(Func<string, int, HttpResponseMessage> respond,
