@@ -35,9 +35,10 @@ internal static class OpenLibraryMissingDescriptions
                 break;
 
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            var changed = 0;
             if (candidate?.Description != null)
             {
-                var changed = await db.Books.Where(b => b.Id == record.BookId &&
+                changed = await db.Books.Where(b => b.Id == record.BookId &&
                         (b.Description == OpenLibraryCatalogImporter.MissingDescription ||
                          b.Description == OpenLibraryCatalogImporter.LegacyMissingDescription))
                     .ExecuteUpdateAsync(set => set.SetProperty(b => b.Description, candidate.Description)
@@ -51,6 +52,10 @@ internal static class OpenLibraryMissingDescriptions
             await db.OpenLibraryRecords.Where(r => r.WorkKey == record.WorkKey)
                 .ExecuteUpdateAsync(set => set.SetProperty(r => r.LastCheckedAt, DateTime.UtcNow), ct);
             await transaction.CommitAsync(ct);
+            if (changed > 0)
+            {
+                db.InvalidateBookDetails(record.BookId);
+            }
         }
     }
 }

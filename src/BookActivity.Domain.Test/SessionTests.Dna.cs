@@ -556,6 +556,7 @@ public partial class SessionTests
             Assert.That(trait.Total, Is.EqualTo(1));
             Assert.That(trait.Examples.Single().Id, Is.EqualTo(first.Id));
             Assert.That(trait.Examples[0].Grade, Is.EqualTo(5));
+            Assert.That(trait.Examples[0].CoverUrl, Does.StartWith($"/api/books/{first.Id}/cover?v="));
             var detail = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{next.Id}");
             Assert.That(detail.Match, Is.EqualTo(75));
             Assert.That(detail.SharedTraits, Is.EqualTo(new[] { "characters" }));

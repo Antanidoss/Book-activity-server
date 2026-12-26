@@ -1,5 +1,7 @@
 # **Books activity**
 
+[Кэш каталога и HTTP-обложки](docs/catalog-cache.md)
+
 #### This project has been designed to teach and apply skills.
 #### The project provides a kind of social network for book lovers.
 # The main functionality of the project:

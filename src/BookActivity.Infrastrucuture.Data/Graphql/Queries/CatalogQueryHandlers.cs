@@ -18,6 +18,27 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
     IRequestHandler<SearchUsers, IQueryable<AppUser>>, IRequestHandler<SearchActiveBooks, IQueryable<ActiveBook>>,
     IRequestHandler<SearchFollowUsers, IQueryable<AppUser>>, IRequestHandler<SearchWantedBooks, IQueryable<Book>>
 {
+    internal static IQueryable<Book> WithAuthorsForPicks(IQueryable<Book> books) =>
+        books.Select(b => new Book(b.Id)
+        {
+            Title = b.Title,
+            Description = b.Description,
+            Isbn = b.Isbn,
+            IsDescriptionMachineTranslated = b.IsDescriptionMachineTranslated,
+            LastEditedByAdminId = b.LastEditedByAdminId,
+            TimeOfCreation = b.TimeOfCreation,
+            TimeOfUpdate = b.TimeOfUpdate,
+            OpenLibraryCoverId = b.OpenLibraryCoverId,
+            BookAuthors = b.BookAuthors.Select(a => new BookAuthor(a.Author)
+            {
+                Id = a.Id,
+                BookId = a.BookId,
+                AuthorId = a.AuthorId,
+                TimeOfCreation = a.TimeOfCreation,
+                TimeOfUpdate = a.TimeOfUpdate
+            }).ToArray()
+        });
+
     public Task<IQueryable<Book>> Handle(SearchBooks request, CancellationToken cancellationToken)
     {
         var books = context.Books.AsQueryable();

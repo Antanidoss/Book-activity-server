@@ -9,10 +9,14 @@ using BookActivity.Domain.Commands.BookCommands.AddBook;
 using BookActivity.Domain.Commands.BookCommands.RemoveBook;
 using BookActivity.Domain.Commands.BookCommands.UpdateBook;
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
+using BookActivity.Domain.Queries;
 using BookActivity.Domain.Validations;
 using BookActivity.Shared.Constants;
 using BookActivity.Shared.Models;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace BookActivity.Api.Controllers
 {
@@ -28,6 +32,26 @@ namespace BookActivity.Api.Controllers
         {
             _mediator = mediator;
             _mapper = mapper;
+        }
+
+        [AllowAnonymous]
+        [HttpGet(BookCover.Route, Name = nameof(BookCover))]
+        public async Task<IActionResult> Cover(Guid id, [FromServices] ISender sender, CancellationToken ct)
+        {
+            var cover = await sender.Send(new GetBookCover(id), ct);
+            if (cover == null)
+            {
+                return NotFound();
+            }
+
+            Response.Headers.XContentTypeOptions = "nosniff";
+            Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            Response.Headers.CacheControl = Request.Query["v"].ToString() == cover.Version
+                ? "public, max-age=31536000, immutable"
+                : "no-cache";
+
+            return File(cover.Data, cover.ContentType, lastModified: null,
+                entityTag: new EntityTagHeaderValue($"\"{id:N}-{cover.Version}\""));
         }
 
         [HttpPost(ApiConstants.AddActiveBookMethod)]

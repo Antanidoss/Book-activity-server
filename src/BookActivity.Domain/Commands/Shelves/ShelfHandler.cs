@@ -89,7 +89,8 @@ internal sealed class ShelfHandler(IDbContext db) :
 
         return await shelf.SelectMany(s => s.Items).Select(i => i.Book)
             .OrderBy(b => b.Title).ThenBy(b => b.Id).Skip(request.Skip).Take(PageSize)
-            .Select(b => new FeedBook(b.Id, b.Title, Convert.ToBase64String(b.ImageData), b.OpenLibraryCoverId))
+            .Select(b => new FeedBook(b.Id, b.Title,
+                BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate), b.OpenLibraryCoverId))
             .ToArrayAsync(ct);
     }
 

@@ -3,6 +3,7 @@ using BookActivity.Api.Common.Constants;
 using BookActivity.Api.PasswordRecovery;
 using BookActivity.Api.Dna;
 using BookActivity.Api.Middleware;
+using BookActivity.Domain.Models;
 using BookActivity.Shared.Models;
 using Microsoft.OpenApi;
 using Serilog;
@@ -123,7 +124,9 @@ namespace BookActivity.Api
 
             app.UseMiddleware<TrustedOriginMiddleware>();
             app.UseRateLimiter();
-            app.UseAuthentication();
+            // Public covers are identical for every viewer and do not need a session lookup.
+            app.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<IRouteNameMetadata>()?.RouteName
+                != nameof(BookCover), branch => branch.UseAuthentication());
             app.UseAuthorization();
             app.UseMiddleware<CurrentUserMiddleware>();
             app.UseEndpoints(endpoints =>

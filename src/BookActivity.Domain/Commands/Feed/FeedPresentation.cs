@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Domain.Commands.Feed;
@@ -29,9 +30,10 @@ internal static class FeedPresentation
         var links = await db.PostBooks.AsNoTracking().Where(p => posts.Contains(p.PostId))
             .Select(p => new { p.PostId, p.BookId }).ToListAsync(ct);
         var bookIds = links.Select(p => p.BookId).Concat(items.Where(i => i.BookId.HasValue).Select(i => i.BookId.Value)).Distinct().ToArray();
-        var books = await db.Books.AsNoTracking().Where(b => bookIds.Contains(b.Id))
-            .Select(b => new { b.Id, b.Title, b.ImageData, b.OpenLibraryCoverId }).ToListAsync(ct);
-        var byId = books.ToDictionary(b => b.Id, b => new FeedBook(b.Id, b.Title, b.ImageData == null ? null : Convert.ToBase64String(b.ImageData), b.OpenLibraryCoverId));
+        var byId = await db.Books.Where(b => bookIds.Contains(b.Id))
+            .Select(b => new FeedBook(b.Id, b.Title,
+                BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate), b.OpenLibraryCoverId))
+            .ToDictionaryAsync(b => b.Id, ct);
         var booksByPost = links.Where(link => byId.ContainsKey(link.BookId)).ToLookup(link => link.PostId, link => byId[link.BookId]);
         var byUser = avatars.ToDictionary(a => a.Id, a => a.AvatarImage == null ? null : Convert.ToBase64String(a.AvatarImage));
         foreach (var item in items)

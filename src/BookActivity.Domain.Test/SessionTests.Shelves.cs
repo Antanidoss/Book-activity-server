@@ -63,13 +63,13 @@ public partial class SessionTests
                 var query = $$"""
                     query($userId: UUID!) {
                       profileShelves(userId: $userId) {
-                        order shelves { id name isPublic count books { id title imageDataBase64 openLibraryCoverId } }
+                        order shelves { id name isPublic count books { id title coverUrl openLibraryCoverId } }
                       }
                       hidden: profileShelfBooks(userId: $userId, shelfId: "{{hidden}}", skip: 0, take: 10) {
                         totalCount items { id title }
                       }
                       visible: profileShelfBooks(userId: $userId, shelfId: "{{visible}}", skip: 3, take: 10) {
-                        totalCount items { id title imageDataBase64 openLibraryCoverId }
+                        totalCount items { id title coverUrl openLibraryCoverId }
                       }
                       wantedBooks(userId: $userId) { totalCount }
                     }
@@ -266,6 +266,8 @@ public partial class SessionTests
             Assert.That(adds.Select(a => a.StatusCode), Is.All.EqualTo(HttpStatusCode.NoContent));
             var books = await client.GetFromJsonAsync<JsonElement[]>(secondUrl);
             Assert.That(books.Single().GetProperty("id").GetGuid(), Is.EqualTo(book.Id));
+            Assert.That(books[0].GetProperty("coverUrl").GetString(), Does.StartWith($"/api/books/{book.Id}/cover?v="));
+            Assert.That(books[0].TryGetProperty("imageDataBase64", out _), Is.False);
             Assert.That(await client.GetFromJsonAsync<JsonElement[]>($"{secondUrl}?skip=1"), Is.Empty);
             Assert.That(await db.BookShelfItems.CountAsync(), Is.EqualTo(2));
             Assert.That(await db.ActiveBooks.AnyAsync(), Is.False);

@@ -1,5 +1,6 @@
 using System;
-using HotChocolate;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries;
 
@@ -21,13 +22,15 @@ public sealed class QuoteItem
     {
         get; set;
     }
-    [GraphQLIgnore]
-    public byte[] BookImageData
+
+    public string BookCoverUrl
     {
         get; set;
     }
 
-    public string BookImageDataBase64 => BookImageData == null ? null : Convert.ToBase64String(BookImageData);
+    public Task<string> GetBookImageDataBase64(BookImageDataLoader loader, CancellationToken ct) =>
+        loader.LoadAsync(BookId, ct);
+
     public int? BookOpenLibraryCoverId
     {
         get; set;

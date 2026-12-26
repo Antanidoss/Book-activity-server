@@ -1,3 +1,4 @@
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Dna;
 using BookActivity.Domain.Achievements;
@@ -196,8 +197,17 @@ namespace BookActivity.Infrastructure.Data.EF
         private readonly IMediatorHandler _mediatorHandler;
         private readonly IConfiguration _configuration;
 
-        public BookActivityContext(IMediatorHandler mediatorHandler, IConfiguration configuration) : base()
+        private readonly CatalogInvalidation _invalidation;
+        private readonly CatalogCache _cache;
+
+        public BookActivityContext(IMediatorHandler mediatorHandler, IConfiguration configuration,
+            CatalogCache cache = null) : base()
         {
+            _cache = cache;
+            if (cache != null)
+            {
+                _invalidation = new CatalogInvalidation(cache);
+            }
             _mediatorHandler = mediatorHandler;
             _configuration = configuration;
         }
@@ -233,14 +243,20 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             UpdateCreationAndUpdateTime();
 
-            return base.SaveChanges();
+            _invalidation?.Capture(this);
+            var count = base.SaveChanges();
+            _invalidation?.Flush(null);
+            return count;
         }
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             UpdateCreationAndUpdateTime();
 
-            return await base.SaveChangesAsync(cancellationToken);
+            _invalidation?.Capture(this);
+            var count = await base.SaveChangesAsync(cancellationToken);
+            _invalidation?.Flush(null);
+            return count;
         }
 
         public Task<List<AchievementContribution>> ReadAchievementContributionsAsync(Guid userId, string activity,
@@ -257,6 +273,12 @@ namespace BookActivity.Infrastructure.Data.EF
 
         public Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default) =>
             DatabaseLock.AcquireAsync(this, resource, cancellationToken);
+
+        public void InvalidateBookDetails(Guid bookId)
+        {
+            _cache?.Remove(CatalogPart.Details, bookId);
+            _cache?.Remove(CatalogPart.Tags, bookId);
+        }
 
         public void ClearChangeTracker()
         {
@@ -451,6 +473,11 @@ namespace BookActivity.Infrastructure.Data.EF
         //TODO: Logs doesn't work
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
+            if (_invalidation != null)
+            {
+                optionsBuilder.AddInterceptors(_invalidation);
+            }
+
             optionsBuilder.UseNpgsql(_configuration.GetPostgresSqlConnectionString());
 
             optionsBuilder
