@@ -84,11 +84,7 @@ namespace BookActivity.Api
             using var scope = services.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
             await context.Database.MigrateAsync();
-            var configuration = services.GetRequiredService<IConfiguration>();
-            if (configuration.GetValue<bool>("OpenLibrary:Enabled"))
-            {
-                OpenLibraryJobs.InstallSchema(configuration);
-            }
+            BackgroundJobs.InstallSchema(services.GetRequiredService<IConfiguration>());
         }
 
         public static IHostBuilder CreateHostBuilder(string[] args) =>

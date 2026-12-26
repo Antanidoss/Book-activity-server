@@ -47,7 +47,7 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${HTTPS_CERT_PASSWORD:-}
       OpenAI__ApiKey: ${OpenAI__ApiKey:-}
       OpenAI__Model: ${OpenAI__Model:-gpt-6-luna}
-      OpenAI__DailyLimit: ${OpenAI__DailyLimit:-100}
+      OpenAI__DailyLimit: ${OpenAI__DailyLimit:-500}
       OpenLibrary__TranslationUrl: ${OpenLibrary__TranslationUrl:-}
       PasswordRecovery__From: ${PasswordRecovery__From:-}
       PasswordRecovery__ApiKey: ${PasswordRecovery__ApiKey:-}
