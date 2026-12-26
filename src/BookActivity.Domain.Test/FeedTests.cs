@@ -265,6 +265,113 @@ public class FeedTests : BaseTest
     }
 
     [Test]
+    public async Task FirstPageWithoutSubscriptionsRanksActiveBooksInSqlAndSkipsEmptyAcknowledgements()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var author = new AppUser("Writer", "writer@example.com");
+            var book = await DbDataCreator.CreateBookAsync(db);
+            db.Users.Add(author);
+            var active = new ActiveBook(book.Id, author.Id);
+            db.ActiveBooks.AddRange(active, new ActiveBook(book.Id, _currentUser.Id));
+            db.BookNotes.Add(new BookNote("quote", active.Id) { IsQuote = true });
+            db.BookOpinions.Add(new BookOpinion(4, "review", author.Id, book.Id));
+            db.Posts.Add(new Post { UserId = author.Id, Content = "Other" });
+            await db.SaveChangesAsync();
+
+            Guid? sessionTransaction = null;
+            var candidateTransactions = new List<Guid?>();
+            using var sql = new SqlCapture(db.Database.GetDbConnection().Database)
+            {
+                OnCommand = data =>
+                {
+                    var command = data.Command.CommandText;
+                    if (command.Contains("INSERT INTO feed_sessions"))
+                    {
+                        sessionTransaction = data.Context.Database.CurrentTransaction?.TransactionId;
+                    }
+
+                    if (command.Contains("FROM feed_views ") && command.Contains("ORDER BY"))
+                    {
+                        candidateTransactions.Add(data.Context.Database.CurrentTransaction?.TransactionId);
+                        Assert.That(data.Command.Transaction?.IsolationLevel,
+                            Is.EqualTo(System.Data.IsolationLevel.RepeatableRead));
+                    }
+                }
+            };
+            using var scope = services.CreateScope();
+            var request = new GetFeed(_currentUser.Id, false, [], Guid.NewGuid());
+            var page = await scope.ServiceProvider.GetRequiredService<ISender>().Send(request);
+            Assert.That(page.Take(2).Select(item => item.Type), Is.EquivalentTo(new[] { "review", "quote" }));
+            Assert.That(page.Last().Relevant, Is.False);
+            Assert.Multiple(() =>
+            {
+                Assert.That(sessionTransaction, Is.Not.Null);
+                Assert.That(candidateTransactions, Has.Count.EqualTo(3).And.None.EqualTo(sessionTransaction));
+                Assert.That(candidateTransactions.Distinct().Count(), Is.EqualTo(1));
+                Assert.That(sql.Commands.Count(c => c.Contains("FROM books ") && !c.Contains("Title")), Is.Zero);
+                Assert.That(sql.Commands.Count(c => c.StartsWith("SELECT") && c.Contains("FROM book_notes ")), Is.EqualTo(1));
+            });
+        });
+    }
+
+    [Test]
+    public async Task ParallelFeedRetriesShareAcknowledgementsOnlyWithinTheirSession()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var author = new AppUser("Writer", "writer@example.com");
+            var book = await DbDataCreator.CreateBookAsync(db);
+            db.Users.Add(author);
+            var review = new BookOpinion(4, "review", author.Id, book.Id);
+            db.BookOpinions.Add(review);
+            db.Posts.Add(new Post { Id = review.Id, UserId = author.Id, Content = "post" });
+            await db.SaveChangesAsync();
+
+            var post = new ViewInput("post", review.Id);
+            var request = new GetFeed(_currentUser.Id, false, [post, post], Guid.NewGuid());
+
+            async Task<string[]> Read(GetFeed query)
+            {
+                using var scope = services.CreateScope();
+                var page = await scope.ServiceProvider.GetRequiredService<ISender>().Send(query);
+                return page.Select(item => item.Type).ToArray();
+            }
+
+            var pages = await Task.WhenAll(Read(request), Read(request),
+                Read(request with
+                {
+                    SessionId = Guid.NewGuid(),
+                    Exclude = []
+                }));
+            Assert.That(pages[0], Is.EqualTo(new[] { "review" }));
+            Assert.That(pages[1], Is.EqualTo(pages[0]));
+            Assert.That(pages[2], Is.EquivalentTo(new[] { "post", "review" }));
+            Assert.That(await Read(request with
+            {
+                Exclude = []
+            }), Is.EqualTo(pages[0]));
+            Assert.That(await db.FeedDeliveries.CountAsync(), Is.EqualTo(1));
+
+            var active = new ActiveBook(book.Id, author.Id);
+            var quote = new BookNote("quote", active.Id) { IsQuote = true };
+            var note = new BookNote("private", active.Id);
+            db.ActiveBooks.Add(active);
+            db.BookNotes.AddRange(quote, note);
+            await db.SaveChangesAsync();
+            Assert.That(await Read(request with
+            {
+                Exclude = [new("review", review.Id), new("quote", quote.Id), new("quote", note.Id)]
+            }), Is.Empty);
+            Assert.That(await Read(request with
+            {
+                Exclude = []
+            }), Is.Empty);
+            Assert.That(await db.FeedDeliveries.CountAsync(), Is.EqualTo(3));
+        });
+    }
+
+    [Test]
     public async Task FeedSessionExcludesDeliveredItemsAndNewPostsUntilRefresh()
     {
         await WithServicesAsync(async (services, db) =>
@@ -282,7 +389,16 @@ public class FeedTests : BaseTest
             await db.SaveChangesAsync();
             var invalid = Guid.NewGuid();
             var previous = first.Select(x => new ViewInput(x.Type, x.Id)).Append(new ViewInput("post", invalid)).ToArray();
-            var second = await mediator.Send(new GetFeed(_currentUser.Id, false, previous, session, before));
+            IReadOnlyList<FeedItem> second;
+            using (var sql = new SqlCapture(db.Database.GetDbConnection().Database))
+            using (var scope = services.CreateScope())
+            {
+                second = await scope.ServiceProvider.GetRequiredService<ISender>()
+                    .Send(new GetFeed(_currentUser.Id, false, previous, session, before));
+                Assert.That(sql.Commands.Count(c => c.Contains("FROM book_notes ")), Is.EqualTo(1));
+                Assert.That(sql.Commands.Count(c => c.Contains("FROM book_opinions ")), Is.EqualTo(1));
+            }
+
             var retry = await mediator.Send(new GetFeed(_currentUser.Id, false, previous, session, before));
             Assert.That(first, Has.Count.EqualTo(20));
             Assert.That(second, Has.Count.EqualTo(5));

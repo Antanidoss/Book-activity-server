@@ -5,6 +5,7 @@ using BookActivity.Shared.Constants;
 using Microsoft.AspNetCore.Identity;
 using HotChocolate;
 using HotChocolate.Execution;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json.Linq;
 
@@ -35,6 +36,36 @@ public class ReaderDiscoveryTests : BaseTest
         Assert.That(result["errors"], Is.Null, result.ToString());
         return result["data"].First.First;
     }
+
+    [Test]
+    public Task FinishedBookSearchUsesLiteralTitleKeysAndKeepsReadersWithNoCompletions() =>
+        WithServicesAsync(async (services, db) =>
+        {
+            var reader = new AppUser("Reread", "reread@example.com");
+            var other = new AppUser("Other", "other@example.com");
+            var literal = new Book(@"Мир%_\том", "", [], []);
+            var similar = new Book("Мир иной том", "", [], []);
+            db.Users.AddRange(reader, other);
+            db.Books.AddRange(literal, similar);
+            db.ActiveBooks.AddRange(new ActiveBook(literal.Id, reader.Id) { ReadingNumber = 2 },
+                new ActiveBook(similar.Id, other.Id) { ReadingFraction = 1 });
+            await db.SaveChangesAsync();
+
+            using var sql = new SqlCapture(db.Database.GetDbConnection().Database);
+            foreach (var filter in new[] { "completedBook", "search" })
+            {
+                var result = await Query(services, $$"""
+                    { users({{filter}}: "мир%_\\том", sort: COMPLETED) { totalCount items { id } } }
+                    """);
+                Assert.That((int)result["totalCount"], Is.EqualTo(1));
+                Assert.That((Guid)result["items"][0]["id"], Is.EqualTo(reader.Id));
+            }
+
+            var last = await Query(services, "{ users(sort: COMPLETED, skip: 2, take: 1) { items { id } } }");
+            Assert.That((Guid)last["items"][0]["id"], Is.EqualTo(_currentUser.Id));
+            Assert.That(sql.Commands, Has.Some.Contains("\"TitleKey\""));
+            Assert.That(sql.Commands, Has.Some.Contains("LEFT JOIN").And.Contains("GROUP BY"));
+        });
 
     [Test]
     public async Task SearchUnitesNameAndFinishedBookBeforeSortingAndPaging()

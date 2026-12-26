@@ -71,8 +71,9 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
             }
         }
 
-        var sessions = await db.ReadingSessions
+        var sessions = db.ReadingSessions
             .Where(s => s.UserId == userId && s.FinishedAt != null && s.DurationSeconds > 0)
+            .OrderBy(s => s.ActiveBookId).ThenBy(s => s.ReadingNumber).ThenBy(s => s.StartedAt)
             .Select(s => new
             {
                 s.ActiveBookId,
@@ -85,92 +86,92 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
                 s.StartProgress,
                 s.EndProgress,
                 s.DurationSeconds
-            }).ToListAsync(ct);
-        var timed = sessions.Where(s => s.EndProgress >= s.StartProgress).ToList();
+            });
+        (Guid, int)? previousReading = null;
+        var totalSeconds = 0L;
+        var sessionCount = 0;
+        var seconds = 0L;
+        var timedSeconds = 0L;
         var timedPages = 0d;
         var timedBooks = 0d;
         var pageSeconds = 0L;
-        foreach (var reading in timed.GroupBy(s => (s.ActiveBookId, s.ReadingNumber)))
+        var coveredUntil = DateTime.MinValue;
+        var coveredProgress = 0d;
+        await foreach (var session in sessions.AsAsyncEnumerable().WithCancellation(ct))
         {
-            var until = DateTime.MinValue;
-            var progress = 0d;
-            foreach (var session in reading.OrderBy(s => s.StartedAt))
+            var reading = (session.ActiveBookId, session.ReadingNumber);
+            if (reading != previousReading)
             {
-                // Two tabs may have recorded the same PDF pages.
-                if (session.StartedAt >= until)
-                {
-                    progress = 0;
-                }
-
-                var start = Math.Max(progress, session.StartProgress);
-                var advance = Math.Max(0, session.EndProgress.Value - start);
-                timedBooks += advance;
-                if (session.PageCount > 0)
-                {
-                    timedPages += advance * session.PageCount.Value;
-                    pageSeconds += session.DurationSeconds;
-                }
-
-                progress = Math.Max(progress, session.EndProgress.Value);
-                until = session.FinishedAt.Value > until ? session.FinishedAt.Value : until;
+                coveredUntil = DateTime.MinValue;
             }
-        }
 
-        var days = new HashSet<DateOnly>();
-        var pages = 0;
-        var missingPages = new List<(Guid Id, double Delta)>();
-        var events = from entry in db.ReadingEvents
-                     join book in db.ActiveBooks on entry.ActiveBookId equals book.Id
-                     where book.UserId == userId && entry.UserId == userId && entry.ProgressDelta > 0
-                     select new
-                     {
-                         entry.ActiveBookId,
-                         entry.Timestamp,
-                         entry.ProgressDelta,
-                         entry.Pages
-                     };
-        await foreach (var entry in events.AsAsyncEnumerable().WithCancellation(ct))
-        {
-            var date = Local(entry.Timestamp);
-            if (date > today)
+            previousReading = reading;
+            totalSeconds += session.DurationSeconds;
+            sessionCount++;
+            if ((session.GoalDay ?? Local(session.FinishedAt.Value)) == today)
+            {
+                seconds += session.GoalSeconds ?? session.DurationSeconds;
+            }
+
+            if (session.EndProgress is not double end || end < session.StartProgress)
             {
                 continue;
             }
 
-            days.Add(date);
-            if (date == today)
+            // Two tabs may have recorded the same PDF pages.
+            if (session.StartedAt >= coveredUntil)
             {
-                if (entry.Pages.HasValue)
-                {
-                    pages += entry.Pages.Value;
-                }
-                else
-                {
-                    missingPages.Add((entry.ActiveBookId, entry.ProgressDelta.Value));
-                }
+                coveredProgress = 0;
+            }
+
+            var advance = Math.Max(0, end - Math.Max(coveredProgress, session.StartProgress));
+            timedSeconds += session.DurationSeconds;
+            timedBooks += advance;
+            if (session.PageCount > 0)
+            {
+                timedPages += advance * session.PageCount.Value;
+                pageSeconds += session.DurationSeconds;
+            }
+
+            coveredProgress = Math.Max(coveredProgress, end);
+            coveredUntil = session.FinishedAt.Value > coveredUntil ? session.FinishedAt.Value : coveredUntil;
+        }
+
+        var zoneId = ReadingDays.ZoneId(zone);
+        var events = db.ReadingEvents.Where(e => e.UserId == userId && e.ProgressDelta > 0);
+        var owned = events.Where(e => db.ActiveBooks.Any(b => b.Id == e.ActiveBookId && b.UserId == userId));
+        var days = await ReadingDays.DistinctDays(owned, zoneId).ToArrayAsync(ct);
+        var readToday = days.Contains(today);
+
+        // Bound the index scan in UTC, then check local dates even where midnight is skipped or repeated.
+        var midnight = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var earliest = midnight.AddDays(-1);
+        var until = midnight.AddDays(2);
+        var pages = 0;
+        if (readToday)
+        {
+            var todayEvents = from entry in events
+                              join book in db.ActiveBooks on entry.ActiveBookId equals book.Id
+                              where book.UserId == userId && entry.Timestamp >= earliest &&
+                                  entry.Timestamp < until &&
+                                  DateOnly.FromDateTime(
+                                      TimeZoneInfo.ConvertTimeBySystemTimeZoneId(entry.Timestamp, zoneId)) == today
+                              select new
+                              {
+                                  entry.ProgressDelta,
+                                  entry.Pages,
+                                  PageCount = book.PaperPageCount ?? db.ReaderFiles
+                                      .Where(f => f.ActiveBookId == book.Id).Select(f => f.PageCount).FirstOrDefault()
+                              };
+            await foreach (var entry in todayEvents.AsAsyncEnumerable().WithCancellation(ct))
+            {
+                pages += entry.Pages ?? (int)Math.Round(entry.ProgressDelta.Value * (entry.PageCount ?? 0));
             }
         }
 
-        if (missingPages.Count > 0)
-        {
-            var ids = missingPages.Select(x => x.Id).Distinct().ToArray();
-            var counts = await db.ActiveBooks.Where(b => b.UserId == userId && ids.Contains(b.Id))
-                .Select(b => new
-                {
-                    b.Id,
-                    Pages = b.PaperPageCount ?? db.ReaderFiles.Where(f => f.ActiveBookId == b.Id)
-                        .Select(f => f.PageCount).FirstOrDefault()
-                }).ToDictionaryAsync(b => b.Id, b => b.Pages ?? 0, ct);
-            pages += missingPages.Sum(x => (int)Math.Round(x.Delta * counts.GetValueOrDefault(x.Id)));
-        }
-
         var (streak, record) = ReadingDays.Streak(days, today);
-        var seconds = sessions.Where(s => (s.GoalDay ?? Local(s.FinishedAt.Value)) == today)
-            .Sum(s => (long)(s.GoalSeconds ?? s.DurationSeconds));
-        var timedSeconds = timed.Sum(s => (long)s.DurationSeconds);
-        return new DiarySummary(goals, today, pages, seconds / 60, days.Count(d => d >= monday), thisYear.Count,
-            streak, record, days.Contains(today), completed.Count, totalReadings,
-            sessions.Sum(s => (long)s.DurationSeconds), sessions.Count,
+        return new DiarySummary(goals, today, pages, seconds / 60, days.Count(d => d >= monday && d <= today),
+            thisYear.Count, streak, record, readToday, completed.Count, totalReadings, totalSeconds, sessionCount,
             pageSeconds == 0 ? null : Math.Round(timedPages * 3600 / pageSeconds), [], goalHistory,
             timedSeconds >= 3600 && timedBooks > 0 ? timedBooks * 3600 / timedSeconds : null);
     }
@@ -216,26 +217,28 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
                 Seconds = g.Sum(s => (long)s.DurationSeconds)
             })
             .ToDictionaryAsync(g => (g.ActiveBookId, g.ReadingNumber), g => g.Seconds, ct);
-        var recent = new Dictionary<Guid, Dictionary<DateOnly, double>>();
-        // Include the full first local day even across offset changes.
-        var since = today.AddDays(-14).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var events = db.ReadingEvents.Where(e => e.UserId == userId && bookIds.Contains(e.ActiveBookId)
-                && e.ProgressDelta > 0 && e.Timestamp >= since)
-            .Select(e => new { e.ActiveBookId, e.ReadingNumber, e.Timestamp, e.ProgressDelta });
-        await foreach (var entry in events.AsAsyncEnumerable().WithCancellation(ct))
-        {
-            var date = Local(entry.Timestamp);
-            var book = books[entry.ActiveBookId];
-            if (entry.ReadingNumber == book.ReadingNumber && date >= today.AddDays(-13) && date <= today)
+        var zoneId = ReadingDays.ZoneId(zone);
+        var midnight = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var events = db.ReadingEvents.Where(e => e.UserId == userId && e.ProgressDelta > 0 &&
+            bookIds.Contains(e.ActiveBookId));
+        var since = midnight.AddDays(-14);
+        var until = midnight.AddDays(2);
+        var firstDay = today.AddDays(-13);
+        var recentEvents = events.Where(e => e.Timestamp >= since && e.Timestamp < until)
+            .Select(e => new
             {
-                if (!recent.TryGetValue(book.Id, out var progress))
-                {
-                    recent[book.Id] = progress = new();
-                }
-
-                progress[date] = progress.GetValueOrDefault(date) + entry.ProgressDelta.Value;
-            }
-        }
+                e.ActiveBookId,
+                e.ReadingNumber,
+                e.Timestamp,
+                Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(e.Timestamp, zoneId)),
+                e.ProgressDelta
+            });
+        var recent = await recentEvents
+            .Where(e => e.Day >= firstDay && e.Day <= today)
+            .GroupBy(e => new { e.ActiveBookId, e.ReadingNumber })
+            .Where(g => g.Select(e => e.Day).Distinct().Count() >= 3)
+            .Select(g => new { g.Key.ActiveBookId, g.Key.ReadingNumber, Progress = g.Sum(e => e.ProgressDelta.Value) })
+            .ToDictionaryAsync(g => (g.ActiveBookId, g.ReadingNumber), g => g.Progress, ct);
 
         var entries = new List<DiaryEntry>();
         foreach (var group in periods.GroupBy(r => r.ActiveBookId))
@@ -248,10 +251,10 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
             var current = group.First();
             double? pace = null;
             DateOnly? forecast = null;
-            if (book.ReadingFraction < 1 && recent.TryGetValue(book.Id, out var progress) && progress.Count >= 3)
+            if (book.ReadingFraction < 1 && recent.TryGetValue((book.Id, book.ReadingNumber), out var progress))
             {
                 var elapsed = Math.Clamp(today.DayNumber - Local(current.StartedAt).DayNumber + 1, 1, 14);
-                pace = progress.Values.Sum() / elapsed;
+                pace = progress / elapsed;
                 var remaining = Math.Ceiling(Math.Round((1 - book.ReadingFraction) / pace.Value, 8));
                 if (remaining <= DateOnly.MaxValue.DayNumber - today.DayNumber)
                 {

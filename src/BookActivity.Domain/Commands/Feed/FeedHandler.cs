@@ -15,24 +15,29 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
 
     public async Task<IReadOnlyList<FeedItem>> Handle(GetFeed request, CancellationToken ct)
     {
-        await using var transaction = request.SessionId.HasValue ? await db.Database.BeginTransactionAsync(ct) : null;
+        var excluded = request.Exclude ?? Array.Empty<ViewInput>();
+        var excludedPosts = excluded.Where(x => x?.Type == FeedItemTypes.Post).Select(x => x.Id).ToArray();
+        var excludedReviews = excluded.Where(x => x?.Type == FeedItemTypes.Review).Select(x => x.Id).ToArray();
+        var excludedQuotes = excluded.Where(x => x?.Type == FeedItemTypes.Quote).Select(x => x.Id).ToArray();
         if (request.SessionId.HasValue)
-            await PrepareSession(request, ct);
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await PrepareSession(request, excludedPosts, excludedReviews, excludedQuotes, ct);
+            await transaction.CommitAsync(ct);
+        }
 
+        // All sources must see the same acknowledgements even if another page commits mid-read.
+        await using var snapshot = request.SessionId.HasValue
+            ? await db.BeginReadSnapshotAsync(ct)
+            : null;
         var follows = await db.Subscriptions.Where(s => s.UserIdWhoSubscribed == request.UserId)
             .Select(s => s.SubscribedUserId).ToArrayAsync(ct);
-        var categories = await db.Users.Where(u => u.Id == request.UserId)
-            .SelectMany(u => u.FavoriteCategories).Select(c => c.Id).ToListAsync(ct);
-        var books = await db.ActiveBooks.Where(b => b.UserId == request.UserId)
-            .Select(b => b.BookId).ToListAsync(ct);
-        var relevant = await db.Books
-            .Where(b => books.Contains(b.Id) || b.BookCategories.Any(c => categories.Contains(c.CategoryId)))
-            .Select(b => b.Id).ToArrayAsync(ct);
+        var favorites = db.Users.Where(u => u.Id == request.UserId)
+            .SelectMany(u => u.FavoriteCategories).SelectMany(c => c.BookCategories).Select(b => b.BookId);
+        var relevant = db.ActiveBooks.Where(b => b.UserId == request.UserId)
+            .Select(b => b.BookId).Concat(favorites);
+        var relevantPosts = db.PostBooks.Where(link => relevant.Contains(link.BookId)).Select(link => link.PostId);
 
-        var excluded = (request.Exclude ?? Array.Empty<ViewInput>()).Where(x => x != null).ToArray();
-        var excludedPosts = excluded.Where(x => x.Type == FeedItemTypes.Post).Select(x => x.Id).ToArray();
-        var excludedReviews = excluded.Where(x => x.Type == FeedItemTypes.Review).Select(x => x.Id).ToArray();
-        var excludedQuotes = excluded.Where(x => x.Type == FeedItemTypes.Quote).Select(x => x.Id).ToArray();
         var posts = db.Posts.AsNoTracking()
             .Where(p => p.UserId != request.UserId &&
                 (!request.Before.HasValue || p.TimeOfCreation <= request.Before) && !excludedPosts.Contains(p.Id) &&
@@ -49,7 +54,7 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
                 Content = p.Content,
                 CreatedAt = p.TimeOfCreation,
                 Following = follows.Contains(p.UserId),
-                Relevant = p.Books.Any(b => relevant.Contains(b.BookId))
+                Relevant = relevantPosts.Contains(p.Id)
             });
 
         var reviews = db.BookOpinions.AsNoTracking()
@@ -98,25 +103,29 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
         var all = new List<FeedItem>();
         foreach (var source in new[] { posts, reviews, quotes })
         {
-            var followed = await source.Where(p => p.Following).OrderByDescending(p => p.CreatedAt)
-                .ThenBy(p => p.Id).Take(20).ToListAsync(ct);
+            if (follows.Length > 0)
+            {
+                var followed = await source.Where(p => p.Following).OrderByDescending(p => p.CreatedAt)
+                    .ThenBy(p => p.Id).Take(20).ToListAsync(ct);
+                all.AddRange(followed.Select(p => p.ToItem()));
+            }
+
             var recommended = await source.Where(p => !p.Following).OrderByDescending(p => p.Relevant)
                 .ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Take(20).ToListAsync(ct);
-            all.AddRange(followed.Select(p => p.ToItem()));
             all.AddRange(recommended.Select(p => p.ToItem()));
         }
 
         var result = SelectItems(all);
 
-        if (request.SessionId.HasValue)
+        if (snapshot != null)
         {
-            await transaction.CommitAsync(ct);
+            await snapshot.CommitAsync(ct);
         }
 
         return await FeedPresentation.PopulateAsync(db, result, request.UserId, ct);
     }
 
-    private async Task PrepareSession(GetFeed request, CancellationToken ct)
+    private async Task PrepareSession(GetFeed request, Guid[] posts, Guid[] reviews, Guid[] quotes, CancellationToken ct)
     {
         await db.AcquireLockAsync($"feed-sessions:{request.UserId}", ct);
         var now = DateTime.UtcNow;
@@ -142,35 +151,36 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
                 s.LastActivity < now.AddDays(-1) && s.Id != request.SessionId)
             .ExecuteDeleteAsync(ct);
 
-        var acknowledged = (request.Exclude ?? Array.Empty<ViewInput>())
-            .Where(x => x != null &&
-                (x.Type == FeedItemTypes.Post || x.Type == FeedItemTypes.Quote || x.Type == FeedItemTypes.Review))
-            .DistinctBy(x => (x.Type, x.Id)).ToArray();
-        var ids = acknowledged.Select(x => x.Id).ToArray();
-        var validPosts = await db.Posts.Where(p => ids.Contains(p.Id) && p.UserId != request.UserId)
-            .Select(p => p.Id).ToArrayAsync(ct);
-        var validReviews = await db.BookOpinions.Where(p => ids.Contains(p.Id) && p.UserId != request.UserId)
-            .Select(p => p.Id).ToArrayAsync(ct);
-        var validQuotes = await db.BookNotes.Where(p => p.IsQuote &&
-                ids.Contains(p.Id) && p.ActiveBook.UserId != request.UserId)
-            .Select(p => p.Id).ToArrayAsync(ct);
-        var valid = validPosts.Select(id => (FeedItemTypes.Post, id))
-            .Concat(validReviews.Select(id => (FeedItemTypes.Review, id)))
-            .Concat(validQuotes.Select(id => (FeedItemTypes.Quote, id))).ToHashSet();
-        var recorded = (await db.FeedDeliveries.Where(d => d.UserId == request.UserId &&
-            d.SessionId == request.SessionId && ids.Contains(d.ItemId)).ToListAsync(ct))
-            .Select(d => (d.ItemType, d.ItemId)).ToHashSet();
+        if (posts.Length == 0 && reviews.Length == 0 && quotes.Length == 0)
+        {
+            return;
+        }
 
-        db.FeedDeliveries.AddRange(acknowledged
-            .Where(item => valid.Contains((item.Type, item.Id)) && recorded.Add((item.Type, item.Id)))
-            .Select(item => new FeedDelivery
+        await Record(FeedItemTypes.Post, posts, db.Posts.Where(p => p.UserId != request.UserId).Select(p => p.Id));
+        await Record(FeedItemTypes.Review, reviews,
+            db.BookOpinions.Where(p => p.UserId != request.UserId).Select(p => p.Id));
+        await Record(FeedItemTypes.Quote, quotes,
+            db.BookNotes.Where(p => p.IsQuote && p.ActiveBook.UserId != request.UserId).Select(p => p.Id));
+        await db.SaveChangesAsync(ct);
+
+        async Task Record(string type, Guid[] ids, IQueryable<Guid> valid)
+        {
+            if (ids.Length == 0)
+            {
+                return;
+            }
+
+            var pending = await valid.Where(id => ids.Contains(id) && !db.FeedDeliveries.Any(d =>
+                d.UserId == request.UserId && d.SessionId == request.SessionId &&
+                d.ItemType == type && d.ItemId == id)).ToArrayAsync(ct);
+            db.FeedDeliveries.AddRange(pending.Select(id => new FeedDelivery
             {
                 UserId = request.UserId,
                 SessionId = request.SessionId.Value,
-                ItemType = item.Type,
-                ItemId = item.Id
+                ItemType = type,
+                ItemId = id
             }));
-        await db.SaveChangesAsync(ct);
+        }
     }
 
     private static List<FeedItem> SelectItems(List<FeedItem> all)

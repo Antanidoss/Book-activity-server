@@ -51,8 +51,15 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
             switch (entry.Entity)
             {
                 case ActiveBook active:
+                    if (entry.State != EntityState.Modified || entry.Property(nameof(ActiveBook.BookId)).IsModified ||
+                        entry.Property(nameof(ActiveBook.UserId)).IsModified)
+                    {
+                        _changes.Add((CatalogPart.LibraryPicks, Guid.Empty));
+                    }
+
                     _changes.Add((CatalogPart.LibraryPage, active.UserId));
                     _changes.Add((CatalogPart.Diary, active.UserId));
+                    _changes.Add((CatalogPart.ReadingStatistics, active.UserId));
                     break;
                 case LibraryPlan plan:
                     _changes.Add((CatalogPart.LibraryPage, plan.UserId));
@@ -63,12 +70,14 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
                     break;
                 case ReadingGoal goal:
                     _changes.Add((CatalogPart.Diary, goal.UserId));
+                    _changes.Add((CatalogPart.ReadingStatistics, goal.UserId));
                     break;
                 case GoalCompletion completion:
                     _changes.Add((CatalogPart.Diary, completion.UserId));
                     break;
                 case ReadingEvent progress:
                     _changes.Add((CatalogPart.Diary, progress.UserId));
+                    _changes.Add((CatalogPart.ReadingStatistics, progress.UserId));
                     break;
                 case ReadingSession session when session.FinishedAt.HasValue:
                     _changes.Add((CatalogPart.Diary, session.UserId));
@@ -84,11 +93,21 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
 
                     break;
                 case Book book:
+                    if (entry.State != EntityState.Modified || entry.Property(nameof(Book.TimeOfCreation)).IsModified)
+                    {
+                        _changes.Add((CatalogPart.LibraryPicks, Guid.Empty));
+                    }
+
                     InvalidateBook(book.Id);
                     if (entry.State != EntityState.Added)
                     {
                         _changes.Add((CatalogPart.LibraryPage, null));
                         _changes.Add((CatalogPart.Shelves, null));
+                    }
+
+                    if (entry.State == EntityState.Deleted || entry.Property(nameof(Book.Title)).IsModified)
+                    {
+                        _changes.Add((CatalogPart.ReadingStatistics, null));
                     }
 
                     if (entry.State == EntityState.Deleted)
@@ -115,12 +134,15 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
                     _changes.Add((CatalogPart.Tags, null));
                     break;
                 case BookOpinion opinion:
+                    _changes.Add((CatalogPart.LibraryPicks, Guid.Empty));
                     _changes.Add((CatalogPart.Rating, opinion.BookId));
                     _changes.Add((CatalogPart.LibraryPage, opinion.UserId));
                     break;
                 case AppUser user when entry.State == EntityState.Deleted:
+                    _changes.Add((CatalogPart.LibraryPicks, Guid.Empty));
                     _changes.Add((CatalogPart.Rating, null));
                     _changes.Add((CatalogPart.Diary, user.Id));
+                    _changes.Add((CatalogPart.ReadingStatistics, user.Id));
                     _changes.Add((CatalogPart.LibraryPage, user.Id));
                     _changes.Add((CatalogPart.Shelves, user.Id));
                     break;

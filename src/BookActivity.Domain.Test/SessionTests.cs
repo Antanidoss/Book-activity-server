@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Serilog;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using BookActivity.Api;
 using BookActivity.Common.Test;
 using BookActivity.Domain.Models;
@@ -643,6 +644,48 @@ public partial class SessionTests : BaseTest
             });
             var body = await response.Content.ReadAsStringAsync();
             Assert.That(body, Does.Contain("Test").And.Not.Contain("errors"));
+        });
+    }
+
+    [Test]
+    public async Task CookieRefreshReadsProfileAndMembershipOnceAndRejectsLockout()
+    {
+        await WithApi(async (client, services) =>
+        {
+            await Login(client);
+            using var scope = services.CreateScope();
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var user = await users.FindByIdAsync(_currentUser.Id.ToString());
+            Assert.That((await roles.CreateAsync(new AppRole { Name = "Reader" })).Succeeded, Is.True);
+            Assert.That((await users.AddToRoleAsync(user, "Reader")).Succeeded, Is.True);
+            Assert.That((await users.AddClaimAsync(user, new Claim(ClaimTypes.Role, "ClaimOnly"))).Succeeded, Is.True);
+            user.AvatarImage = [1, 2];
+            Assert.That((await users.UpdateAsync(user)).Succeeded, Is.True);
+
+            const string url = "/user/getCurrentUser";
+            using (var sql = new SqlCapture(db.Database.GetDbConnection().Database))
+            {
+                var response = await client.GetFromJsonAsync<System.Text.Json.JsonElement>(url);
+                var profile = response.GetProperty("result");
+                Assert.That(profile.GetProperty("roles").EnumerateArray().Select(r => r.GetString()),
+                    Is.EqualTo(new[] { "Reader" }));
+                Assert.That(profile.GetProperty("avatarImage").GetBytesFromBase64(), Is.EqualTo(new byte[] { 1, 2 }));
+                Assert.That(profile.GetProperty("hasPassword").GetBoolean(), Is.True);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(sql.Commands.Count(c => c.Contains("FROM users ")), Is.EqualTo(1));
+                    Assert.That(sql.Commands.Count(c => c.Contains("FROM user_roles ")), Is.EqualTo(1));
+                    Assert.That(sql.Commands.Count(c => c.Contains("FROM user_claims ")), Is.EqualTo(1));
+                });
+            }
+
+            Assert.That((await users.RemoveFromRoleAsync(user, "Reader")).Succeeded, Is.True);
+            var refreshed = await client.GetFromJsonAsync<System.Text.Json.JsonElement>(url);
+            Assert.That(refreshed.GetProperty("result").GetProperty("roles").GetArrayLength(), Is.Zero);
+            Assert.That((await users.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddMinutes(5))).Succeeded, Is.True);
+            Assert.That((await client.GetAsync(url)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         });
     }
 

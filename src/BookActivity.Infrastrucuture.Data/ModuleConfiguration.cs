@@ -87,7 +87,7 @@ namespace BookActivity.Infrastructure.Data
                 option.Password.RequireNonAlphanumeric = false;
                 option.Lockout.MaxFailedAccessAttempts = 5;
                 option.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-            }).AddEntityFrameworkStores<BookActivityContext>().AddDefaultTokenProviders()
+            }).AddUserStore<AppUserStore>().AddEntityFrameworkStores<BookActivityContext>().AddDefaultTokenProviders()
                 .AddTokenProvider<PasswordRecoveryTokenProvider>(PasswordRecoveryTokenProvider.ProviderName);
 
             services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
