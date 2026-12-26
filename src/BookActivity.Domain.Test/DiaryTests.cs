@@ -4,6 +4,7 @@ using BookActivity.Domain.Commands.ReaderPosition;
 using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatistic;
 using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay;
 using BookActivity.Domain.Diary;
+using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,120 @@ namespace BookActivity.Domain.Test;
 
 public class DiaryTests : BaseTest
 {
+    [Test]
+    public async Task DiaryAndRecordSelectDistinctLocalDaysAcrossSpringForward()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var user = _currentUser.Id;
+            db.ReadingGoals.Add(new ReadingGoal { UserId = user, TimeZone = "Eastern Standard Time" });
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, user);
+            db.ActiveBooks.Add(active);
+            var midnight = new DateTime(2021, 3, 14, 5, 0, 0, DateTimeKind.Utc);
+            foreach (var hour in new[] { -1, 0, 1, 23, 47 })
+            {
+                db.ReadingEvents.Add(new ReadingEvent
+                {
+                    UserId = user,
+                    ActiveBookId = active.Id,
+                    BookId = book.Id,
+                    Timestamp = midnight.AddHours(hour),
+                    ProgressDelta = .1
+                });
+            }
+
+            await db.SaveChangesAsync();
+            using var capture = new SqlCapture(db.Database.GetDbConnection().Database);
+            using var scope = services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            Assert.That(await ReadingDays.RecordAsync(context, user, default), Is.EqualTo(4));
+            var diary = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new GetDiary(user));
+            Assert.That(diary.Record, Is.EqualTo(4));
+            Assert.That(diary.Streak, Is.Zero);
+            Assert.That(capture.Commands.Count(sql => sql.Contains("reading_events") &&
+                sql.Contains("SELECT DISTINCT")), Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task DiaryRoundsEachEventAndGroupsOnlyTheCurrentReadingsLastFourteenDays()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var user = _currentUser.Id;
+            var zone = TimeZoneInfo.FindSystemTimeZoneById("Pacific/Kiritimati");
+            db.ReadingGoals.Add(new ReadingGoal { UserId = user, TimeZone = zone.Id });
+            var today = ReadingDays.Local(DateTime.UtcNow, zone);
+            var midnight = TimeZoneInfo.ConvertTimeToUtc(today.ToDateTime(TimeOnly.MinValue), zone);
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, user)
+            {
+                TimeOfCreation = midnight.AddDays(-20),
+                PaperPageCount = 20,
+                ReadingNumber = 2,
+                ReadingFraction = .5
+            };
+            db.ActiveBooks.Add(active);
+            ReadingEvent Entry(int day, int reading = 2, int? pages = null, double delta = .125) => new()
+            {
+                UserId = user,
+                ActiveBookId = active.Id,
+                BookId = book.Id,
+                Timestamp = midnight.AddDays(day),
+                ReadingNumber = reading,
+                Pages = pages,
+                ProgressDelta = delta
+            };
+            db.ReadingEvents.AddRange(Entry(-14), Entry(-13), Entry(-2, 1), Entry(-1),
+                Entry(0), Entry(0), Entry(0, 1, 7), Entry(0, pages: 9, delta: -.1), Entry(1));
+            await db.SaveChangesAsync();
+
+            using var capture = new SqlCapture(db.Database.GetDbConnection().Database);
+            using var scope = services.CreateScope();
+            var diary = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new GetDiary(user));
+            Assert.That(diary.Streak, Is.EqualTo(3));
+            Assert.That(diary.Pages, Is.EqualTo(11));
+            Assert.That(diary.Entries.Single().DailyFraction, Is.EqualTo(.5 / 14));
+            Assert.That(capture.Commands.Any(sql => sql.Contains("reading_events") &&
+                sql.Contains("GROUP BY")), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task DiaryCombinesOverlapsPerReadingAndCountsUntimedSessionsOnlyForDuration()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var user = _currentUser.Id;
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var active = new ActiveBook(book.Id, user) { ReadingNumber = 2 };
+            db.ActiveBooks.Add(active);
+            var start = DateTime.UtcNow.Date.AddDays(-2);
+            ReadingSession Session(int reading, int minute, double? end) => new()
+            {
+                UserId = user,
+                ActiveBookId = active.Id,
+                ReadingNumber = reading,
+                StartedAt = start.AddMinutes(minute),
+                FinishedAt = start.AddMinutes(minute + 15),
+                DurationSeconds = 900,
+                PageCount = 100,
+                EndProgress = end
+            };
+            db.ReadingSessions.AddRange(Session(2, 20, .5), Session(1, 0, .25),
+                Session(2, 0, .25), Session(2, 10, .375), Session(2, 35, .25), Session(2, 50, null));
+            await db.SaveChangesAsync();
+
+            var diary = await services.GetRequiredService<ISender>().Send(new GetDiary(user));
+            Assert.That(diary.TotalSeconds, Is.EqualTo(5400));
+            Assert.That(diary.SessionCount, Is.EqualTo(6));
+            Assert.That(diary.Entries.Single().History.Single().Seconds, Is.EqualTo(4500));
+            Assert.That(diary.PagesPerHour, Is.EqualTo(80));
+            Assert.That(diary.BooksPerHour, Is.EqualTo(.8));
+        });
+    }
+
     [Test]
     public async Task MovingOneSessionAcrossLocalMidnightCannotEarnTwoDays()
     {

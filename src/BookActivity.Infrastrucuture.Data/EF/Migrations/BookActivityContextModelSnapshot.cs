@@ -527,6 +527,10 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     b.HasIndex("ActiveBookId");
 
+                    b.HasIndex("TimeOfCreation", "Id")
+                        .IsDescending(true, false)
+                        .HasFilter("\"IsQuote\"");
+
                     b.ToTable("book_notes");
                 });
 
@@ -582,6 +586,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .IsUnique();
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TimeOfCreation", "Id")
+                        .IsDescending(true, false);
 
                     b.ToTable("book_opinions", t =>
                         {
@@ -901,7 +908,8 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     b.HasIndex("FromUserId");
 
-                    b.HasIndex("ToUserId");
+                    b.HasIndex("ToUserId", "TimeOfCreation", "Id")
+                        .IsDescending(false, true, false);
 
                     b.ToTable("notifications");
                 });
@@ -1087,6 +1095,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TimeOfCreation", "Id")
+                        .IsDescending(true, false);
 
                     b.ToTable("posts");
                 });

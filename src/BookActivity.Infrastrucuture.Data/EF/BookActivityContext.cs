@@ -314,6 +314,13 @@ namespace BookActivity.Infrastructure.Data.EF
         protected override void OnModelCreating(ModelBuilder builder)
         {
             builder.HasPostgresExtension("pg_trgm");
+            builder.Entity<Post>().HasIndex(p => new { p.TimeOfCreation, p.Id }).IsDescending(true, false);
+            builder.Entity<BookOpinion>().HasIndex(o => new { o.TimeOfCreation, o.Id }).IsDescending(true, false);
+            builder.Entity<BookNote>().HasIndex(n => new { n.TimeOfCreation, n.Id })
+                .IsDescending(true, false).HasFilter("\"IsQuote\"");
+            builder.Entity<Notification>().HasIndex(n => new { n.ToUserId, n.TimeOfCreation, n.Id })
+                .IsDescending(false, true, false);
+
             builder.Entity<ActiveBook>().HasIndex(b => new { b.BookId, b.UserId });
             builder.Entity<Book>().HasIndex(b => new { b.TimeOfCreation, b.Id }).IsDescending(true, false);
             // Use Unicode simple case mapping even when the database locale is C.

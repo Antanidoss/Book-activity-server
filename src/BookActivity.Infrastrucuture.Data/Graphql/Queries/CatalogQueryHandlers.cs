@@ -53,26 +53,22 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
             books = books.Where(b => matching.Any(a => a.BookId == b.Id));
         }
 
-        if (request.MinimumRating != BookOpinion.GradeMin || request.MaximumRating != BookOpinion.GradeMax)
-        {
-            var rated = context.BookOpinions.GroupBy(o => o.BookId)
-                .Where(g => g.Average(o => o.Grade) >= request.MinimumRating &&
-                    g.Average(o => o.Grade) <= request.MaximumRating)
-                .Select(g => g.Key);
-            books = books.Where(b => rated.Contains(b.Id));
-        }
-
+        // A small ID array can be reused by the page, count and both aggregates.
+        const int limit = 256;
+        Guid[] candidates = null;
+        var filterRating = request.MinimumRating != BookOpinion.GradeMin || request.MaximumRating != BookOpinion.GradeMax;
+        var aggregate = filterRating || request.Sort == CatalogBookSort.Popular;
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var term = request.Search.Trim();
-            var pattern = "%" + term.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
+            var pattern = ContainsPattern(term);
             var keyPattern = BookActivityContext.CatalogKey(pattern);
-            var matches = context.Books.Where(b => Functions.Like(Property<string>(b, "TitleKey"), keyPattern, @"\"))
-                .Select(b => b.Id)
-                .Concat(context.Set<BookAuthor>().Where(a =>
+            var titles = context.Books.Where(b => Functions.Like(Property<string>(b, "TitleKey"), keyPattern, @"\"))
+                .Select(b => b.Id);
+            var matches = context.Set<BookAuthor>().Where(a =>
                     Functions.Like(Property<string>(a.Author, "NameKey"), keyPattern, @"\") ||
                     Functions.Like(Property<string>(a.Author, "OriginalNameKey"), keyPattern, @"\"))
-                    .Select(a => a.BookId));
+                .Select(a => a.BookId);
             var isbn = IsbnValidation.Normalize(term);
             if (isbn.Length > 0 && IsbnValidation.IsValid(isbn))
             {
@@ -91,12 +87,56 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
                     .Select(a => a.BookId));
             }
 
-            books = books.Where(b => matches.Contains(b.Id));
+            var allMatches = titles.Concat(matches);
+            bool broad;
+            if (aggregate)
+            {
+                candidates = await allMatches.Take(limit + 1).ToArrayAsync(cancellationToken);
+                broad = candidates.Length > limit;
+            }
+            else
+            {
+                // A trigram index cannot narrow a one- or two-character substring.
+                broad = term.Length < 3 || await titles.Take(limit + 1).CountAsync(cancellationToken) > limit;
+            }
+
+            if (broad)
+            {
+                // A frequent title can match most of the catalog. Keep it as a direct predicate.
+                books = books.Where(b => Functions.Like(Property<string>(b, "TitleKey"), keyPattern, @"\") ||
+                    matches.Contains(b.Id));
+            }
+            else if (!aggregate)
+            {
+                books = books.Where(b => allMatches.Contains(b.Id));
+            }
+        }
+        else if (aggregate && request.Tags is { Length: > 0 })
+        {
+            candidates = await books.Select(b => b.Id).Take(limit + 1).ToArrayAsync(cancellationToken);
+        }
+
+        var opinions = context.BookOpinions.AsQueryable();
+        var readings = context.ActiveBooks.AsQueryable();
+        if (candidates is { Length: <= limit })
+        {
+            books = books.Where(b => candidates.Contains(b.Id));
+            opinions = opinions.Where(o => candidates.Contains(o.BookId));
+            readings = readings.Where(a => candidates.Contains(a.BookId));
+        }
+
+        if (filterRating)
+        {
+            var rated = opinions.GroupBy(o => o.BookId)
+                .Where(g => g.Average(o => o.Grade) >= request.MinimumRating &&
+                    g.Average(o => o.Grade) <= request.MaximumRating)
+                .Select(g => g.Key);
+            books = books.Where(b => rated.Contains(b.Id));
         }
 
         if (request.Sort == CatalogBookSort.Popular)
         {
-            var popularity = context.ActiveBooks.GroupBy(a => a.BookId)
+            var popularity = readings.GroupBy(a => a.BookId)
                 .Select(g => new { BookId = g.Key, Readers = g.Select(a => a.UserId).Distinct().Count() });
             return books.LeftJoin(popularity, b => b.Id, p => p.BookId,
                     (book, p) => new { Book = book, Readers = (int?)p.Readers ?? 0 })
@@ -112,9 +152,21 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
         };
     }
 
+    private static string ContainsPattern(string term) =>
+        "%" + term.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
+
     public Task<IQueryable<AppUser>> Handle(SearchUsers request, CancellationToken cancellationToken)
     {
         var users = Readers(context, request.SuggestTo);
+        var finished = context.ActiveBooks.Where(a => a.ReadingFraction >= 1 || a.ReadingNumber > 1);
+
+        IQueryable<Guid> ReadersOf(string title)
+        {
+            var pattern = ContainsPattern(BookActivityContext.CatalogKey(title.Trim()));
+            return finished.Where(a => Functions.Like(Property<string>(a.Book, "TitleKey"), pattern, @"\"))
+                .Select(a => a.UserId);
+        }
+
         foreach (var term in new[] { (Text: request.Name, Books: false), (Text: request.Search, Books: true) })
         {
             if (string.IsNullOrWhiteSpace(term.Text))
@@ -124,17 +176,24 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
 
             var search = term.Text.Trim().ToLower();
             var nicknameSearch = search.StartsWith('@') ? search[1..] : search;
+            var byBook = ReadersOf(term.Text);
             users = users.Where(u => (nicknameSearch != "" && u.UserName.ToLower().Contains(nicknameSearch))
                 || ((u.FirstName ?? "") + " " + (u.LastName ?? "")).ToLower().Contains(search)
-                || (term.Books && u.ActiveBooks.Any(b => (b.ReadingFraction >= 1 || b.ReadingNumber > 1)
-                    && b.Book.Title.ToLower().Contains(search))));
+                || (term.Books && byBook.Contains(u.Id)));
         }
 
         if (!string.IsNullOrWhiteSpace(request.CompletedBook))
         {
-            var search = request.CompletedBook.Trim().ToLower();
-            users = users.Where(u => u.ActiveBooks.Any(b => (b.ReadingFraction >= 1 || b.ReadingNumber > 1)
-                && b.Book.Title.ToLower().Contains(search)));
+            var byBook = ReadersOf(request.CompletedBook);
+            users = users.Where(u => byBook.Contains(u.Id));
+        }
+
+        if (request.Sort == ReaderSort.Completed)
+        {
+            var counts = finished.GroupBy(a => a.UserId).Select(g => new { UserId = g.Key, Count = g.Count() });
+            return Task.FromResult(users.LeftJoin(counts, u => u.Id, c => c.UserId,
+                    (user, c) => new { User = user, Count = (int?)c.Count ?? 0 })
+                .OrderByDescending(x => x.Count).ThenBy(x => x.User.Id).Select(x => x.User));
         }
 
         var since = DateTime.UtcNow.AddDays(-30);
@@ -142,8 +201,6 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
         {
             ReaderSort.Popular => users.OrderByDescending(u => u.Subscribers.Count),
             ReaderSort.Trending => users.OrderByDescending(u => u.Subscribers.Count(s => s.TimeOfCreation >= since)),
-            ReaderSort.Completed => users.OrderByDescending(u => u.ActiveBooks.Count(b =>
-                b.ReadingFraction >= 1 || b.ReadingNumber > 1)),
             ReaderSort.Reviews => users.OrderByDescending(u => u.BookOpinions.Count()),
             ReaderSort.Newest => users.OrderByDescending(u => u.RegisteredAt.HasValue)
                 .ThenByDescending(u => u.RegisteredAt),
