@@ -838,11 +838,83 @@ public class OpenLibraryWorkerTests : BaseTest
     }
 
     [Test]
-    public async Task HonorsRateLimitWithoutConsumingQuotaOrMovingCursor()
+    public async Task ShortRefreshOutageDelaysDiscoveryWithoutMarkingOldBooksChecked()
     {
         await WithServicesAsync(async (services, database) =>
         {
-            var api = new SearchHandler((_, _) => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            var db = (BookActivityContext)database;
+            var old = OpenLibraryImportTests.Document(1, "Первая");
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [old.ToBook()], [1], 1, default);
+            await db.SaveChangesAsync();
+            var record = await db.OpenLibraryRecords.SingleAsync();
+            record.LastCheckedAt = DateTime.UnixEpoch;
+            await db.SaveChangesAsync();
+
+            var retryAt = DateTime.MaxValue;
+            var api = new SearchHandler((query, offset) =>
+            {
+                if (query.Contains("edition_key:"))
+                {
+                    retryAt = DateTime.UtcNow.AddSeconds(2);
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                    {
+                        Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(2)) }
+                    };
+                }
+
+                Assert.That(DateTime.UtcNow, Is.GreaterThanOrEqualTo(retryAt));
+                return Page([OpenLibraryImportTests.Document(2, "Вторая")], offset, 2);
+            });
+
+            await Worker(services, api).RunAsync(default);
+
+            Assert.That(await db.Books.AnyAsync(b => b.Title == "Вторая"), Is.True);
+            await db.Entry(record).ReloadAsync();
+            Assert.That(record.LastCheckedAt, Is.EqualTo(DateTime.UnixEpoch));
+            var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(state.SearchOffset, Is.EqualTo(1));
+            Assert.That(state.NextAttempt, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task ShortDiscoveryOutageRetriesTheSamePageOnlyOnce()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var calls = 0;
+            var api = new SearchHandler((_, offset) =>
+            {
+                if (++calls == 2)
+                {
+                    return Page([OpenLibraryImportTests.Document(1, "Первая")], offset, 3);
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                {
+                    Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(1)) }
+                };
+            });
+
+            await Worker(services, api, limit: 2).RunAsync(default);
+
+            var db = (BookActivityContext)database;
+            var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(await db.Books.CountAsync(), Is.EqualTo(1));
+            Assert.That(state.SearchOffset, Is.EqualTo(1));
+            Assert.That(state.PendingCount, Is.EqualTo(1));
+            Assert.That(state.NextAttempt, Is.Not.Null);
+            Assert.That(calls, Is.EqualTo(3));
+        });
+    }
+
+    [TestCase(HttpStatusCode.TooManyRequests)]
+    [TestCase(HttpStatusCode.ServiceUnavailable)]
+    public async Task HonorsRateLimitWithoutConsumingQuotaOrMovingCursor(HttpStatusCode status)
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var api = new SearchHandler((_, _) => new HttpResponseMessage(status)
             {
                 Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(2)) }
             });

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Net;
 using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Initialization;
@@ -11,6 +12,7 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
 {
     private const int DiscoveryPagesPerAttempt = 50;
     private const int RefreshBatchSize = 50;
+    private bool retryUsed;
 
     public async Task RunAsync(Guid lease, int limit, DateTime? plannedSince, CancellationToken ct)
     {
@@ -18,13 +20,26 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
         var refresh = await db.OpenLibraryRecords.AsNoTracking()
             .OrderBy(r => r.LastCheckedAt.HasValue).ThenBy(r => r.LastCheckedAt).ThenBy(r => r.WorkKey)
             .Take(RefreshBatchSize).ToListAsync(ct);
-        var updates = await search.RefreshAsync(refresh, ct);
+
+        OpenLibraryBook[] updates;
+        try
+        {
+            updates = await search.RefreshAsync(refresh, ct);
+        }
+        catch (OpenLibraryRetryException error) when (CanResume(error))
+        {
+            // Leave LastCheckedAt untouched so the next run can retry these records.
+            refresh.Clear();
+            updates = [];
+            await WaitForDiscoveryAsync(error.RetryAt, ct);
+        }
+
         await translator.FillAsync(db, updates, ct);
         var placeholder = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Images", "catalog-placeholder.png"), ct);
 
         for (var pageNumber = 0; pageNumber < DiscoveryPagesPerAttempt; pageNumber++)
         {
-            var page = state.PendingCount < limit ? await search.DiscoverAsync(state.SearchOffset, ct) : null;
+            var page = state.PendingCount < limit ? await DiscoverAsync(state.SearchOffset, ct) : null;
             if (translateDiscovery && page != null)
             {
                 await translator.FillAsync(db, page.Books, ct);
@@ -79,6 +94,34 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
                     break;
                 }
             }
+        }
+    }
+
+    private async Task<OpenLibrarySearchPage> DiscoverAsync(int offset, CancellationToken ct)
+    {
+        try
+        {
+            return await search.DiscoverAsync(offset, ct);
+        }
+        catch (OpenLibraryRetryException error) when (CanResume(error))
+        {
+            await WaitForDiscoveryAsync(error.RetryAt, ct);
+            return await search.DiscoverAsync(offset, ct);
+        }
+    }
+
+    private bool CanResume(OpenLibraryRetryException error) =>
+        !retryUsed && error.StatusCode == HttpStatusCode.ServiceUnavailable &&
+        error.RetryAt <= DateTime.UtcNow.AddMinutes(1);
+
+    private async Task WaitForDiscoveryAsync(DateTime retryAt, CancellationToken ct)
+    {
+        retryUsed = true;
+        logger.LogWarning("Open Library returned 503. Resuming discovery at {RetryAt}", retryAt);
+        while (DateTime.UtcNow < retryAt)
+        {
+            var remaining = (retryAt - DateTime.UtcNow).TotalMilliseconds;
+            await Task.Delay(Math.Max(1, (int)remaining), ct);
         }
     }
 

@@ -224,7 +224,10 @@ internal sealed class OpenLibrarySearch(HttpClient http)
         using var response = await http.GetAsync(url, ct);
         if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable &&
             response.Headers.RetryAfter is { } retry)
-            throw new OpenLibraryRetryException(retry.Date?.UtcDateTime ?? DateTime.UtcNow + retry.Delta.GetValueOrDefault());
+        {
+            var retryAt = retry.Date?.UtcDateTime ?? DateTime.UtcNow + retry.Delta.GetValueOrDefault();
+            throw new OpenLibraryRetryException(retryAt, response.StatusCode);
+        }
 
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<T>(ct) ?? throw new InvalidDataException("Empty Open Library response.");
