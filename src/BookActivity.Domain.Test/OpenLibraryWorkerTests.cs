@@ -771,8 +771,9 @@ public class OpenLibraryWorkerTests : BaseTest
         });
     }
 
-    [Test]
-    public async Task DailyImportAddsOneThousandNewBooksByDefaultAndSkipsDuplicates()
+    [TestCase(null)]
+    [TestCase("new-manual")]
+    public async Task ImportAddsOneThousandNewBooksByDefaultAndSkipsDuplicates(string manualId)
     {
         await WithServicesAsync(async (services, database) =>
         {
@@ -780,13 +781,28 @@ public class OpenLibraryWorkerTests : BaseTest
             var books = Enumerable.Range(1, 1_001)
                 .Select(id => OpenLibraryImportTests.Document(id, $"Книга {id}"))
                 .Prepend(OpenLibraryImportTests.Document(1, "Книга 1")).ToArray();
-            var api = new SearchHandler((_, offset) => Page(books.Skip(offset).Take(100), offset, books.Length));
+            var start = manualId == null ? 0 : 69_517;
+            if (manualId != null)
+            {
+                db.OpenLibraryImportStates.Add(new()
+                {
+                    Id = 1,
+                    IsManualCycle = true,
+                    SearchOffset = start,
+                    PendingCount = 652,
+                    LastSuccess = DateTime.UnixEpoch
+                });
+                await db.SaveChangesAsync();
+            }
 
-            await Worker(services, api, limit: null).RunAsync(default);
+            var api = new SearchHandler((_, offset) => Page(books.Skip(offset - start).Take(100), offset, start + books.Length));
+            var worker = Worker(services, api, limit: null);
+            await worker.RunAsync(default, manualId);
+            await worker.RunAsync(default, manualId);
 
             Assert.That(await db.Books.CountAsync(), Is.EqualTo(1_000));
-            var state = await db.OpenLibraryImportStates.SingleAsync();
-            Assert.That(state.SearchOffset, Is.EqualTo(1_001));
+            var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(state.SearchOffset, Is.EqualTo(start + 1_001));
             Assert.That(state.PendingCount, Is.Zero);
         });
     }
@@ -1030,7 +1046,32 @@ public class OpenLibraryWorkerTests : BaseTest
             Assert.That(state.LeaseId, Is.Null);
             Assert.That(calls, Is.EqualTo(3));
 
-            var invocation = jobs.Invocations.Single();
+            var firstRetry = (Hangfire.States.ScheduledState)jobs.Invocations.Single().Arguments[1];
+            Assert.That(firstRetry.EnqueueAt, Is.GreaterThanOrEqualTo(state.NextAttempt.Value));
+            var unavailable = new SearchHandler((_, offset) =>
+            {
+                Assert.That(offset, Is.EqualTo(1));
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                {
+                    Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.Zero) }
+                };
+            });
+            var stalled = Worker(services, unavailable, limit: 2, jobs: jobs.Object);
+            foreach (var delay in new[] { 1, 2 })
+            {
+                var previous = (Hangfire.Common.Job)jobs.Invocations.Last().Arguments[0];
+                await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.NextAttempt, (DateTime?)null));
+                var earliest = DateTime.UtcNow.AddMinutes(delay);
+                await (Task)previous.Method.Invoke(stalled, previous.Args.ToArray());
+                state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+                Assert.That(state.NextAttempt, Is.GreaterThanOrEqualTo(earliest));
+                Assert.That(state.PendingCount, Is.EqualTo(1));
+                Assert.That(state.SearchOffset, Is.EqualTo(1));
+                Assert.That(state.LeaseId, Is.Null);
+            }
+
+            Assert.That(unavailable.Requests, Is.EqualTo(4));
+            var invocation = jobs.Invocations.Last();
             var scheduled = (Hangfire.States.ScheduledState)invocation.Arguments[1];
             Assert.That(scheduled.EnqueueAt, Is.GreaterThanOrEqualTo(state.NextAttempt.Value));
             await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.NextAttempt, (DateTime?)null));
@@ -1047,7 +1088,40 @@ public class OpenLibraryWorkerTests : BaseTest
             Assert.That(await db.Books.CountAsync(), Is.EqualTo(2));
             Assert.That(completed.IsManualCycle, Is.Null);
             Assert.That(completed.LastSuccess, Is.EqualTo(DateTime.UnixEpoch));
-            Assert.That(jobs.Invocations, Has.Count.EqualTo(1));
+            Assert.That(jobs.Invocations, Has.Count.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public async Task OutageWithoutRetryAfterUsesFallbackAndResetsBackoffAfterProgress()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            db.OpenLibraryImportStates.Add(new()
+            {
+                Id = 1,
+                IsManualCycle = false,
+                LastSuccess = DateTime.UnixEpoch
+            });
+            await db.SaveChangesAsync();
+            var jobs = new Mock<IBackgroundJobClient>();
+            var api = new SearchHandler((_, offset) => offset == 0
+                ? Page([OpenLibraryImportTests.Document(1, "Первая")], offset, 3)
+                : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            var worker = Worker(services, api, limit: 2, jobs: jobs.Object);
+
+            var earliest = DateTime.UtcNow.AddMinutes(1);
+            await worker.RunAsync(default, null, 0, 7);
+            var saved = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(saved.SearchOffset, Is.EqualTo(1));
+            Assert.That(saved.NextAttempt, Is.GreaterThanOrEqualTo(earliest));
+            var queued = (Hangfire.Common.Job)jobs.Invocations.Single().Arguments[0];
+            await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.NextAttempt, (DateTime?)null));
+            await (Task)queued.Method.Invoke(worker, queued.Args.ToArray());
+            Assert.That(jobs.Invocations, Has.Count.EqualTo(2));
+            var next = (Hangfire.States.ScheduledState)jobs.Invocations.Last().Arguments[1];
+            Assert.That(next.EnqueueAt, Is.LessThan(DateTime.UtcNow.AddMinutes(2)));
         });
     }
 
@@ -1078,11 +1152,25 @@ public class OpenLibraryWorkerTests : BaseTest
                 return;
             }
 
-            var queued = (Hangfire.Common.Job)jobs.Invocations.Single().Arguments[0];
-            await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.NextAttempt, (DateTime?)null));
-            var error = Assert.CatchAsync<HttpRequestException>(() => (Task)queued.Method.Invoke(worker, queued.Args.ToArray()));
-            Assert.That(error.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
-            Assert.That(jobs.Invocations, Has.Count.EqualTo(1));
+            for (var i = 0; i <= 7; i++)
+            {
+                var invocation = jobs.Invocations[i];
+                var scheduled = (Hangfire.States.ScheduledState)invocation.Arguments[1];
+                Assert.That(scheduled.EnqueueAt, Is.GreaterThan(DateTime.UtcNow.AddHours(1)));
+                var queued = (Hangfire.Common.Job)invocation.Arguments[0];
+                await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.NextAttempt, (DateTime?)null));
+                Task Resume() => (Task)queued.Method.Invoke(worker, queued.Args.ToArray());
+                if (i == 7)
+                {
+                    var error = Assert.CatchAsync<HttpRequestException>(Resume);
+                    Assert.That(error.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+                    break;
+                }
+
+                await Resume();
+            }
+
+            Assert.That(jobs.Invocations, Has.Count.EqualTo(8));
             await db.Entry(state).ReloadAsync();
             Assert.That(state.LeaseId, Is.Null);
             Assert.That(state.NextAttempt, Is.GreaterThan(DateTime.UtcNow.AddHours(1)));
