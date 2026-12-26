@@ -23,14 +23,14 @@ public class BookOpinionValidationTests
     [Test]
     public void ReviewReportsTheSameErrorsInTheSameOrder()
     {
-        var command = new AddBookOpinionCommand { Grade = float.NaN, Descriptions = " " };
+        var command = new AddBookOpinionCommand { Grade = float.NaN, Descriptions = new string('x', 1001) };
 
         Assert.That(command.IsValid(), Is.False);
         Assert.That(command.ValidationResult.Errors.Select(error => (error.PropertyName, error.ErrorMessage)), Is.EqualTo(new[]
         {
             ("", "Book and user are required."),
             ("Grade", "Grade must be between 0 and 5."),
-            ("Descriptions", "Review must contain 1 to 1000 characters.")
+            ("Descriptions", "Review must not exceed 1000 characters.")
         }));
     }
 

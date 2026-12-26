@@ -16,9 +16,10 @@ internal sealed class BookOpinionAuthorHandler(IDbContext db) :
 {
     public async Task<ValidationResult> Handle(EditBookOpinion request, CancellationToken cancellationToken)
     {
+        var description = BookOpinion.NormalizeDescription(request.Description);
         var updated = await OwnReview(request.Id, request.UserId)
             .ExecuteUpdateAsync(setters => setters
-                .SetProperty(o => o.Description, request.Description)
+                .SetProperty(o => o.Description, description)
                 .SetProperty(o => o.Grade, request.Grade.Value)
                 .SetProperty(o => o.TimeOfUpdate, DateTime.UtcNow), cancellationToken);
 

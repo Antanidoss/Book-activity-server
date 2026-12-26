@@ -12,6 +12,43 @@ namespace BookActivity.Domain.Test;
 public partial class SessionTests
 {
     [Test]
+    public async Task RatingOnlyReviewCanBeRetriedWithoutCreatingADuplicate()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            await Login(client);
+
+            const string url = "/bookOpinion/add";
+            using var empty = await client.PostAsJsonAsync(url, new
+            {
+                bookId = book.Id
+            });
+            Assert.That(empty.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            using var added = await client.PostAsJsonAsync(url, new
+            {
+                bookId = book.Id,
+                grade = 4.5
+            });
+            Assert.That(added.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using var retry = await client.PostAsJsonAsync(url,
+                new
+                {
+                    bookId = book.Id,
+                    grade = 4.5,
+                    description = " "
+                });
+            Assert.That(retry.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+            var review = await db.BookOpinions.AsNoTracking().SingleAsync();
+            Assert.That(review.Grade, Is.EqualTo(4.5));
+            Assert.That(review.Description, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task ProfileReviewChangesRequireOwnershipAndPreserveOtherReviews()
     {
         await WithApi(async (client, services) =>
@@ -55,8 +92,7 @@ public partial class SessionTests
             }), 4028);
             await CheckError(await client.PutAsJsonAsync(url, new
             {
-                grade = 0,
-                description = " "
+                description = "No grade"
             }), 4028);
             await CheckError(await client.PutAsJsonAsync(url, new
             {
@@ -73,6 +109,15 @@ public partial class SessionTests
             Assert.That(updated.Description, Is.EqualTo(edit.description));
             Assert.That(updated.Grade, Is.EqualTo(edit.grade));
             Assert.That(updated.TimeOfCreation, Is.EqualTo(original.TimeOfCreation));
+
+            using var cleared = await client.PutAsJsonAsync(url, new
+            {
+                grade = 0
+            });
+            Assert.That(cleared.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var ratingOnly = await db.BookOpinions.AsNoTracking().SingleAsync(o => o.Id == own.Id);
+            Assert.That(ratingOnly.Description, Is.Empty);
+            Assert.That(ratingOnly.Grade, Is.Zero);
             Assert.That(await db.BookOpinionLikes.CountAsync(), Is.EqualTo(1));
             Assert.That(await db.BookOpinionDislikes.CountAsync(), Is.EqualTo(1));
 

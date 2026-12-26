@@ -14,7 +14,6 @@ public sealed class EditBookOpinionValidation : AbstractValidator<EditBookOpinio
             .WithErrorCode(InvalidReview);
 
         RuleFor(c => c.Description)
-            .NotEmpty().WithErrorCode(InvalidReview)
             .MaximumLength(BookOpinion.MaxDescriptionLength).WithErrorCode(InvalidReview);
     }
 }

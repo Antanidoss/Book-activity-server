@@ -36,7 +36,7 @@ namespace BookActivity.Api.Controllers
             var command = new AddBookOpinionCommand
             {
                 BookId = addBookOpinionDto.BookId,
-                Grade = addBookOpinionDto.Grade,
+                Grade = addBookOpinionDto.Grade.GetValueOrDefault(),
                 Descriptions = addBookOpinionDto.Description,
                 UserId = addBookOpinionDto.UserId
             };

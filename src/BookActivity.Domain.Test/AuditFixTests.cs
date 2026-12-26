@@ -167,7 +167,7 @@ public class AuditFixTests : BaseTest
     [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]
-    public async Task EmptyReviewIsRejected(string text)
+    public async Task RatingWithoutReviewTextIsStoredWithEmptyDescription(string text)
     {
         await WithServicesAsync(async (services, db) =>
         {
@@ -179,8 +179,10 @@ public class AuditFixTests : BaseTest
                 Grade = 3,
                 Descriptions = text
             });
-            Assert.That(result.IsValid, Is.False);
-            Assert.That(await db.BookOpinions.AnyAsync(), Is.False);
+            Assert.That(result.IsValid, Is.True);
+            var review = await db.BookOpinions.AsNoTracking().SingleAsync();
+            Assert.That(review.Description, Is.Empty);
+            Assert.That(review.Grade, Is.EqualTo(3));
         });
     }
 

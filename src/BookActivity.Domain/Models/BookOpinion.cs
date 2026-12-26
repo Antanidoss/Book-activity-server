@@ -42,9 +42,13 @@ namespace BookActivity.Domain.Models
         public const int GradeMin = 0;
         public const int GradeMax = 5;
         public const int MaxDescriptionLength = 1000;
+        public const string DescriptionTooLong = "Review must not exceed 1000 characters.";
         internal const string UnavailableCode = "4029";
 
         internal static string LockKey(Guid id) => $"review:{id}";
+
+        internal static string NormalizeDescription(string description) =>
+            string.IsNullOrWhiteSpace(description) ? string.Empty : description;
 
         public BookOpinion(float grade, string description, Guid userId, Guid bookId)
         {
