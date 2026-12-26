@@ -80,6 +80,8 @@ The initial catalog is stored as JSON and cover files in `src/BookActivity.Initi
 
 For machine-translated Russian book descriptions in Development, start the local translator with `docker compose up -d translator`. Its first startup downloads the configured language models into a persistent Docker volume. Override the translation endpoint with `OpenLibrary__TranslationUrl`.
 
+For a one-time bulk import, apply the `TrackOpenLibraryArrivals` migration and follow the [Open Library dump instructions](docs/catalog-import.md#однократный-импорт-архива-open-library). A successful import switches discovery to Russian editions created since the snapshot date. Existing books are preserved on reruns.
+
 By default, Open Library imports run daily at 05:00 UTC (08:00 Minsk time) and add up to 1,000 new books per cycle. Development also starts an import when the API starts. Set `OpenLibrary__IntervalDays` to skip days between imports, `OpenLibrary__BooksPerRun` to change the batch size, or `OpenLibrary__Enabled=false` to disable the job. Administrators can open `/hangfire/recurring` on the API host and trigger `open-library-import` without moving the scheduled import. Details and data-use limitations are in the [catalog import instructions](docs/catalog-import.md).
 
 ## Test execution

@@ -23,6 +23,209 @@ namespace BookActivity.Domain.Test;
 
 public class OpenLibraryWorkerTests : BaseTest
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AfterDumpResumesAfterQuotaEvenIfAConsumedEditionDisappears(bool sameTimestamp)
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var since = new DateTime(2026, 11, 30, 0, 0, 0, DateTimeKind.Utc);
+            db.OpenLibraryImportStates.Add(new()
+            {
+                Id = 1,
+                LastSuccess = DateTime.UnixEpoch,
+                DiscoverySince = since
+            });
+            await db.SaveChangesAsync();
+
+            var editions = new[]
+            {
+                RecentEdition(3, "English", "eng", since.AddDays(3)),
+                RecentEdition(2, "Новинка", "rus", sameTimestamp ? since : since.AddDays(2)),
+                RecentEdition(1, "На границе", "rus", since)
+            };
+            var windows = new List<string>();
+            var api = new SearchHandler((query, _) =>
+            {
+                Assert.That(query, Does.Contain("edition_key:"));
+                return Page([], 0, 0);
+            }, json =>
+            {
+                var query = JsonSerializer.Deserialize<JsonElement>(json);
+                switch (query.GetProperty("type").GetString())
+                {
+                    case "/type/edition":
+                        Assert.That(query.GetProperty("sort").GetString(), Is.EqualTo("-created"));
+                        Assert.That(query.GetProperty("languages").GetString(), Is.EqualTo("/languages/rus"));
+                        windows.Add(query.GetProperty("created<").GetString());
+                        Assert.That(query.GetProperty("created>").GetString(), Does.StartWith("2026-11-29"));
+                        // Open Library removed the first row while we waited for the next quota.
+                        var visible = windows.Count == 1 ? editions : editions[(sameTimestamp ? 1 : 2)..];
+                        var offset = query.GetProperty("offset").GetInt32();
+                        return JsonContentResponse(JsonSerializer.Serialize(visible.Skip(offset)));
+                    case "/type/work":
+                        return JsonContentResponse("""
+                            [
+                              {"key":"/works/OL1W","authors":[{"author":{"key":"/authors/OL1A"}}]},
+                              {"key":"/works/OL2W","authors":[{"author":{"key":"/authors/OL1A"}}],
+                               "description":{"value":"Русская аннотация"},"subjects":["Mystery fiction"]}
+                            ]
+                            """);
+                    case "/type/author":
+                        return JsonContentResponse("""[{"key":"/authors/OL1A","name":"Иван Петров"}]""");
+                    default:
+                        throw new InvalidOperationException(json);
+                }
+            });
+            var worker = Worker(services, api);
+            await worker.RunAsync(default);
+
+            var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(state.SearchOffset, Is.EqualTo(2));
+            Assert.That(state.DiscoverySince, Is.EqualTo(since));
+            Assert.That(state.DiscoveryHead, Is.GreaterThan(since));
+            var book = await db.Books.SingleAsync();
+            Assert.That(book.Title, Is.EqualTo("Новинка"));
+            Assert.That(book.Description, Is.EqualTo("Русская аннотация"));
+            Assert.That(book.OpenLibraryCoverId, Is.EqualTo(42));
+            Assert.That(book.Isbn, Is.EqualTo("9780306406157"));
+
+            await worker.RunAsync(default, "resume");
+            Assert.That(windows, Has.Count.EqualTo(2));
+            Assert.That(windows[1], Is.EqualTo("2026-11-30T00:00:00.000001"));
+            Assert.That(await db.Books.Select(b => b.Title).ToListAsync(),
+                Is.EquivalentTo(new[] { "На границе", "Новинка" }));
+            var completed = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(completed.SearchOffset, Is.Zero);
+            Assert.That(completed.DiscoverySince, Is.EqualTo(state.DiscoveryHead));
+            Assert.That(completed.DiscoveryHead, Is.Null);
+            Assert.That(completed.LastSuccess, Is.EqualTo(state.LastSuccess));
+        });
+    }
+
+    private static object RecentEdition(int id, string title, string language, DateTime created) => new
+    {
+        key = $"/books/OL{id}M",
+        title,
+        languages = new[] { new { key = "/languages/" + language } },
+        works = new[] { new { key = $"/works/OL{id}W" } },
+        created = new
+        {
+            value = created.ToString("yyyy-MM-ddTHH:mm:ss.ffffff")
+        },
+        covers = new[] { -1, 42 },
+        isbn_13 = new[] { "9780306406157" },
+        description = "English description"
+    };
+
+    [Test]
+    public async Task ArrivalsResumeTheSamePeriodAfterFailureAndStartNextPeriodAtThePreviousEnd()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var since = DateTime.UtcNow.Date.AddDays(-2);
+            db.OpenLibraryImportStates.Add(new()
+            {
+                Id = 1,
+                LastSuccess = DateTime.UnixEpoch,
+                DiscoverySince = since
+            });
+            await db.SaveChangesAsync();
+
+            var calls = new List<JsonElement>();
+            var api = new SearchHandler((_, _) => throw new InvalidOperationException(), json =>
+            {
+                calls.Add(JsonSerializer.Deserialize<JsonElement>(json));
+                if (calls.Count == 1)
+                {
+                    var filtered = Enumerable.Range(1, 100)
+                        .Select(id => RecentEdition(id, "Latin", "rus", since.AddMinutes(100 - id)));
+                    return JsonContentResponse(JsonSerializer.Serialize(filtered));
+                }
+
+                return calls.Count == 2
+                    ? new HttpResponseMessage(HttpStatusCode.BadGateway)
+                    : JsonContentResponse("[]");
+            });
+
+            var worker = Worker(services, api);
+            Assert.ThrowsAsync<HttpRequestException>(() => worker.RunAsync(default));
+            var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(state.SearchOffset, Is.EqualTo(100));
+            Assert.That(state.DiscoverySince, Is.EqualTo(since));
+            Assert.That(state.DiscoveryHead, Is.Not.Null);
+
+            await worker.RunAsync(default);
+            await worker.RunAsync(default, "next-period");
+            Assert.That(calls.Select(q => q.GetProperty("offset").GetInt32()), Is.All.Zero);
+            Assert.That(calls[1].GetProperty("created<").GetDateTime(), Is.EqualTo(since.AddMicroseconds(1)));
+            Assert.That(calls[2].GetProperty("created<").GetDateTime(), Is.EqualTo(since.AddMicroseconds(1)));
+            Assert.That(calls[3].GetProperty("created>").GetDateTime(),
+                Is.EqualTo(state.DiscoveryHead.Value.AddMicroseconds(-1)));
+            Assert.That(await db.Books.AnyAsync(), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task EntirePageWithSameCreationTimeReadsTheRestOfThatGroup()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var since = DateTime.UtcNow.Date.AddDays(-1);
+            db.OpenLibraryImportStates.Add(new()
+            {
+                Id = 1,
+                LastSuccess = DateTime.UnixEpoch,
+                DiscoverySince = since
+            });
+            await db.SaveChangesAsync();
+
+            var calls = 0;
+            var api = new SearchHandler((_, _) => throw new InvalidOperationException(), json =>
+            {
+                var query = JsonSerializer.Deserialize<JsonElement>(json);
+                Assert.That(query.GetProperty("offset").GetInt32(), Is.EqualTo(calls * 100));
+                calls++;
+                var filtered = Enumerable.Range(1, calls == 1 ? 100 : 1)
+                    .Select(id => RecentEdition(id + 100 * calls, "Latin", "rus", since));
+                return JsonContentResponse(JsonSerializer.Serialize(filtered));
+            });
+
+            await Worker(services, api).RunAsync(default);
+            Assert.That(calls, Is.EqualTo(2));
+            var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(state.DiscoverySince, Is.GreaterThan(since));
+            Assert.That(state.SearchOffset, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task InvalidDiscoveryResponseKeepsTheLastCommittedWindow()
+    {
+        await WithServicesAsync(async (services, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var since = DateTime.UtcNow.Date.AddDays(-2);
+            db.OpenLibraryImportStates.Add(new()
+            {
+                Id = 1,
+                LastSuccess = DateTime.UnixEpoch,
+                DiscoverySince = since
+            });
+            await db.SaveChangesAsync();
+            var api = new SearchHandler((_, _) => throw new InvalidOperationException(),
+                _ => JsonContentResponse("""[{"key":"/books/OL1M"}]"""));
+            Assert.ThrowsAsync<InvalidDataException>(() => Worker(services, api).RunAsync(default));
+            var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(state.DiscoverySince, Is.EqualTo(since));
+            Assert.That(state.LastSuccess, Is.EqualTo(DateTime.UnixEpoch));
+            Assert.That(state.SearchOffset, Is.Zero);
+        });
+    }
+
     [Test]
     public async Task BackfillReschedulesWithSameCutoffWhenOpenLibraryRequestsADelay()
     {
