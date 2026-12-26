@@ -47,7 +47,10 @@ public partial class SessionTests
                       profileReviews(userId: "{{_currentUser.Id}}") { items { cover: {{bookField}} } }
                     }
                     """;
-                using var result = await client.PostAsJsonAsync("/graphql", new { query });
+                using var result = await client.PostAsJsonAsync("/graphql", new
+                {
+                    query
+                });
                 var json = JObject.Parse(await result.Content.ReadAsStringAsync());
                 Assert.That(json["errors"], Is.Null, json.ToString());
                 var covers = json.SelectTokens("$.data..cover").Values<string>().ToArray();

@@ -15,7 +15,10 @@ public sealed class LibraryBook
         get; set;
     }
 
-    public bool HasFile { get; set; }
+    public bool HasFile
+    {
+        get; set;
+    }
 
     public double ReadingFraction
     {

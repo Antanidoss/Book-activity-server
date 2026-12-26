@@ -39,15 +39,15 @@ public class LibraryCacheTests : BaseTest
               }
             }
             """).SetVariableValues(new Dictionary<string, object>
-            {
-                ["skip"] = skip,
-                ["take"] = PageSize,
-                ["sort"] = sort,
-                ["shelfId"] = shelfId?.ToString(),
-                ["withFullRead"] = withFullRead,
-                ["completed"] = completed,
-                ["title"] = title
-            }).Build();
+        {
+            ["skip"] = skip,
+            ["take"] = PageSize,
+            ["sort"] = sort,
+            ["shelfId"] = shelfId?.ToString(),
+            ["withFullRead"] = withFullRead,
+            ["completed"] = completed,
+            ["title"] = title
+        }).Build();
         var result = await executor.ExecuteAsync(request);
         using var json = JsonDocument.Parse(result.ToJson());
         Assert.That(json.RootElement.TryGetProperty("errors", out _), Is.False, result.ToJson());
@@ -73,8 +73,12 @@ public class LibraryCacheTests : BaseTest
 
             var file = new ReaderFile
             {
-                ActiveBookId = active.Id, FileName = "read.pdf", Content = [1], PageCount = 42,
-                Version = Guid.NewGuid(), PositionVersion = Guid.NewGuid()
+                ActiveBookId = active.Id,
+                FileName = "read.pdf",
+                Content = [1],
+                PageCount = 42,
+                Version = Guid.NewGuid(),
+                PositionVersion = Guid.NewGuid()
             };
             db.ReaderFiles.Add(file);
             await db.SaveChangesAsync();
@@ -90,6 +94,7 @@ public class LibraryCacheTests : BaseTest
                     Assert.That(item.GetProperty("hasFile").GetBoolean(),
                         Is.EqualTo(item.GetProperty("id").GetGuid() == active.Id));
                 }
+
                 Assert.That(sql.Commands.Count(s => s.Contains("reader_files")), Is.EqualTo(1));
                 Assert.That(string.Join('\n', sql.Commands), Does.Not.Contain("Content")
                     .And.Not.Contain("Position").And.Not.Contain("ImageData"));

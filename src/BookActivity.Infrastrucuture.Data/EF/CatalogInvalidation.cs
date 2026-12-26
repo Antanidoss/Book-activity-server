@@ -81,6 +81,7 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
                         _changes.Add((CatalogPart.Details, null));
                         _changes.Add((CatalogPart.Tags, null));
                     }
+
                     break;
                 case Book book:
                     InvalidateBook(book.Id);
@@ -89,11 +90,13 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
                         _changes.Add((CatalogPart.LibraryPage, null));
                         _changes.Add((CatalogPart.Shelves, null));
                     }
+
                     if (entry.State == EntityState.Deleted)
                     {
                         _changes.Add((CatalogPart.Diary, null));
                         _changes.Add((CatalogPart.Rating, book.Id));
                     }
+
                     break;
                 case BookCategory:
                 case BookAuthor:
@@ -103,6 +106,7 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
                     {
                         InvalidateBook((Guid)bookId.OriginalValue);
                     }
+
                     break;
                 case BookAnalysis analysis:
                     _changes.Add((CatalogPart.Tags, analysis.BookId));
@@ -151,6 +155,7 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
                 cache.Clear(part);
             }
         }
+
         _changes.Clear();
     }
 

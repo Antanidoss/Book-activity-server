@@ -76,13 +76,19 @@ internal sealed class CatalogLookupHandler(BookActivityContext db, CatalogCache 
                     TimeOfUpdate = b.TimeOfUpdate,
                     BookAuthors = b.BookAuthors.Select(a => new BookAuthor(a.Author)
                     {
-                        Id = a.Id, AuthorId = a.AuthorId, BookId = a.BookId,
-                        TimeOfCreation = a.TimeOfCreation, TimeOfUpdate = a.TimeOfUpdate
+                        Id = a.Id,
+                        AuthorId = a.AuthorId,
+                        BookId = a.BookId,
+                        TimeOfCreation = a.TimeOfCreation,
+                        TimeOfUpdate = a.TimeOfUpdate
                     }).ToArray(),
                     BookCategories = b.BookCategories.Select(c => new BookCategory(c.Category)
                     {
-                        Id = c.Id, CategoryId = c.CategoryId, BookId = c.BookId,
-                        TimeOfCreation = c.TimeOfCreation, TimeOfUpdate = c.TimeOfUpdate
+                        Id = c.Id,
+                        CategoryId = c.CategoryId,
+                        BookId = c.BookId,
+                        TimeOfCreation = c.TimeOfCreation,
+                        TimeOfUpdate = c.TimeOfUpdate
                     }).ToArray()
                 }).ToArrayAsync(ct), ct);
 

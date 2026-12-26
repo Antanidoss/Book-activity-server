@@ -124,6 +124,7 @@ public sealed class CatalogCache : IDisposable
                             }
                         }
                     }
+
                     batch.SetResult();
                 }
             }
@@ -152,6 +153,7 @@ public sealed class CatalogCache : IDisposable
             {
                 _entries.Remove(key);
             }
+
             foreach (var key in _loading.Keys.Where(k => k.Part == part).ToArray())
             {
                 _loading.Remove(key);

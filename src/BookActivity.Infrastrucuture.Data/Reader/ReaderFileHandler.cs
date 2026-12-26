@@ -291,6 +291,7 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
             db.InvalidateAfterCommit(CatalogPart.Diary, request.UserId);
             return new(ReaderFileStatus.Ok);
         }
+
         return new(await files.AnyAsync(ct) ? ReaderFileStatus.Conflict : ReaderFileStatus.NotFound);
     }
 }

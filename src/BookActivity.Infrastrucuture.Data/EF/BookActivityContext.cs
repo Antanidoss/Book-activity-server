@@ -208,6 +208,7 @@ namespace BookActivity.Infrastructure.Data.EF
             {
                 _invalidation = new CatalogInvalidation(cache);
             }
+
             _mediatorHandler = mediatorHandler;
             _configuration = configuration;
         }

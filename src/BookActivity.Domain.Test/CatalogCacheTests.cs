@@ -38,7 +38,11 @@ public class CatalogCacheTests : BaseTest
         Assert.That(second.IsCompleted, Is.False);
         cache.Remove(CatalogPart.Rating, 1);
         await cache.GetAsync(CatalogPart.Rating, 1, ttl, () => Task.FromResult(5), default);
-        loading.SetResult(new() { [1] = 1, [2] = 2 });
+        loading.SetResult(new()
+        {
+            [1] = 1,
+            [2] = 2
+        });
         await first;
         Assert.That((await second)[2], Is.EqualTo(2));
         var last = await cache.GetManyAsync<int, int>(CatalogPart.Rating, [1, 2, 3, 4], ttl, ids =>
@@ -159,6 +163,7 @@ public class CatalogCacheTests : BaseTest
                 await AssertSummary(3, 1, true);
                 Assert.That(sql.Commands.Any(s => s.Contains("avg(", StringComparison.OrdinalIgnoreCase)), Is.False);
             }
+
             var sender = services.GetRequiredService<ISender>();
             await sender.Send(new EditBookOpinion(opinion.Id, _currentUser.Id, 5, "two"));
             await AssertSummary(5, 1, true);

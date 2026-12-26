@@ -26,6 +26,7 @@ internal sealed class GetBookSummariesHandler(BookActivityContext db)
                 {
                     result[new(id, null)] = new(false, false, false);
                 }
+
                 continue;
             }
 

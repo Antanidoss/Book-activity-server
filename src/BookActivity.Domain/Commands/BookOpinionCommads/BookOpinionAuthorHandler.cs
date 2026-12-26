@@ -41,6 +41,7 @@ internal sealed class BookOpinionAuthorHandler(IDbContext db, CatalogCache cache
         {
             db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
         }
+
         await transaction.CommitAsync(cancellationToken);
 
         return Result(deleted, bookId);
