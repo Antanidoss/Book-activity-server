@@ -9,9 +9,15 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
             get; set;
         }
 
-        public GetActiveBookStatisticQuery(Guid appUserId)
+        public bool CalendarOnly
+        {
+            get;
+        }
+
+        public GetActiveBookStatisticQuery(Guid appUserId, bool calendarOnly = false)
         {
             AppUserId = appUserId;
+            CalendarOnly = calendarOnly;
         }
     }
 }

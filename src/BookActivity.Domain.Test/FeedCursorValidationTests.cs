@@ -25,6 +25,16 @@ public class FeedCursorValidationTests
         Assert.That(validator.Validate(new GetPosts(id, DateTime.SpecifyKind(now, DateTimeKind.Unspecified), id)).IsValid, Is.False);
     }
 
+    [TestCase(0)]
+    [TestCase(21)]
+    public async Task PostsRejectInvalidPageSizesBeforeDispatch(int take)
+    {
+        var controller = new FeedController(null);
+        var result = await controller.Posts(Guid.NewGuid(), null, null, default, take);
+
+        Assert.That(result, Is.InstanceOf<BadRequestResult>());
+    }
+
     [Test]
     public void GuestCursorRequiresUtcDateIdAndKnownType()
     {

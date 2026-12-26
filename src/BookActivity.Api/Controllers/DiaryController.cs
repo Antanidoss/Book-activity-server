@@ -13,7 +13,17 @@ namespace BookActivity.Api.Controllers;
 public sealed class DiaryController(ISender mediator, CurrentUser user) : ControllerBase
 {
     [HttpGet]
-    public Task<DiarySummary> Get(CancellationToken ct) => mediator.Send(new GetDiary(user.Id), ct);
+    public async Task<ActionResult<DiarySummary>> Get(CancellationToken ct,
+        [FromQuery] Guid[] activeBookIds, [FromQuery] bool summary = false)
+    {
+        var request = new GetDiary(user.Id, summary || activeBookIds.Length > 0 ? activeBookIds : null);
+        if (!(await new GetDiaryValidation().ValidateAsync(request, ct)).IsValid)
+        {
+            return BadRequest();
+        }
+
+        return await mediator.Send(request, ct);
+    }
 
     [HttpPut("time-zone")]
     public async Task<IActionResult> TimeZone([FromBody] string timeZone, CancellationToken ct) =>

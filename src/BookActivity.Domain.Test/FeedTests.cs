@@ -305,6 +305,14 @@ public class FeedTests : BaseTest
             await db.SaveChangesAsync();
             var mediator = services.GetRequiredService<ISender>();
             var first = await mediator.Send(new GetPosts(_currentUser.Id));
+            Assert.That(first, Has.Count.EqualTo(20));
+
+            var preview = await mediator.Send(new GetPosts(_currentUser.Id, Take: 5));
+            Assert.That(preview.Select(p => p.Id), Is.EqualTo(first.Take(5).Select(p => p.Id)));
+            var cursor = preview[3];
+            var next = await mediator.Send(new GetPosts(_currentUser.Id, cursor.CreatedAt, cursor.Id, Take: 1));
+            Assert.That(next.Single().Id, Is.EqualTo(preview[4].Id));
+
             db.Posts.Add(new Post { UserId = _currentUser.Id, Content = "[{\"text\":\"new\"}]" });
             var deleted = await db.Posts.SingleAsync(p => p.Id == first[0].Id);
             db.Posts.Remove(deleted);

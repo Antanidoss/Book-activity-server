@@ -14,6 +14,48 @@ namespace BookActivity.Domain.Test;
 public class DiaryTests : BaseTest
 {
     [Test]
+    public async Task DiaryPageIncludesOnlyRequestedOwnedBooksAndKeepsLifetimeTotals()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var api = services.GetRequiredService<ISender>();
+            var user = _currentUser.Id;
+            var first = new ActiveBook((await DbDataCreator.CreateBookAsync(db)).Id, user);
+            var book = await DbDataCreator.CreateBookAsync(db, "Second", authorIds: [], categoryIds: []);
+            var second = new ActiveBook(book.Id, user) { PaperPageCount = 100 };
+            db.ActiveBooks.AddRange(first, second);
+            await db.SaveChangesAsync();
+            await api.Send(new UpdatePaperPage(second.Id, user, 100, null));
+
+            var totals = await api.Send(new GetDiary(user, []));
+            Assert.That(totals.Entries, Is.Empty);
+            Assert.That(totals.TotalReadings, Is.EqualTo(1));
+            Assert.That(totals.Pages, Is.EqualTo(100));
+            var page = new GetDiary(user, [first.Id, Guid.NewGuid()]);
+            var result = await api.Send(page);
+            Assert.That(result.Entries.Single().ActiveBookId, Is.EqualTo(first.Id));
+            Assert.That(result.TotalReadings, Is.EqualTo(totals.TotalReadings));
+            Assert.That((await api.Send(new GetDiary(Guid.NewGuid(), [first.Id]))).Entries, Is.Empty);
+            Assert.That((await api.Send(new GetDiary(user))).Entries, Has.Count.EqualTo(2));
+            Assert.That(await api.Send(new Reread(user, second.Id, 1)), Is.True);
+            var history = (await api.Send(new GetDiary(user, [second.Id]))).Entries.Single().History;
+            Assert.That(history.Select(r => r.Number), Is.EqualTo(new[] { 2, 1 }));
+            Assert.That(history.Last().Finished, Is.Not.Null);
+        });
+    }
+
+    [Test]
+    public void DiaryPageRejectsOversizeAndEmptyIds()
+    {
+        var validator = new GetDiaryValidation();
+        var user = Guid.NewGuid();
+        Assert.That(validator.Validate(new GetDiary(user, [Guid.Empty])).IsValid, Is.False);
+        var ids = Enumerable.Range(0, 41).Select(_ => Guid.NewGuid()).ToArray();
+        Assert.That(validator.Validate(new GetDiary(user, ids)).IsValid, Is.False);
+        Assert.That(validator.Validate(new GetDiary(user, ids[..40])).IsValid, Is.True);
+    }
+
+    [Test]
     public async Task MovingOneSessionAcrossLocalMidnightCannotEarnTwoDays()
     {
         await WithServicesAsync(async (services, db) =>
@@ -189,7 +231,19 @@ public class DiaryTests : BaseTest
             Assert.That(summary.ReadToday, Is.False);
             Assert.That(summary.Entries.Single().Forecast, Is.EqualTo(today.AddDays(5)));
             var day = today.AddDays(-1).ToDateTime(TimeOnly.MinValue);
+            var calendarQuery = new GetActiveBookStatisticQuery(user, calendarOnly: true);
+            using (var sql = new SqlCapture(db.Database.GetDbConnection().Database))
+            {
+                var calendar = await api.Send(calendarQuery);
+                Assert.That(calendar.Books, Is.Empty);
+                Assert.That(calendar.ReadingProgressCalendar.Last().Progress, Is.EqualTo(25));
+                Assert.That(calendar.ReadingProgressCalendar.Last().Date, Is.EqualTo(day.ToString("dd-MM-yyyy")));
+                Assert.That(sql.Commands.Any(s => s.Contains("active_books")), Is.False);
+            }
+
             var stats = await api.Send(new GetActiveBookStatisticQuery(user));
+            Assert.That(stats.Books.Single().DailyProgress.Last().Progress, Is.EqualTo(25));
+            Assert.That((await api.Send(calendarQuery)).Books, Is.Empty);
             Assert.That(stats.ReadingProgressCalendar.Last().Date, Is.EqualTo(day.ToString("dd-MM-yyyy")));
             var detail = await api.Send(new GetActiveBooksStatisticByDayQuery(day, user));
             Assert.That(detail.Single().Progress, Is.EqualTo(25));
@@ -203,6 +257,10 @@ public class DiaryTests : BaseTest
                 Is.False);
             Assert.That(await api.Send(new SetDeadline(user, active.Id, input)), Is.True);
             Assert.That((await api.Send(new GetDiary(user))).Entries.Single().Deadline, Is.EqualTo(input.Deadline));
+            await api.Send(new SaveReadingTimeZone(user, "UTC"));
+            var shifted = await api.Send(calendarQuery);
+            Assert.That(shifted.ReadingProgressCalendar.Last().Date,
+                Is.EqualTo(day.AddDays(-1).ToString("dd-MM-yyyy")));
         });
     }
 

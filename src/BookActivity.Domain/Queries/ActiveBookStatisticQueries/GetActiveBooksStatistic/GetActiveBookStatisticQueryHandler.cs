@@ -28,15 +28,36 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
         public async Task<ActiveBooksStatistic> Handle(GetActiveBookStatisticQuery request,
             CancellationToken cancellationToken)
         {
-            var activeBookStatistics = _cache.GetActiveBookStatistic(request.AppUserId);
+            var activeBookStatistics = _cache.GetActiveBookStatistic(request.AppUserId, request.CalendarOnly);
             if (activeBookStatistics != null)
+            {
                 return activeBookStatistics;
-
-            var usersReadInfos = await _dbContext.ReadingEvents.AsNoTracking()
-                .Where(e => e.UserId == request.AppUserId).ToArrayAsync(cancellationToken);
+            }
 
             var zone = await ReadingDays.ZoneAsync(_dbContext, request.AppUserId, cancellationToken);
             var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone).Date;
+            var readings = _dbContext.ReadingEvents.AsNoTracking().Where(e => e.UserId == request.AppUserId);
+            if (request.CalendarOnly)
+            {
+                var deltas = await readings.Where(e => e.ProgressDelta > 0)
+                    .Select(e => new { e.Timestamp, e.ProgressDelta }).ToArrayAsync(cancellationToken);
+                var calendar = new ActiveBooksStatistic
+                {
+                    Today = DateOnly.FromDateTime(today),
+                    ReadingProgressCalendar = deltas.GroupBy(e => ReadingDays.Local(e.Timestamp, zone))
+                        .OrderBy(g => g.Key)
+                        .Select(g => new ReadingProgressPerDay
+                        {
+                            Date = g.Key.ToString(CalendarDateFormat),
+                            Progress = g.Sum(e => e.ProgressDelta.Value) * 100
+                        }).ToArray()
+                };
+                _cache.AddActiveBookStatistic(request.AppUserId, calendar, true);
+
+                return calendar;
+            }
+
+            var usersReadInfos = await readings.ToArrayAsync(cancellationToken);
             foreach (var entry in usersReadInfos)
             {
                 entry.Timestamp = TimeZoneInfo.ConvertTimeFromUtc(entry.Timestamp, zone);
@@ -103,7 +124,7 @@ namespace BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksS
                     .Sum(e => e.ProgressDelta.Value) * 100
             };
 
-            _cache.AddActiveBookStatistic(request.AppUserId, activeBookStatistics);
+            _cache.AddActiveBookStatistic(request.AppUserId, activeBookStatistics, false);
 
             return activeBookStatistics;
         }

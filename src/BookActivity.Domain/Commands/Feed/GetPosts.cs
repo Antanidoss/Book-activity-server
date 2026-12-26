@@ -4,5 +4,12 @@ using MediatR;
 
 namespace BookActivity.Domain.Commands.Feed;
 
-public sealed record GetPosts(Guid UserId, DateTime? Before = null, Guid? AfterId = null, Guid? ViewerId = null)
-    : IRequest<IReadOnlyList<FeedItem>>;
+public sealed record GetPosts(
+    Guid UserId,
+    DateTime? Before = null,
+    Guid? AfterId = null,
+    Guid? ViewerId = null,
+    int Take = GetPosts.MaxTake) : IRequest<IReadOnlyList<FeedItem>>
+{
+    public const int MaxTake = 20;
+}

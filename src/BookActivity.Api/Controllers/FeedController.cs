@@ -52,9 +52,9 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     [AllowAnonymous]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Posts(Guid userId, [FromQuery] DateTime? before, [FromQuery] Guid? afterId,
-        CancellationToken ct)
+        CancellationToken ct, [FromQuery] int take = GetPosts.MaxTake)
     {
-        var request = new GetPosts(userId, before, afterId, ViewerId);
+        var request = new GetPosts(userId, before, afterId, ViewerId, take);
         if (!new GetPostsValidation().Validate(request).IsValid)
             return BadRequest();
 

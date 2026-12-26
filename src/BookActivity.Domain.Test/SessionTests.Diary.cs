@@ -68,6 +68,11 @@ public partial class SessionTests
             Assert.That(result.GetProperty("goals").GetProperty("days").ValueKind, Is.EqualTo(JsonValueKind.Null));
             Assert.That(result.GetProperty("goalHistory").GetArrayLength(), Is.Zero);
             Assert.That(result.GetProperty("booksPerHour").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            var totals = await client.GetFromJsonAsync<JsonElement>(url + "?summary=true");
+            Assert.That(totals.GetProperty("entries").GetArrayLength(), Is.Zero);
+            var filter = url + "?activeBookIds=";
+            (await client.GetAsync(filter + Guid.NewGuid())).EnsureSuccessStatusCode();
+            Assert.That((await client.GetAsync(filter + Guid.Empty)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             var book = $"{url}/{Guid.NewGuid()}";
             var responses = new[]
             {

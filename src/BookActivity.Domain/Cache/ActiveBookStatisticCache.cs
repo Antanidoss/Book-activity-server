@@ -15,9 +15,9 @@ namespace BookActivity.Domain.Cache
             _cache = cache;
         }
 
-        public void AddActiveBookStatistic(Guid userId, ActiveBooksStatistic statistic)
+        public void AddActiveBookStatistic(Guid userId, ActiveBooksStatistic statistic, bool calendarOnly)
         {
-            var key = GetActiveBookStatisticCacheKey(userId);
+            var key = GetActiveBookStatisticCacheKey(userId, calendarOnly);
             _cache.Set(key, statistic, TimeSpan.FromSeconds(30));
         }
 
@@ -28,9 +28,9 @@ namespace BookActivity.Domain.Cache
             _cache.Set(key, activeBookStatisticByDays, TimeSpan.FromSeconds(30));
         }
 
-        public ActiveBooksStatistic GetActiveBookStatistic(Guid userId)
+        public ActiveBooksStatistic GetActiveBookStatistic(Guid userId, bool calendarOnly)
         {
-            var key = GetActiveBookStatisticCacheKey(userId);
+            var key = GetActiveBookStatisticCacheKey(userId, calendarOnly);
             _cache.TryGetValue(key, out ActiveBooksStatistic statistic);
 
             return statistic;
@@ -46,8 +46,8 @@ namespace BookActivity.Domain.Cache
 
         public void RemoveActiveBookStatistic(Guid userId)
         {
-            var key = GetActiveBookStatisticCacheKey(userId);
-            _cache.Remove(key);
+            _cache.Remove(GetActiveBookStatisticCacheKey(userId, true));
+            _cache.Remove(GetActiveBookStatisticCacheKey(userId, false));
         }
 
         public void RemoveActiveBookStatisticByDay(Guid userId, DateTime date)
@@ -56,9 +56,9 @@ namespace BookActivity.Domain.Cache
             _cache.Remove(key);
         }
 
-        private string GetActiveBookStatisticCacheKey(Guid userId)
+        private static string GetActiveBookStatisticCacheKey(Guid userId, bool calendarOnly)
         {
-            return $"ActiveBookStatistic_{userId}";
+            return $"ActiveBookStatistic_{userId}_{calendarOnly}";
         }
 
         private static (Guid, DateOnly) GetActiveBookStatisticByDayCacheKey(Guid userId, DateTime date)
