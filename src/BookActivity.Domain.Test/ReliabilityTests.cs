@@ -85,6 +85,117 @@ public class ReliabilityTests : BaseTest
     }
 
     [Test]
+    public async Task SlowNotificationOnlyBlocksItsOwnStream()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var first = new Notification("first", _currentUser.Id);
+            var other = new Notification("other", _currentUser.Id);
+            db.Notifications.AddRange(first, other);
+            db.OutboxMessages.AddRange(
+                OutboxMessage.Create(new NotificationModel(first.Id, _currentUser.Id, "first")),
+                OutboxMessage.Create(new NotificationModel(first.Id, _currentUser.Id, "next")),
+                OutboxMessage.Create(new NotificationModel(other.Id, _currentUser.Id, "other")));
+            await db.SaveChangesAsync();
+
+            var send = BlockSend("first");
+            var slow = services.GetRequiredService<OutboxDispatcher>().DispatchAsync();
+            try
+            {
+                await send.Started.WaitAsync(TimeSpan.FromSeconds(5));
+                await WithServicesAsync(async (otherServices, otherDb) =>
+                {
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    var attempted = await otherServices.GetRequiredService<OutboxDispatcher>().DispatchAsync(timeout.Token);
+                    Assert.That(attempted, Is.EqualTo(1));
+                    Assert.That(await otherDb.OutboxMessages.CountAsync(), Is.EqualTo(2));
+                    _hub.Verify(h => h.SendAsync(It.Is<NotificationModel>(n => n.NotificationId == other.Id)), Times.Once);
+                });
+
+                Assert.That(db.Database.CurrentTransaction, Is.Null);
+                Assert.That(db.Database.GetDbConnection().State, Is.EqualTo(System.Data.ConnectionState.Closed));
+            }
+            finally
+            {
+                send.Release.TrySetResult();
+                await slow;
+            }
+
+            Assert.That(await slow, Is.EqualTo(2));
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
+            _hub.Verify(h => h.SendAsync(It.Is<NotificationModel>(n => n.MessageNotification == "next")), Times.Once);
+        });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ExpiredDeliveryCannotDeleteOrRescheduleANewerReservation(bool failed)
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var notification = new Notification("hello", _currentUser.Id);
+            db.Notifications.Add(notification);
+            db.OutboxMessages.Add(OutboxMessage.Create(new NotificationModel(notification.Id, _currentUser.Id, "hello")));
+            await db.SaveChangesAsync();
+
+            using var other = services.CreateScope();
+            var otherDb = other.ServiceProvider.GetRequiredService<IDbContext>();
+            var send = BlockSend("hello");
+            var slow = services.GetRequiredService<OutboxDispatcher>().DispatchAsync();
+            try
+            {
+                await send.Started.WaitAsync(TimeSpan.FromSeconds(5));
+                var pending = await otherDb.OutboxMessages.SingleAsync(m => m.NextAttemptAt > DateTime.UtcNow);
+                pending.NextAttemptAt = DateTime.UnixEpoch;
+                await otherDb.SaveChangesAsync();
+
+                var resend = BlockSend("hello");
+                var retry = other.ServiceProvider.GetRequiredService<OutboxDispatcher>().DispatchAsync();
+                try
+                {
+                    await resend.Started.WaitAsync(TimeSpan.FromSeconds(5));
+                    var lease = await db.OutboxMessages.Select(m => m.NextAttemptAt).SingleAsync();
+                    if (failed)
+                    {
+                        send.Release.SetException(new IOException("offline"));
+                    }
+                    else
+                    {
+                        send.Release.SetResult();
+                    }
+
+                    await slow;
+                    var current = await db.OutboxMessages.AsNoTracking().SingleAsync();
+                    Assert.That(current.NextAttemptAt, Is.EqualTo(lease));
+                    Assert.That(current.Attempts, Is.Zero);
+                }
+                finally
+                {
+                    resend.Release.TrySetResult();
+                    await retry;
+                }
+            }
+            finally
+            {
+                send.Release.TrySetResult();
+                await slow;
+            }
+
+            Assert.That(await db.OutboxMessages.CountAsync(), Is.Zero);
+            _hub.Verify(h => h.SendAsync(It.Is<NotificationModel>(n => n.NotificationId == notification.Id)), Times.Exactly(2));
+        });
+    }
+
+    private (Task Started, TaskCompletionSource Release) BlockSend(string text)
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _hub.Setup(h => h.SendAsync(It.Is<NotificationModel>(n => n.MessageNotification == text)))
+            .Callback(() => started.SetResult()).Returns(release.Task);
+        return (started.Task, release);
+    }
+
+    [Test]
     public async Task FailedNotificationIsRetriedWithoutDuplicatingStoredNotification()
     {
         await WithServicesAsync(async (services, db) =>
@@ -95,9 +206,13 @@ public class ReliabilityTests : BaseTest
             await db.SaveChangesAsync();
             _hub.Setup(h => h.SendAsync(It.IsAny<NotificationModel>())).ThrowsAsync(new IOException("offline"));
             var dispatcher = services.GetRequiredService<OutboxDispatcher>();
+            var before = await db.OutboxMessages.Select(m => DateTime.UtcNow).SingleAsync();
             await dispatcher.DispatchAsync();
             var pending = await db.OutboxMessages.SingleAsync();
+            var after = await db.OutboxMessages.Select(m => DateTime.UtcNow).SingleAsync();
             Assert.That(pending.Attempts, Is.EqualTo(1));
+            Assert.That(pending.LastError, Is.EqualTo(nameof(IOException)));
+            Assert.That(pending.NextAttemptAt, Is.InRange(before.AddSeconds(2), after.AddSeconds(2)));
             pending.NextAttemptAt = null;
             await db.SaveChangesAsync();
             _hub.Setup(h => h.SendAsync(It.IsAny<NotificationModel>())).Returns(Task.CompletedTask);

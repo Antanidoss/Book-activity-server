@@ -13,6 +13,7 @@ using System.Threading;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Infrastructure.Data.EF.Configuration;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Storage;
 using BookActivity.Domain.Core;
 using FluentValidation.Results;
 using Microsoft.Extensions.Configuration;
@@ -275,6 +276,9 @@ namespace BookActivity.Infrastructure.Data.EF
         public Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default) =>
             DatabaseLock.AcquireAsync(this, resource, cancellationToken);
 
+        public Task<IDbContextTransaction> BeginReadSnapshotAsync(CancellationToken cancellationToken) =>
+            Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken);
+
         public void InvalidateAfterCommit(CatalogPart part, Guid userId) =>
             _invalidation?.Schedule(Database.CurrentTransaction?.TransactionId, part, userId);
 
@@ -304,8 +308,29 @@ namespace BookActivity.Infrastructure.Data.EF
                 ConstraintName: "FK_book_author_authors_AuthorId" or "FK_book_category_categories_CategoryId"
             };
 
+        // PostgreSQL pg_c_utf8 uppercases dotless i, while ToUpperInvariant preserves it.
+        public static string CatalogKey(string value) => value.Replace('ı', 'I').ToUpperInvariant();
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            builder.HasPostgresExtension("pg_trgm");
+            builder.Entity<ActiveBook>().HasIndex(b => new { b.BookId, b.UserId });
+            builder.Entity<Book>().HasIndex(b => new { b.TimeOfCreation, b.Id }).IsDescending(true, false);
+            // Use Unicode simple case mapping even when the database locale is C.
+            builder.Entity<Book>().Property<string>("TitleKey")
+                .HasComputedColumnSql("upper(\"Title\" COLLATE \"pg_c_utf8\")", stored: true);
+            builder.Entity<Author>().Property<string>("NameKey")
+                .HasComputedColumnSql("upper((\"FirstName\" || ' ' || \"Surname\") COLLATE \"pg_c_utf8\")", stored: true);
+            builder.Entity<Author>().Property<string>("OriginalNameKey")
+                .HasComputedColumnSql("upper(\"OriginalName\" COLLATE \"pg_c_utf8\")", stored: true);
+            builder.Entity<Book>().HasIndex("TitleKey").HasMethod("gin").HasOperators("gin_trgm_ops");
+            builder.Entity<Author>().HasIndex("NameKey").HasMethod("gin").HasOperators("gin_trgm_ops");
+            builder.Entity<Author>().HasIndex("OriginalNameKey").HasMethod("gin").HasOperators("gin_trgm_ops");
+            // Exact import batches otherwise recheck every trigram match for each title and name.
+            builder.Entity<Book>().HasIndex(["TitleKey"], "IX_books_TitleKey_Exact");
+            builder.Entity<Author>().HasIndex(["NameKey"], "IX_authors_NameKey_Exact");
+            builder.Entity<Author>().HasIndex(["OriginalNameKey"], "IX_authors_OriginalNameKey_Exact");
+
             builder.Entity<BookAnalysis>().HasKey(a => a.BookId);
             builder.Entity<BookAnalysis>().HasOne(a => a.Book).WithOne()
                 .HasForeignKey<BookAnalysis>(a => a.BookId).OnDelete(DeleteBehavior.Cascade);

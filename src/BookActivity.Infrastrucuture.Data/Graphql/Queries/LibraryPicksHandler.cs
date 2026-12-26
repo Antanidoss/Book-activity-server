@@ -1,3 +1,4 @@
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using MediatR;
@@ -10,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries;
 
-internal sealed class LibraryPicksHandler(BookActivityContext db)
+internal sealed class LibraryPicksHandler(BookActivityContext db, CatalogCache cache)
     : IRequestHandler<GetLibraryPicks, LibrarySection[]>
 {
     private const int SectionSize = 8;
@@ -21,9 +22,9 @@ internal sealed class LibraryPicksHandler(BookActivityContext db)
         var sections = new List<(LibrarySectionKind Kind, Guid[] Ids)>();
         var used = new List<Guid>();
 
-        async Task Add(LibrarySectionKind kind, IQueryable<Guid> query, int take = SectionSize)
+        void Add(LibrarySectionKind kind, IEnumerable<Guid> candidates, int take = SectionSize)
         {
-            var ids = await query.Take(take).ToArrayAsync(ct);
+            var ids = candidates.Except(used).Take(take).ToArray();
             if (ids.Length > 0)
             {
                 sections.Add((kind, ids));
@@ -33,28 +34,34 @@ internal sealed class LibraryPicksHandler(BookActivityContext db)
 
         if (request.UserId is Guid userId)
         {
-            await Add(LibrarySectionKind.Personal, Personal(userId));
+            Add(LibrarySectionKind.Personal, await Personal(userId).Take(SectionSize).ToArrayAsync(ct));
         }
 
-        await Add(LibrarySectionKind.Popular, db.ActiveBooks.Where(a => !used.Contains(a.BookId))
-            .GroupBy(a => a.BookId).OrderByDescending(g => g.Select(a => a.UserId).Distinct().Count())
-            .ThenBy(g => g.Key).Select(g => g.Key));
-        await Add(LibrarySectionKind.Rated, db.BookOpinions.Where(o => !used.Contains(o.BookId))
-            .GroupBy(o => o.BookId).Where(g => g.Average(o => o.Grade) >= HighRating)
-            .OrderByDescending(g => g.Average(o => o.Grade)).ThenByDescending(g => g.Count())
-            .ThenBy(g => g.Key).Select(g => g.Key));
-
-        var remaining = db.Books.Where(b => !used.Contains(b.Id));
-        var count = await remaining.CountAsync(ct);
+        // Each earlier section can exclude up to SectionSize candidates from a shared ranking.
+        var rankings = await cache.GetAsync(CatalogPart.LibraryPicks, Guid.Empty, TimeSpan.FromSeconds(30), async () =>
+        {
+            var popular = await db.ActiveBooks.GroupBy(a => a.BookId)
+                .OrderByDescending(g => g.Select(a => a.UserId).Distinct().Count())
+                .ThenBy(g => g.Key).Select(g => g.Key).Take(2 * SectionSize).ToArrayAsync(ct);
+            var rated = await db.BookOpinions.GroupBy(o => o.BookId).Where(g => g.Average(o => o.Grade) >= HighRating)
+                .OrderByDescending(g => g.Average(o => o.Grade)).ThenByDescending(g => g.Count())
+                .ThenBy(g => g.Key).Select(g => g.Key).Take(3 * SectionSize).ToArrayAsync(ct);
+            var newest = await db.Books.OrderByDescending(b => b.TimeOfCreation).ThenBy(b => b.Id)
+                .Select(b => b.Id).Take(4 * SectionSize).ToArrayAsync(ct);
+            return (popular, rated, newest, total: await db.Books.CountAsync(ct));
+        }, ct);
+        Add(LibrarySectionKind.Popular, rankings.popular);
+        Add(LibrarySectionKind.Rated, rankings.rated);
+        var count = Math.Max(0, rankings.total - used.Count);
         var recent = count < 6 ? count : Math.Min(SectionSize, count / 2);
-        await Add(LibrarySectionKind.Recent, remaining.OrderByDescending(b => b.TimeOfCreation)
-            .ThenBy(b => b.Id).Select(b => b.Id), recent);
+        Add(LibrarySectionKind.Recent, rankings.newest, recent);
         if (count > recent)
         {
             // Book IDs are random UUIDs. Move the window daily without shuffling the entire catalog.
             var day = DateOnly.FromDateTime(DateTime.UtcNow).DayNumber;
             var skip = new Random(day).Next(Math.Max(1, count - recent - SectionSize + 1));
-            await Add(LibrarySectionKind.Daily, remaining.OrderBy(b => b.Id).Skip(skip).Select(b => b.Id));
+            Add(LibrarySectionKind.Daily, await db.Books.Where(b => !used.Contains(b.Id))
+                .OrderBy(b => b.Id).Skip(skip).Select(b => b.Id).Take(SectionSize).ToArrayAsync(ct));
         }
 
         var books = await CatalogQueryHandlers.WithAuthorsForPicks(

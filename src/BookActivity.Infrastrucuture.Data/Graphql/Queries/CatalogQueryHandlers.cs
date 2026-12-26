@@ -5,10 +5,11 @@ using System.Threading.Tasks;
 using BookActivity.Domain.Commands.BookCommands.Validations;
 using BookActivity.Domain.Dna;
 using BookActivity.Domain.Models;
-using BookActivity.Domain.Specifications.BookSpecs;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Shared.Constants;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
+using static Microsoft.EntityFrameworkCore.EF;
 
 namespace BookActivity.Infrastructure.Data.Graphql.Queries;
 
@@ -39,7 +40,7 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
             }).ToArray()
         });
 
-    public Task<IQueryable<Book>> Handle(SearchBooks request, CancellationToken cancellationToken)
+    public async Task<IQueryable<Book>> Handle(SearchBooks request, CancellationToken cancellationToken)
     {
         var books = context.Books.AsQueryable();
         if (request.Tags is { Length: > 0 })
@@ -54,40 +55,61 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
 
         if (request.MinimumRating != BookOpinion.GradeMin || request.MaximumRating != BookOpinion.GradeMax)
         {
-            books = books.Where(new BookByRatingRange(request.MinimumRating, request.MaximumRating));
+            var rated = context.BookOpinions.GroupBy(o => o.BookId)
+                .Where(g => g.Average(o => o.Grade) >= request.MinimumRating &&
+                    g.Average(o => o.Grade) <= request.MaximumRating)
+                .Select(g => g.Key);
+            books = books.Where(b => rated.Contains(b.Id));
         }
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var term = request.Search.Trim();
-            var text = term.ToLower();
+            var pattern = "%" + term.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
+            var keyPattern = BookActivityContext.CatalogKey(pattern);
+            var matches = context.Books.Where(b => Functions.Like(Property<string>(b, "TitleKey"), keyPattern, @"\"))
+                .Select(b => b.Id)
+                .Concat(context.Set<BookAuthor>().Where(a =>
+                    Functions.Like(Property<string>(a.Author, "NameKey"), keyPattern, @"\") ||
+                    Functions.Like(Property<string>(a.Author, "OriginalNameKey"), keyPattern, @"\"))
+                    .Select(a => a.BookId));
             var isbn = IsbnValidation.Normalize(term);
-            var matchIsbn = isbn.Length > 0 && IsbnValidation.IsValid(isbn);
-            var tagKeys = context.BookTags.Where(tag => tag.Name.ToLower().Contains(text)).Select(tag => tag.Key);
-            var formatKeys = BookTag.Formats.Where(pair => pair.Value.Name.ToLowerInvariant().Contains(text))
+            if (isbn.Length > 0 && IsbnValidation.IsValid(isbn))
+            {
+                matches = matches.Concat(context.Books.Where(b => b.Isbn != null &&
+                    b.Isbn.Replace("-", "").Replace(" ", "").ToUpper() == isbn).Select(b => b.Id));
+            }
+
+            var tagKeys = await context.BookTags.Where(tag => Functions.ILike(tag.Name, pattern, @"\"))
+                .Select(tag => tag.Key).ToArrayAsync(cancellationToken);
+            var formatKeys = BookTag.Formats.Where(pair => pair.Value.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
                 .Select(pair => pair.Key).ToArray();
-            var tagged = context.CurrentAnalyses().Where(analysis =>
-                analysis.TagKeys.Any(key => tagKeys.Contains(key)) ||
-                analysis.Formats.Any(format => formatKeys.Contains(format)));
-            books = books.Where(book =>
-                book.Title.ToLower().Contains(text) ||
-                book.BookAuthors.Any(link =>
-                    (link.Author.FirstName + " " + link.Author.Surname).ToLower().Contains(text) ||
-                    (link.Author.OriginalName != null && link.Author.OriginalName.ToLower().Contains(text))) ||
-                (matchIsbn && book.Isbn != null && book.Isbn.Replace("-", "").Replace(" ", "").ToUpper() == isbn) ||
-                tagged.Any(analysis => analysis.BookId == book.Id));
+            if (tagKeys.Length > 0 || formatKeys.Length > 0)
+            {
+                matches = matches.Concat(context.CurrentAnalyses().Where(a =>
+                    a.TagKeys.Any(key => tagKeys.Contains(key)) || a.Formats.Any(format => formatKeys.Contains(format)))
+                    .Select(a => a.BookId));
+            }
+
+            books = books.Where(b => matches.Contains(b.Id));
         }
 
-        books = request.Sort switch
+        if (request.Sort == CatalogBookSort.Popular)
+        {
+            var popularity = context.ActiveBooks.GroupBy(a => a.BookId)
+                .Select(g => new { BookId = g.Key, Readers = g.Select(a => a.UserId).Distinct().Count() });
+            return books.LeftJoin(popularity, b => b.Id, p => p.BookId,
+                    (book, p) => new { Book = book, Readers = (int?)p.Readers ?? 0 })
+                .OrderByDescending(b => b.Readers).ThenByDescending(b => b.Book.TimeOfCreation)
+                .ThenBy(b => b.Book.Id).Select(b => b.Book);
+        }
+
+        return request.Sort switch
         {
             CatalogBookSort.Newest => books.OrderByDescending(b => b.TimeOfCreation).ThenBy(b => b.Id),
             CatalogBookSort.Oldest => books.OrderBy(b => b.TimeOfCreation).ThenBy(b => b.Id),
-            CatalogBookSort.Popular => books.OrderByDescending(b => b.ActiveBooks.Select(a => a.UserId).Distinct().Count())
-                .ThenByDescending(b => b.TimeOfCreation).ThenBy(b => b.Id),
             _ => books
         };
-
-        return Task.FromResult(books);
     }
 
     public Task<IQueryable<AppUser>> Handle(SearchUsers request, CancellationToken cancellationToken)

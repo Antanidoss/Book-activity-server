@@ -96,6 +96,7 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
 
         db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
         db.InvalidateAfterCommit(CatalogPart.Diary, request.UserId);
+        db.InvalidateAfterCommit(CatalogPart.ReadingStatistics, request.UserId);
         if (transaction != null)
             await transaction.CommitAsync(ct);
 

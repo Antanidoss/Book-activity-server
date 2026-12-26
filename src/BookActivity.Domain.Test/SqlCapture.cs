@@ -10,6 +10,11 @@ internal sealed class SqlCapture : IObserver<DiagnosticListener>, IObserver<KeyV
     private readonly IDisposable _all;
     public List<string> Commands { get; } = new();
 
+    public Action<CommandExecutedEventData> OnCommand
+    {
+        get; init;
+    }
+
     public SqlCapture(string database)
     {
         _database = database;
@@ -25,7 +30,10 @@ internal sealed class SqlCapture : IObserver<DiagnosticListener>, IObserver<KeyV
     public void OnNext(KeyValuePair<string, object> value)
     {
         if (value.Value is CommandExecutedEventData data && data.Command.Connection?.Database == _database)
+        {
             Commands.Add(data.Command.CommandText);
+            OnCommand?.Invoke(data);
+        }
     }
 
     public void OnCompleted()

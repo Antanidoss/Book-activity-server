@@ -27,7 +27,6 @@ namespace BookActivity.Domain.Events.ActiveBookStatisticEvents
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            _cache.RemoveActiveBookStatistic(notification.UserId.Value);
             _cache.RemoveActiveBookStatisticByDay(notification.UserId.Value, notification.Timestamp.Date);
 
             return Task.CompletedTask;
@@ -37,7 +36,6 @@ namespace BookActivity.Domain.Events.ActiveBookStatisticEvents
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            _cache.RemoveActiveBookStatistic(notification.UserId.Value);
             _cache.RemoveActiveBookStatisticByDay(notification.UserId.Value, notification.Timestamp.Date);
 
             return Task.CompletedTask;
@@ -49,11 +47,8 @@ namespace BookActivity.Domain.Events.ActiveBookStatisticEvents
                 .Where(r => r.ActiveBookId == notification.AggregateId)
                 .ToArrayAsync(cancellationToken);
 
-            _cache.RemoveActiveBookStatistic(notification.UserId.Value);
-
             foreach (var updateEvent in updateActiveBookEvents)
                 _cache.RemoveActiveBookStatisticByDay(notification.UserId.Value, updateEvent.Timestamp.Date);
-
         }
     }
 }

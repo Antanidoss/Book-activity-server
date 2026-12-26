@@ -101,6 +101,7 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
 
                 db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
                 db.InvalidateAfterCommit(CatalogPart.Diary, request.UserId);
+                db.InvalidateAfterCommit(CatalogPart.ReadingStatistics, request.UserId);
 
                 // The final checkpoint may arrive before the last page when the tab closes.
                 if (update.SessionId is Guid sessionId)
