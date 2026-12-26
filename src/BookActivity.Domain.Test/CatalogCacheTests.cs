@@ -71,6 +71,7 @@ public class CatalogCacheTests : BaseTest
                     bookAuthors { author { firstName surname } }
                     bookCategories { category { title } }
                   }
+                  tagSuggestions(title: "ПРИР", take: 20)
                   bookTags(bookId: "{{book.Id}}")
                 }
                 """;
@@ -105,10 +106,12 @@ public class CatalogCacheTests : BaseTest
             Assert.That(card.GetProperty("title").GetString(), Is.EqualTo(book.Title));
             Assert.That(card.GetProperty("bookCategories")[0].GetProperty("category").GetProperty("title")
                 .GetString(), Is.EqualTo(category.Title));
+            Assert.That(after.GetProperty("tagSuggestions")[0].GetString(), Is.EqualTo(tag.Name));
             Assert.That(after.GetProperty("bookTags")[0].GetString(), Is.EqualTo(tag.Name));
             category.Title = "История";
             await db.SaveChangesAsync();
             var updated = await Query(services, query);
+            Assert.That(updated.GetProperty("tagSuggestions").GetArrayLength(), Is.Zero);
             Assert.That(updated.GetProperty("bookTags").GetArrayLength(), Is.Zero);
         });
 

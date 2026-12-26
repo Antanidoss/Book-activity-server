@@ -13,6 +13,7 @@ public enum CatalogPart
     Authors,
     Details,
     Tags,
+    TagSuggestions,
     Rating,
     LibraryPage,
     Shelves,

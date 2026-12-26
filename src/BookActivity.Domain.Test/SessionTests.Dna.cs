@@ -88,7 +88,7 @@ public partial class SessionTests
             var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
             var topic = BookTag.Parse("Маркетинг");
             var cases = BookTag.Parse("Разбор кейсов");
-            db.BookTags.AddRange(topic, cases);
+            db.BookTags.AddRange(topic, cases, BookTag.Parse("Без книг"));
             var mixed = await DbDataCreator.CreateBookAsync(db, "Mixed", authorIds: [], categoryIds: []);
             var analysis = new BookAnalysis { BookId = mixed.Id };
             analysis.Complete(mixed.TimeOfUpdate, [], [topic.Key, cases.Key],
@@ -101,7 +101,12 @@ public partial class SessionTests
                 var response = await client.PostAsJsonAsync("/graphql", new
                 {
                     query = """
-                        query Tags($mixed: UUID!, $format: UUID!) {
+                        query Tags($mixed: UUID!, $format: UUID!, $tags: [String!]!) {
+                          tagSuggestions(title: "", take: 20)
+                          partial: tagSuggestions(title: "КЕЙС", take: 1)
+                          invalid: tagSuggestions(title: "", take: 0)
+                          selected: books(tags: $tags, take: 1) { totalCount }
+                          formats: books(tags: ["Чек-листы", "Прикладная"], take: 5) { totalCount }
                           mixed: bookTags(bookId: $mixed)
                           format: bookTags(bookId: $format)
                           cases: books(tag: " разбор   КЕЙСОВ ", take: 5) { totalCount }
@@ -112,7 +117,8 @@ public partial class SessionTests
                     variables = new
                     {
                         mixed = mixed.Id,
-                        format = formatOnly.Id
+                        format = formatOnly.Id,
+                        tags = new[] { "маркетинг", "Разбор кейсов" }
                     }
                 });
                 var result = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -121,6 +127,12 @@ public partial class SessionTests
             }
 
             var data = await Query();
+            Assert.That(data.GetProperty("tagSuggestions").Deserialize<string[]>(),
+                Is.EqualTo(new[] { "Маркетинг", "Разбор кейсов", "Чек-листы" }));
+            Assert.That(data.GetProperty("partial").Deserialize<string[]>(), Is.EqualTo(new[] { "Разбор кейсов" }));
+            Assert.That(data.GetProperty("invalid").GetArrayLength(), Is.Zero);
+            Assert.That(data.GetProperty("selected").GetProperty("totalCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(data.GetProperty("formats").GetProperty("totalCount").GetInt32(), Is.EqualTo(1));
             Assert.That(data.GetProperty("mixed").Deserialize<string[]>(),
                 Is.EqualTo(new[] { "Маркетинг", "Разбор кейсов", "Чек-листы" }));
             Assert.That(data.GetProperty("format").Deserialize<string[]>(), Is.EqualTo(new[] { "Разбор кейсов" }));

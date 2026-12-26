@@ -282,6 +282,7 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             _cache?.Remove(CatalogPart.Details, bookId);
             _cache?.Remove(CatalogPart.Tags, bookId);
+            _cache?.Remove(CatalogPart.TagSuggestions, Guid.Empty);
         }
 
         public void ClearChangeTracker()
