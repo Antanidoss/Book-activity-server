@@ -49,6 +49,7 @@ namespace BookActivity.Infrastructure.Data
             services.AddScoped<IRequestHandler<FindCatalogAuthors, AuthorSuggestions>, CatalogLookupHandler>();
             services.AddScoped<IRequestHandler<FindCatalogCategories, CategorySuggestions>, CatalogLookupHandler>();
             services.AddScoped<IRequestHandler<GetCatalogDetails, Book[]>, CatalogLookupHandler>();
+            services.AddScoped<IRequestHandler<FindCatalogTags, string[]>, CatalogLookupHandler>();
             services.AddScoped<IRequestHandler<GetCatalogTags, string[]>, CatalogLookupHandler>();
             services.AddScoped<IRequestHandler<GetBookRatings, IReadOnlyDictionary<Guid, BookRating>>,
                 GetBookRatingsHandler>();

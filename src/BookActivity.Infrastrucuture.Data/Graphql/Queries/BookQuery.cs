@@ -58,7 +58,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         public Task<IQueryable<Book>> GetBooks(
             [Service] ISender mediator, int averageRatingFrom = BookOpinion.GradeMin,
             int averageRatingTo = BookOpinion.GradeMax, CatalogBookSort? sort = null, string search = null,
-            CatalogRatingRangeInput ratingRange = null, string tag = null)
+            CatalogRatingRangeInput ratingRange = null, string tag = null, string[] tags = null)
         {
             var range = ratingRange ?? new CatalogRatingRangeInput(averageRatingFrom, averageRatingTo);
             if (!RatingValidation.Validate(range).IsValid)
@@ -69,7 +69,12 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
                     .Build());
             }
 
-            return mediator.Send(new SearchBooks(range.From, range.To, sort, search, tag));
+            if (!string.IsNullOrWhiteSpace(tag))
+            {
+                tags = [tag, .. tags ?? []];
+            }
+
+            return mediator.Send(new SearchBooks(range.From, range.To, sort, search, tags));
         }
 
         public Task<LibrarySection[]> GetLibraryPicks([Service] ISender mediator, [Service] IServiceProvider services,
@@ -84,6 +89,9 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
 
         public Task<AuthorSuggestions> GetAuthorSuggestions([Service] ISender mediator, string name, int take,
             CancellationToken ct) => mediator.Send(new FindCatalogAuthors(name, take), ct);
+
+        public Task<string[]> GetTagSuggestions([Service] ISender mediator, string title, int take,
+            CancellationToken ct) => mediator.Send(new FindCatalogTags(title, take), ct);
 
         public Task<CategorySuggestions> GetCategorySuggestions([Service] ISender mediator, string title, int take,
             CancellationToken ct) => mediator.Send(new FindCatalogCategories(title, take), ct);
