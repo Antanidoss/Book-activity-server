@@ -25,6 +25,7 @@ internal sealed class CatalogLookupHandler(BookActivityContext db, CatalogCache 
     IRequestHandler<FindCatalogAuthors, AuthorSuggestions>,
     IRequestHandler<FindCatalogCategories, CategorySuggestions>,
     IRequestHandler<GetCatalogDetails, Book[]>,
+    IRequestHandler<FindCatalogTags, string[]>,
     IRequestHandler<GetCatalogTags, string[]>
 {
     private const int MaxSuggestions = 20;
@@ -60,6 +61,29 @@ internal sealed class CatalogLookupHandler(BookActivityContext db, CatalogCache 
                 .Select(c => new CategorySuggestion(c.Id, c.Title)).ToArrayAsync(ct), ct);
         return new(categories.Where(c => c.Title.Contains(request.Title, StringComparison.OrdinalIgnoreCase))
             .Take(Math.Min(request.Take, MaxSuggestions)).ToArray());
+    }
+
+    public async Task<string[]> Handle(FindCatalogTags request, CancellationToken ct)
+    {
+        if (request.Title is null or { Length: > BookTag.MaxLength } || request.Take < 1)
+        {
+            return [];
+        }
+
+        var names = await cache.GetAsync(CatalogPart.TagSuggestions, Guid.Empty, BookLifetime,
+            () => LoadTagSuggestions(ct), ct);
+        var term = request.Title.Trim();
+        return names.Where(name => name.Contains(term, StringComparison.OrdinalIgnoreCase))
+            .Take(Math.Min(request.Take, MaxSuggestions)).ToArray();
+    }
+
+    private async Task<string[]> LoadTagSuggestions(CancellationToken ct)
+    {
+        var analyses = db.CurrentAnalyses();
+        var keys = await analyses.SelectMany(a => a.TagKeys).Distinct().ToArrayAsync(ct);
+        var formats = await analyses.SelectMany(a => a.Formats).Distinct().ToArrayAsync(ct);
+        var names = await TagNames(keys, formats, ct);
+        return names.Order(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     public Task<Book[]> Handle(GetCatalogDetails request, CancellationToken ct) =>
@@ -99,9 +123,14 @@ internal sealed class CatalogLookupHandler(BookActivityContext db, CatalogCache 
     {
         var analysis = await db.CurrentAnalyses().Where(a => a.BookId == bookId)
             .Select(a => new { a.TagKeys, a.Formats }).SingleOrDefaultAsync(ct);
-        var keys = (analysis?.TagKeys ?? []).Where(BookTag.IsVisible).ToArray();
+        return await TagNames(analysis?.TagKeys ?? [], analysis?.Formats ?? [], ct);
+    }
+
+    private async Task<string[]> TagNames(string[] tagKeys, string[] formatKeys, CancellationToken ct)
+    {
+        var keys = tagKeys.Where(BookTag.IsVisible).ToArray();
         var names = await db.TagNamesAsync(keys, ct);
-        var formats = (analysis?.Formats ?? []).Where(BookTag.Formats.ContainsKey)
+        var formats = formatKeys.Where(BookTag.Formats.ContainsKey)
             .Select(key => BookTag.Formats[key]).Where(tag => !keys.Contains(tag.Key));
         return names.Concat(formats.Select(tag => tag.Name)).Distinct().ToArray();
     }

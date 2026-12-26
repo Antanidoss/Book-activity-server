@@ -42,13 +42,14 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
     public Task<IQueryable<Book>> Handle(SearchBooks request, CancellationToken cancellationToken)
     {
         var books = context.Books.AsQueryable();
-        if (!string.IsNullOrWhiteSpace(request.Tag))
+        if (request.Tags is { Length: > 0 })
         {
-            var key = BookTag.Parse(request.Tag)?.Key;
-            var format = BookTag.FormatKey(key);
+            var keys = request.Tags.Select(BookTag.Parse).Where(tag => tag != null)
+                .Select(tag => tag.Key).Distinct().ToArray();
+            var formats = keys.Select(BookTag.FormatKey).Where(format => format != null).ToArray();
             var matching = context.CurrentAnalyses().Where(a =>
-                a.TagKeys.Contains(key) || (format != null && a.Formats.Contains(format)));
-            books = key == null ? books.Where(_ => false) : books.Where(b => matching.Any(a => a.BookId == b.Id));
+                a.TagKeys.Any(key => keys.Contains(key)) || a.Formats.Any(format => formats.Contains(format)));
+            books = books.Where(b => matching.Any(a => a.BookId == b.Id));
         }
 
         if (request.MinimumRating != BookOpinion.GradeMin || request.MaximumRating != BookOpinion.GradeMax)

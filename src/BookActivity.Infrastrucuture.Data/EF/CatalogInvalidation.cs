@@ -146,6 +146,11 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
 
         foreach (var (part, id) in _changes)
         {
+            if (part == CatalogPart.Tags)
+            {
+                cache.Remove(CatalogPart.TagSuggestions, Guid.Empty);
+            }
+
             if (id.HasValue)
             {
                 cache.Remove(part, id.Value);
