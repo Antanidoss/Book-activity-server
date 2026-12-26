@@ -13,6 +13,7 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
     private const int DefaultIntervalDays = 1;
     private const int DefaultBookLimit = 1_000;
     private const int MaxBookLimit = 10_000;
+    private static readonly int[] StalledRetryMinutes = [1, 2, 4, 8, 16, 32, 60];
     internal static readonly TimeSpan AttemptTimeout = TimeSpan.FromMinutes(10);
     private readonly DateTime? developmentStartup = environment.IsDevelopment() ? DateTime.UtcNow : null;
     private bool hasAcquiredLease;
@@ -25,7 +26,11 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
     }
 
     [AutomaticRetry(Attempts = 0)]
-    public async Task RunAsync(CancellationToken stoppingToken, string manualJobId = null, int? resumeOffset = null)
+    public Task RunAsync(CancellationToken stoppingToken, string manualJobId = null, int? resumeOffset = null) =>
+        RunAsync(stoppingToken, manualJobId, resumeOffset, 0);
+
+    [AutomaticRetry(Attempts = 0)]
+    public async Task RunAsync(CancellationToken stoppingToken, string manualJobId, int? resumeOffset, int stalledAttempts)
     {
         var days = configuration.GetValue("OpenLibrary:IntervalDays", DefaultIntervalDays);
         var limit = configuration.GetValue("OpenLibrary:BooksPerRun", DefaultBookLimit);
@@ -65,6 +70,7 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
 
         hasAcquiredLease = true;
         int? nextOffset = null;
+        var nextStalledAttempts = 0;
         DateTime? retryAt = null;
         OpenLibraryImportAttempt attempt = null;
         OpenLibraryTranslation translator = null;
@@ -108,19 +114,32 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
                 throw new TimeoutException($"Open Library continuation made no progress at offset {nextOffset}.", error);
             }
         }
-        catch (OpenLibraryRetryException error)
+        catch (HttpRequestException error) when (error is OpenLibraryRetryException ||
+            error.StatusCode == HttpStatusCode.ServiceUnavailable)
         {
-            retryAt = error.RetryAt;
-            logger.LogWarning("Open Library asked to retry after {RetryAt}", retryAt);
+            retryAt = (error as OpenLibraryRetryException)?.RetryAt ?? DateTime.UtcNow.AddMinutes(1);
             if (!refreshOnly && error.StatusCode == HttpStatusCode.ServiceUnavailable)
             {
                 nextOffset = await CommittedOffsetAsync();
                 if (nextOffset.HasValue && nextOffset == resumeOffset)
                 {
-                    logger.LogError("Open Library continuation made no progress at offset {Offset}", nextOffset);
-                    throw;
+                    if (stalledAttempts >= StalledRetryMinutes.Length)
+                    {
+                        logger.LogError("Open Library exhausted retries at offset {Offset}", nextOffset);
+                        throw;
+                    }
+
+                    var backoff = DateTime.UtcNow.AddMinutes(StalledRetryMinutes[stalledAttempts]);
+                    if (backoff > retryAt)
+                    {
+                        retryAt = backoff;
+                    }
+
+                    nextStalledAttempts = stalledAttempts + 1;
                 }
             }
+
+            logger.LogWarning("Open Library returned {StatusCode}. Retry after {RetryAt}", error.StatusCode, retryAt);
         }
         finally
         {
@@ -132,7 +151,8 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         {
             // Hangfire stores scheduled timestamps in whole seconds.
             var resumeAt = retryAt?.AddSeconds(1) ?? DateTime.UtcNow;
-            jobs.Schedule<OpenLibraryWorker>(worker => worker.RunAsync(CancellationToken.None, manualJobId, nextOffset),
+            jobs.Schedule<OpenLibraryWorker>(
+                worker => worker.RunAsync(CancellationToken.None, manualJobId, nextOffset, nextStalledAttempts),
                 new DateTimeOffset(resumeAt));
             logger.LogInformation("Queued Open Library continuation at offset {Offset} for {ResumeAt}", nextOffset, resumeAt);
         }

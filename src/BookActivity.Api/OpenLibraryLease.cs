@@ -53,6 +53,12 @@ internal static class OpenLibraryLease
 
         if (manualJobId != null)
         {
+            // Only a new dashboard trigger carries an ID here. Continuations keep their quota.
+            if (state.IsManualCycle == true)
+            {
+                state.PendingCount = 0;
+            }
+
             // Accept each Hangfire invocation once, including redelivery after the import committed.
             db.Add(new OpenLibraryManualRun { JobId = manualJobId });
         }
