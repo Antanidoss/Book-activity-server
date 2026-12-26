@@ -1,3 +1,4 @@
+using System.Net;
 using BookActivity.Infrastructure.Data.EF;
 using Microsoft.EntityFrameworkCore;
 using Hangfire;
@@ -101,11 +102,7 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
                 retryAt = attempt.RetryAt;
             }
 
-            // A cancelled page can still have uncommitted changes in the tracker.
-            nextOffset = await db.OpenLibraryImportStates
-                .Where(s => s.LeaseId == lease && s.IsManualCycle != null)
-                .Select(s => (int?)s.SearchOffset)
-                .SingleOrDefaultAsync(stoppingToken);
+            nextOffset = await CommittedOffsetAsync();
             if (nextOffset.HasValue && nextOffset == resumeOffset)
             {
                 throw new TimeoutException($"Open Library continuation made no progress at offset {nextOffset}.", error);
@@ -115,6 +112,15 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         {
             retryAt = error.RetryAt;
             logger.LogWarning("Open Library asked to retry after {RetryAt}", retryAt);
+            if (!refreshOnly && error.StatusCode == HttpStatusCode.ServiceUnavailable)
+            {
+                nextOffset = await CommittedOffsetAsync();
+                if (nextOffset.HasValue && nextOffset == resumeOffset)
+                {
+                    logger.LogError("Open Library continuation made no progress at offset {Offset}", nextOffset);
+                    throw;
+                }
+            }
         }
         finally
         {
@@ -128,7 +134,13 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
             var resumeAt = retryAt?.AddSeconds(1) ?? DateTime.UtcNow;
             jobs.Schedule<OpenLibraryWorker>(worker => worker.RunAsync(CancellationToken.None, manualJobId, nextOffset),
                 new DateTimeOffset(resumeAt));
-            logger.LogInformation("Open Library import timed out. Queued continuation at offset {Offset}", nextOffset);
+            logger.LogInformation("Queued Open Library continuation at offset {Offset} for {ResumeAt}", nextOffset, resumeAt);
         }
+
+        // A cancelled page can still have uncommitted changes in the tracker.
+        Task<int?> CommittedOffsetAsync() => db.OpenLibraryImportStates
+            .Where(s => s.LeaseId == lease && s.IsManualCycle != null)
+            .Select(s => (int?)s.SearchOffset)
+            .SingleOrDefaultAsync(stoppingToken);
     }
 }

@@ -1000,7 +1000,7 @@ public class OpenLibraryWorkerTests : BaseTest
     }
 
     [Test]
-    public async Task ShortDiscoveryOutageRetriesTheSamePageOnlyOnce()
+    public async Task RepeatedDiscoveryOutageContinuesManualImportAfterRetryAtWithRemainingQuota()
     {
         await WithServicesAsync(async (services, database) =>
         {
@@ -1018,7 +1018,8 @@ public class OpenLibraryWorkerTests : BaseTest
                 };
             });
 
-            await Worker(services, api, limit: 2).RunAsync(default);
+            var jobs = new Mock<IBackgroundJobClient>();
+            await Worker(services, api, limit: 2, jobs: jobs.Object).RunAsync(default, "manual-244");
 
             var db = (BookActivityContext)database;
             var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
@@ -1026,7 +1027,27 @@ public class OpenLibraryWorkerTests : BaseTest
             Assert.That(state.SearchOffset, Is.EqualTo(1));
             Assert.That(state.PendingCount, Is.EqualTo(1));
             Assert.That(state.NextAttempt, Is.Not.Null);
+            Assert.That(state.LeaseId, Is.Null);
             Assert.That(calls, Is.EqualTo(3));
+
+            var invocation = jobs.Invocations.Single();
+            var scheduled = (Hangfire.States.ScheduledState)invocation.Arguments[1];
+            Assert.That(scheduled.EnqueueAt, Is.GreaterThanOrEqualTo(state.NextAttempt.Value));
+            await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.NextAttempt, (DateTime?)null));
+            var resumed = new SearchHandler((_, offset) =>
+            {
+                Assert.That(offset, Is.EqualTo(1));
+                return Page([OpenLibraryImportTests.Document(2, "Вторая"), OpenLibraryImportTests.Document(3, "Третья")], offset, 3);
+            });
+            var queued = (Hangfire.Common.Job)invocation.Arguments[0];
+            var worker = Worker(services, resumed, limit: 2, jobs: jobs.Object);
+            await (Task)queued.Method.Invoke(worker, queued.Args.ToArray());
+
+            var completed = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
+            Assert.That(await db.Books.CountAsync(), Is.EqualTo(2));
+            Assert.That(completed.IsManualCycle, Is.Null);
+            Assert.That(completed.LastSuccess, Is.EqualTo(DateTime.UnixEpoch));
+            Assert.That(jobs.Invocations, Has.Count.EqualTo(1));
         });
     }
 
@@ -1040,7 +1061,8 @@ public class OpenLibraryWorkerTests : BaseTest
             {
                 Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromHours(2)) }
             });
-            var worker = Worker(services, api);
+            var jobs = new Mock<IBackgroundJobClient>();
+            var worker = Worker(services, api, jobs: jobs.Object);
             await worker.RunAsync(default);
             await worker.RunAsync(default);
             var db = (BookActivityContext)database;
@@ -1050,6 +1072,20 @@ public class OpenLibraryWorkerTests : BaseTest
             Assert.That(state.LastSuccess, Is.EqualTo(DateTime.UnixEpoch));
             Assert.That(state.LeaseId, Is.Null);
             Assert.That(await db.Books.AnyAsync(), Is.False);
+            if (status == HttpStatusCode.TooManyRequests)
+            {
+                Assert.That(jobs.Invocations, Is.Empty);
+                return;
+            }
+
+            var queued = (Hangfire.Common.Job)jobs.Invocations.Single().Arguments[0];
+            await db.OpenLibraryImportStates.ExecuteUpdateAsync(set => set.SetProperty(s => s.NextAttempt, (DateTime?)null));
+            var error = Assert.CatchAsync<HttpRequestException>(() => (Task)queued.Method.Invoke(worker, queued.Args.ToArray()));
+            Assert.That(error.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+            Assert.That(jobs.Invocations, Has.Count.EqualTo(1));
+            await db.Entry(state).ReloadAsync();
+            Assert.That(state.LeaseId, Is.Null);
+            Assert.That(state.NextAttempt, Is.GreaterThan(DateTime.UtcNow.AddHours(1)));
         });
     }
 
