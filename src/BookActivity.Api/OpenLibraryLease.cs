@@ -12,7 +12,7 @@ internal static class OpenLibraryLease
     private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromSeconds(30);
 
     public static async Task<Guid?> AcquireAsync(BookActivityContext db, DateTime? completedSince, bool startNewBatch,
-        CancellationToken ct, string manualJobId = null)
+        CancellationToken ct, string manualJobId = null, int? resumeOffset = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.AcquireLockAsync(LockName, ct);
@@ -20,6 +20,12 @@ internal static class OpenLibraryLease
         var now = DateTime.UtcNow;
         if (state != null && (state.LeaseUntil > now || state.NextAttempt > now))
             return null;
+
+        // A delayed or redelivered continuation must not start a new cycle.
+        if (resumeOffset.HasValue && (state?.IsManualCycle == null || state.SearchOffset != resumeOffset))
+        {
+            return null;
+        }
 
         if (manualJobId != null && await db.Set<OpenLibraryManualRun>().AnyAsync(run => run.JobId == manualJobId, ct))
             return null;

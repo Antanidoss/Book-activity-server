@@ -6,7 +6,8 @@ using Hangfire.Server;
 namespace BookActivity.Api;
 
 public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguration configuration,
-    ILogger<OpenLibraryWorker> logger, IHttpClientFactory clients, IHostEnvironment environment)
+    ILogger<OpenLibraryWorker> logger, IHttpClientFactory clients, IHostEnvironment environment,
+    IBackgroundJobClient jobs, TimeProvider clock)
 {
     private const int DefaultIntervalDays = 1;
     private const int DefaultBookLimit = 1_000;
@@ -22,15 +23,16 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         return RunAsync(cancellationToken, manual ? context.BackgroundJob.Id : null);
     }
 
-    public async Task RunAsync(CancellationToken stoppingToken, string manualJobId = null)
+    [AutomaticRetry(Attempts = 0)]
+    public async Task RunAsync(CancellationToken stoppingToken, string manualJobId = null, int? resumeOffset = null)
     {
         var days = configuration.GetValue("OpenLibrary:IntervalDays", DefaultIntervalDays);
         var limit = configuration.GetValue("OpenLibrary:BooksPerRun", DefaultBookLimit);
         if (days < 1 || limit is < 1 or > MaxBookLimit)
             throw new InvalidOperationException($"OpenLibrary interval must be positive and book limit must be between 1 and {MaxBookLimit}.");
 
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        deadline.CancelAfter(AttemptTimeout);
+        using var timeout = new CancellationTokenSource(AttemptTimeout, clock);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeout.Token);
         var ct = deadline.Token;
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
@@ -41,14 +43,19 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         if (developmentStartup > completedSince)
             completedSince = developmentStartup.Value;
 
-        var startNewBatch = developmentStartup.HasValue && !hasAcquiredLease;
-        var lease = await OpenLibraryLease.AcquireAsync(db, completedSince, startNewBatch, ct, manualJobId);
+        var continuing = resumeOffset.HasValue;
+        var startNewBatch = !continuing && developmentStartup.HasValue && !hasAcquiredLease;
+        var lease = await OpenLibraryLease.AcquireAsync(db, completedSince, startNewBatch, ct,
+            continuing ? null : manualJobId, resumeOffset);
         var useMyMemory = string.Equals(configuration["OpenLibrary:TranslationProvider"], "MyMemory", StringComparison.OrdinalIgnoreCase);
         var refreshOnly = lease == null;
         if (refreshOnly)
         {
-            if (manualJobId != null || !useMyMemory || !await OpenLibraryMissingDescriptions.Pending(db).AnyAsync(ct))
+            if (continuing || manualJobId != null || !useMyMemory ||
+                !await OpenLibraryMissingDescriptions.Pending(db).AnyAsync(ct))
+            {
                 return;
+            }
 
             lease = await OpenLibraryLease.AcquireAsync(db, null, false, ct);
             if (lease == null)
@@ -56,7 +63,9 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         }
 
         hasAcquiredLease = true;
+        int? nextOffset = null;
         DateTime? retryAt = null;
+        OpenLibraryImportAttempt attempt = null;
         OpenLibraryTranslation translator = null;
         try
         {
@@ -75,13 +84,31 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
             if (!refreshOnly)
             {
                 // Reserve the free quota for books that actually entered the catalog.
-                var attempt = new OpenLibraryImportAttempt(db, search, translator, logger, translateDiscovery: !useMyMemory);
-                await attempt.RunAsync(lease.Value, limit, manualJobId == null ? completedSince : null, ct);
+                attempt = new OpenLibraryImportAttempt(db, search, translator, logger, translateDiscovery: !useMyMemory);
+                await attempt.RunAsync(lease.Value, limit, manualJobId == null ? completedSince : null, continuing, ct);
             }
 
             if (manualJobId == null && useMyMemory && !translationPaused && !translator.QuotaFinished)
             {
                 await OpenLibraryMissingDescriptions.FillAsync(db, search, translator, ct);
+            }
+        }
+        catch (OperationCanceledException error) when (timeout.IsCancellationRequested &&
+            !stoppingToken.IsCancellationRequested && !refreshOnly)
+        {
+            if (attempt?.RetryAt > DateTime.UtcNow)
+            {
+                retryAt = attempt.RetryAt;
+            }
+
+            // A cancelled page can still have uncommitted changes in the tracker.
+            nextOffset = await db.OpenLibraryImportStates
+                .Where(s => s.LeaseId == lease && s.IsManualCycle != null)
+                .Select(s => (int?)s.SearchOffset)
+                .SingleOrDefaultAsync(stoppingToken);
+            if (nextOffset.HasValue && nextOffset == resumeOffset)
+            {
+                throw new TimeoutException($"Open Library continuation made no progress at offset {nextOffset}.", error);
             }
         }
         catch (OpenLibraryRetryException error)
@@ -93,6 +120,15 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         {
             DateTime? translationRetryAt = translator?.QuotaFinished == true ? DateTime.UtcNow.AddDays(1) : null;
             await OpenLibraryLease.ReleaseAsync(db, lease.Value, retryAt, translationRetryAt);
+        }
+
+        if (nextOffset.HasValue)
+        {
+            // Hangfire stores scheduled timestamps in whole seconds.
+            var resumeAt = retryAt?.AddSeconds(1) ?? DateTime.UtcNow;
+            jobs.Schedule<OpenLibraryWorker>(worker => worker.RunAsync(CancellationToken.None, manualJobId, nextOffset),
+                new DateTimeOffset(resumeAt));
+            logger.LogInformation("Open Library import timed out. Queued continuation at offset {Offset}", nextOffset);
         }
     }
 }
