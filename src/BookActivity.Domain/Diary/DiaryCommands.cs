@@ -81,11 +81,17 @@ internal sealed class DiaryCommands(IDbContext db, ActiveBookStatisticCache cach
             return false;
         }
 
-        return await db.BookReadings
+        var updated = await db.BookReadings
             .Where(r => r.ActiveBookId == request.ActiveBookId && r.Number == input.Number &&
                 db.ActiveBooks.Any(b => b.Id == r.ActiveBookId && b.UserId == request.UserId &&
                     b.ReadingNumber == r.Number && b.ReadingFraction < 1))
             .ExecuteUpdateAsync(set => set.SetProperty(r => r.Deadline, input.Deadline), ct) == 1;
+        if (updated)
+        {
+            db.InvalidateAfterCommit(CatalogPart.Diary, request.UserId);
+        }
+
+        return updated;
     }
 
     public async Task<bool> Handle(Reread request, CancellationToken ct)
@@ -123,6 +129,8 @@ internal sealed class DiaryCommands(IDbContext db, ActiveBookStatisticCache cach
 
         db.BookReadings.Add(new BookReading { ActiveBookId = id, Number = next, StartedAt = now });
         await db.SaveChangesAsync(ct);
+        db.InvalidateAfterCommit(CatalogPart.LibraryPage, userId);
+        db.InvalidateAfterCommit(CatalogPart.Diary, userId);
         await transaction.CommitAsync(ct);
         cache.RemoveActiveBookStatistic(userId);
         return true;

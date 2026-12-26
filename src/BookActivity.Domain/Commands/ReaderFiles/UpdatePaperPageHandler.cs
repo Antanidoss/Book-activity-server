@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Diary;
 using BookActivity.Domain.Events.ActiveBookEvent;
@@ -93,6 +94,8 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
             await ReadingDays.CheckAwardAsync(db, entry, ct);
         }
 
+        db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
+        db.InvalidateAfterCommit(CatalogPart.Diary, request.UserId);
         if (transaction != null)
             await transaction.CommitAsync(ct);
 

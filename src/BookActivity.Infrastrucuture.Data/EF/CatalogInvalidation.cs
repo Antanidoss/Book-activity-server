@@ -17,15 +17,30 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
     private readonly HashSet<(CatalogPart Part, Guid? Id)> _changes = new();
     private Guid? _transactionId;
 
-    public void Capture(BookActivityContext db)
+    public void Schedule(Guid? transactionId, CatalogPart part, Guid userId)
     {
-        var transactionId = db.Database.CurrentTransaction?.TransactionId;
+        if (transactionId == null)
+        {
+            cache.Remove(part, userId);
+            return;
+        }
+
+        SelectTransaction(transactionId);
+        _changes.Add((part, userId));
+    }
+
+    private void SelectTransaction(Guid? transactionId)
+    {
         if (transactionId == null || transactionId != _transactionId)
         {
             _changes.Clear();
             _transactionId = transactionId;
         }
+    }
 
+    public void Capture(BookActivityContext db)
+    {
+        SelectTransaction(db.Database.CurrentTransaction?.TransactionId);
         foreach (var entry in db.ChangeTracker.Entries())
         {
             if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
@@ -35,6 +50,29 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
 
             switch (entry.Entity)
             {
+                case ActiveBook active:
+                    _changes.Add((CatalogPart.LibraryPage, active.UserId));
+                    _changes.Add((CatalogPart.Diary, active.UserId));
+                    break;
+                case LibraryPlan plan:
+                    _changes.Add((CatalogPart.LibraryPage, plan.UserId));
+                    break;
+                case BookShelf shelf:
+                    _changes.Add((CatalogPart.Shelves, shelf.UserId));
+                    _changes.Add((CatalogPart.LibraryPage, shelf.UserId));
+                    break;
+                case ReadingGoal goal:
+                    _changes.Add((CatalogPart.Diary, goal.UserId));
+                    break;
+                case GoalCompletion completion:
+                    _changes.Add((CatalogPart.Diary, completion.UserId));
+                    break;
+                case ReadingEvent progress:
+                    _changes.Add((CatalogPart.Diary, progress.UserId));
+                    break;
+                case ReadingSession session when session.FinishedAt.HasValue:
+                    _changes.Add((CatalogPart.Diary, session.UserId));
+                    break;
                 case Category:
                 case Author:
                     _changes.Add((entry.Entity is Category ? CatalogPart.Categories : CatalogPart.Authors, null));
@@ -46,8 +84,14 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
                     break;
                 case Book book:
                     InvalidateBook(book.Id);
+                    if (entry.State != EntityState.Added)
+                    {
+                        _changes.Add((CatalogPart.LibraryPage, null));
+                        _changes.Add((CatalogPart.Shelves, null));
+                    }
                     if (entry.State == EntityState.Deleted)
                     {
+                        _changes.Add((CatalogPart.Diary, null));
                         _changes.Add((CatalogPart.Rating, book.Id));
                     }
                     break;
@@ -68,9 +112,16 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
                     break;
                 case BookOpinion opinion:
                     _changes.Add((CatalogPart.Rating, opinion.BookId));
+                    _changes.Add((CatalogPart.LibraryPage, opinion.UserId));
                     break;
-                case AppUser when entry.State == EntityState.Deleted:
+                case AppUser user when entry.State == EntityState.Deleted:
                     _changes.Add((CatalogPart.Rating, null));
+                    _changes.Add((CatalogPart.Diary, user.Id));
+                    _changes.Add((CatalogPart.LibraryPage, user.Id));
+                    _changes.Add((CatalogPart.Shelves, user.Id));
+                    break;
+                case AppUser user when entry.Property(nameof(AppUser.ShelfOrder)).IsModified:
+                    _changes.Add((CatalogPart.Shelves, user.Id));
                     break;
             }
         }

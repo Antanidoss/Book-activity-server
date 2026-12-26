@@ -13,7 +13,10 @@ public enum CatalogPart
     Authors,
     Details,
     Tags,
-    Rating
+    Rating,
+    LibraryPage,
+    Shelves,
+    Diary
 }
 
 public sealed class CatalogCache : IDisposable
@@ -21,6 +24,23 @@ public sealed class CatalogCache : IDisposable
     private readonly MemoryCache _entries = new(new MemoryCacheOptions { SizeLimit = 4096 });
     private readonly Dictionary<(CatalogPart Part, object Id), TaskCompletionSource> _loading = new();
     private readonly Lock _gate = new();
+
+    public Task<T> GetForUserAsync<T>(CatalogPart part, Guid userId, object request, TimeSpan ttl,
+        Func<Task<T>> load, CancellationToken ct)
+    {
+        // Removing the owner's token invalidates every filter and page, including loads still in flight.
+        object token;
+        lock (_gate)
+        {
+            token = _entries.GetOrCreate((part, (object)userId), entry =>
+            {
+                entry.SetSize(1).SetAbsoluteExpiration(ttl);
+                return new object();
+            });
+        }
+
+        return GetAsync(part, (token, request), ttl, load, ct);
+    }
 
     public async Task<T> GetAsync<T>(CatalogPart part, object id, TimeSpan ttl, Func<Task<T>> load,
         CancellationToken ct)

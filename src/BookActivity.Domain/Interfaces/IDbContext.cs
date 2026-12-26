@@ -1,3 +1,4 @@
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Dna;
 using BookActivity.Domain.Achievements;
@@ -197,6 +198,8 @@ namespace BookActivity.Domain.Interfaces
         }
         Task<List<AchievementContribution>> ReadAchievementContributionsAsync(Guid userId, string activity,
             int maxThreshold, CancellationToken ct);
+
+        void InvalidateAfterCommit(CatalogPart part, Guid userId);
 
         Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default);
         Task SaveCommandChangesAsync(CancellationToken cancellationToken = default);

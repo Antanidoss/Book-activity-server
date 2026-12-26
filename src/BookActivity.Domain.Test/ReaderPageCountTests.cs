@@ -14,7 +14,7 @@ namespace BookActivity.Domain.Test;
 
 public class ReaderPageCountTests : BaseTest
 {
-    private static IFormFile Pdf(int pages)
+    internal static IFormFile Pdf(int pages)
     {
         var builder = new PdfDocumentBuilder();
         for (var i = 0; i < pages; i++)

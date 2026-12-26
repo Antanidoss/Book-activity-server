@@ -161,6 +161,7 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
                     select new LibraryBook
                     {
                         Id = (Guid?)reading.Id,
+                        HasFile = context.ReaderFiles.Any(f => f.ActiveBookId == reading.Id),
                         Book = book,
                         ReadingFraction = (double?)reading.ReadingFraction ?? 0,
                         PaperPageCount = reading.PaperPageCount,

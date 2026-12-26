@@ -9,22 +9,29 @@ public sealed class LibraryBook
     {
         get; set;
     }
+
     public Book Book
     {
         get; set;
     }
+
+    public bool HasFile { get; set; }
+
     public double ReadingFraction
     {
         get; set;
     }
+
     public int? PaperPageCount
     {
         get; set;
     }
+
     public DateTime TimeOfCreation
     {
         get; set;
     }
+
     public DateTime TimeOfUpdate
     {
         get; set;

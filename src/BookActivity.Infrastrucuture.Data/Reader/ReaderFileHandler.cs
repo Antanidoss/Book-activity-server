@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Commands.ActiveBookCommands.AddActiveBook;
 using BookActivity.Domain.Commands.ReaderFiles;
 using BookActivity.Domain.Commands.Shelves;
@@ -148,9 +149,11 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
             }
 
             await db.SaveChangesAsync(ct);
+            db.InvalidateAfterCommit(CatalogPart.Shelves, userId);
         }
 
         await LibraryPlans.RemoveAsync(db, userId, bookId, ct);
+        db.InvalidateAfterCommit(CatalogPart.LibraryPage, userId);
         await transaction.CommitAsync(ct);
 
         return new(ReaderFileStatus.Ok, ActiveBookId: activeBookId);
@@ -256,6 +259,8 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         if (locked != 1)
             return new(ReaderFileStatus.Conflict, "Reading progress changed.");
 
+        db.InvalidateAfterCommit(CatalogPart.LibraryPage, userId);
+        db.InvalidateAfterCommit(CatalogPart.Diary, userId);
         if (transaction != null)
             await transaction.CommitAsync(ct);
         return new(ReaderFileStatus.Ok, File: new(version, name, totalPages));
@@ -281,7 +286,11 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
             && f.ActiveBook.UserId == request.UserId);
         var deleted = await files.Where(f => f.Version == request.Version.Value).ExecuteDeleteAsync(ct);
         if (deleted == 1)
+        {
+            db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
+            db.InvalidateAfterCommit(CatalogPart.Diary, request.UserId);
             return new(ReaderFileStatus.Ok);
+        }
         return new(await files.AnyAsync(ct) ? ReaderFileStatus.Conflict : ReaderFileStatus.NotFound);
     }
 }

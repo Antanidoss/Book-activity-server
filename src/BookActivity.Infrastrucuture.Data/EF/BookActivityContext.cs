@@ -274,6 +274,9 @@ namespace BookActivity.Infrastructure.Data.EF
         public Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default) =>
             DatabaseLock.AcquireAsync(this, resource, cancellationToken);
 
+        public void InvalidateAfterCommit(CatalogPart part, Guid userId) =>
+            _invalidation?.Schedule(Database.CurrentTransaction?.TransactionId, part, userId);
+
         public void InvalidateBookDetails(Guid bookId)
         {
             _cache?.Remove(CatalogPart.Details, bookId);
