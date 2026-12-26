@@ -34,6 +34,7 @@ public class StartupDatabaseTests
             {
                 ["ConnectionStrings:PostgresSQL"] = connection,
                 ["OpenLibrary:Enabled"] = "true",
+                ["OpenAI:ApiKey"] = "fake",
                 ["ProductionAccounts:Admin:Email"] = "admin@example.test",
                 ["ProductionAccounts:Admin:Password"] = "admin-password-123",
                 ["ProductionAccounts:Editorial:Email"] = "editor@example.test",
@@ -77,6 +78,8 @@ public class StartupDatabaseTests
             api.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test").Protect("value");
             Assert.That(await db.DataProtectionKeys.AnyAsync(), Is.True);
             using var jobs = api.Services.GetRequiredService<JobStorage>().GetConnection();
+            Assert.That(jobs.GetRecurringJobs().Select(job => job.Id),
+                Is.EquivalentTo(new[] { "open-library-import", "book-dna" }));
             var id = api.Services.GetRequiredService<IBackgroundJobClient>().Enqueue(() => Console.WriteLine("OK"));
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
             while (jobs.GetStateData(id)?.Name != "Succeeded")

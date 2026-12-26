@@ -9,6 +9,8 @@ using System.Net.Http.Json;
 using BookActivity.Common.Test;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
+using Hangfire;
+using Hangfire.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BookActivity.Domain.Test;
@@ -372,30 +374,72 @@ public partial class SessionTests
         });
     }
 
-    [Test]
-    public async Task DnaWorkerPublishesAnalysisViaTheRegisteredApi()
+    [TestCase(null, 500)]
+    [TestCase("1", 1)]
+    public async Task HangfireAnalyzesBookWithoutOpenLibraryAndStopsAtDailyLimit(string setting, int limit)
     {
         Guid bookId = default;
-        await WithServicesAsync(async (_, db) => bookId = (await DbDataCreator.CreateBookAsync(db,
-            description: "Ирония и сдержанные эмоции. Сложные герои.")).Id);
+        await WithServicesAsync(async (_, db) =>
+        {
+            db.DnaUsage.Add(new DnaUsage { Day = DateOnly.FromDateTime(DateTime.UtcNow), Requests = limit - 1 });
+            await DbDataCreator.CreateBookAsync(db, "Second", "Ожидает анализа.", [], []);
+            bookId = (await DbDataCreator.CreateBookAsync(db,
+                description: "Ирония и сдержанные эмоции. Сложные герои.")).Id;
+        });
         var traits = OpenAiBookAnalyzerTests.Fiction();
         using var http = OpenAiBookAnalyzerTests.Client(OpenAiBookAnalyzerTests.Reply(JsonSerializer.Serialize(traits)));
-        await WithApi(async (client, _) =>
+        await WithApi(async (client, services) =>
         {
-            await Login(client);
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            BookDna dna;
-            do
+            using var connection = services.GetRequiredService<JobStorage>().GetConnection();
+            var job = connection.GetRecurringJobs().Single();
+            Assert.That(job.Id, Is.EqualTo("book-dna"));
+            Assert.That(job.Cron, Is.EqualTo(Cron.Minutely()));
+            var jobs = services.GetRequiredService<IRecurringJobManager>();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            for (var i = 0; i < 2; i++)
             {
-                await Task.Delay(100, timeout.Token);
-                dna = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{bookId}", timeout.Token);
-            } while (dna.Traits.Length == 0);
+                jobs.Trigger(job.Id);
+                var id = connection.GetRecurringJobs().Single().LastJobId;
+                while (connection.GetStateData(id)?.Name != "Succeeded")
+                {
+                    await Task.Delay(100, timeout.Token);
+                }
+            }
 
+            await Login(client);
+            var dna = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{bookId}", timeout.Token);
             Assert.That(dna.Traits.Select(t => t.Key), Is.EquivalentTo(new[] { "characters", "emotion", "humor" }));
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            Assert.That((await db.DnaUsage.SingleAsync()).Requests, Is.EqualTo(limit));
+            Assert.That(await db.BookAnalyses.CountAsync(), Is.EqualTo(1));
         }, host => host.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
-                new Dictionary<string, string> { ["OpenAI:ApiKey"] = "fake", ["OpenAI:DailyLimit"] = "1" }))
+                new Dictionary<string, string>
+                {
+                    ["OpenAI:ApiKey"] = "fake",
+                    ["OpenAI:DailyLimit"] = setting,
+                    ["OpenLibrary:Enabled"] = "false"
+                }))
             .ConfigureServices(services => services.AddSingleton(provider =>
                 new OpenAiBookAnalyzer(http, provider.GetRequiredService<IConfiguration>()))));
+    }
+
+    [TestCase("", "500")]
+    [TestCase("fake", "0")]
+    [TestCase("fake", "invalid")]
+    public async Task DisabledDnaAndImportLeaveHangfireOff(string key, string limit)
+    {
+        await WithApi((_, services) =>
+        {
+            Assert.That(services.GetService<JobStorage>(), Is.Null);
+            return Task.CompletedTask;
+        }, host => host.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
+            new Dictionary<string, string>
+            {
+                ["OpenAI:ApiKey"] = key,
+                ["OpenAI:DailyLimit"] = limit,
+                ["OpenLibrary:Enabled"] = "false"
+            })));
     }
 
     [Test]

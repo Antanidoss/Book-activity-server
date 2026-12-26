@@ -14,6 +14,7 @@ namespace BookActivity.Api
 {
     public class Startup
     {
+        private readonly BackgroundJobs backgroundJobs;
         public readonly IConfiguration Configuration;
         public readonly IWebHostEnvironment Environment;
 
@@ -21,6 +22,7 @@ namespace BookActivity.Api
         {
             Configuration = configuration;
             Environment = env;
+            backgroundJobs = new BackgroundJobs(configuration);
         }
 
         public void ConfigureServices(IServiceCollection services)
@@ -50,16 +52,13 @@ namespace BookActivity.Api
             services.AddHostedService(provider => provider.GetRequiredService<PasswordRecoveryMail>());
             services.AddHttpClient<OpenAiBookAnalyzer>(client => client.Timeout = TimeSpan.FromSeconds(60))
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
-            services.AddHostedService<DnaWorker>();
             services.AddHttpClient(nameof(OpenLibrarySearch))
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
                 {
                     AutomaticDecompression = System.Net.DecompressionMethods.All
                 });
-            if (Configuration.GetValue<bool>("OpenLibrary:Enabled"))
-            {
-                OpenLibraryJobs.Add(services, Configuration);
-            }
+
+            backgroundJobs.Add(services);
 
             services.AddCors();
             services.AddSignalR();
@@ -119,11 +118,8 @@ namespace BookActivity.Api
                               .AllowAnyHeader()
                               .AllowCredentials());
 
-            if (Configuration.GetValue<bool>("OpenLibrary:Enabled"))
-            {
-                // The Dashboard validates its own antiforgery tokens on the API origin.
-                OpenLibraryJobs.Configure(app, Configuration);
-            }
+            // The Dashboard validates its own antiforgery tokens on the API origin.
+            backgroundJobs.Configure(app);
 
             app.UseMiddleware<TrustedOriginMiddleware>();
             app.UseRateLimiter();

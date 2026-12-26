@@ -1,3 +1,4 @@
+using BookActivity.Api.Dna;
 using BookActivity.Shared.Extensions;
 using Hangfire;
 using Hangfire.PostgreSql;
@@ -5,23 +6,48 @@ using Npgsql;
 
 namespace BookActivity.Api;
 
-internal static class OpenLibraryJobs
+internal sealed class BackgroundJobs(IConfiguration configuration)
 {
-    public const string JobId = "open-library-import";
+    private const string ImportJobId = "open-library-import";
+    private const string DnaJobId = "book-dna";
     public const int ImportHourUtc = 5; // 08:00 in Minsk
     public const string DashboardPath = "/hangfire";
 
-    public static void Add(IServiceCollection services, IConfiguration configuration)
+    private readonly bool importEnabled = configuration.GetValue<bool>("OpenLibrary:Enabled");
+    private readonly bool dnaEnabled = DnaWorker.DailyLimit(configuration) > 0;
+
+    public void Add(IServiceCollection services)
     {
+        var queues = new List<string>();
+        if (importEnabled)
+        {
+            queues.Add("default");
+            services.AddSingleton<OpenLibraryWorker>();
+            services.AddScoped<AuthorNameBackfill>();
+        }
+
+        if (dnaEnabled)
+        {
+            queues.Add(DnaWorker.QueueName);
+            services.AddScoped<DnaWorker>();
+        }
+
+        if (queues.Count == 0)
+        {
+            return;
+        }
+
         services.AddAntiforgery();
         services.AddHttpContextAccessor();
-        services.AddSingleton<OpenLibraryWorker>();
-        services.AddScoped<AuthorNameBackfill>();
         services.AddHangfire((provider, options) => options
             .UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(configuration.GetPostgresSqlConnectionString()),
                 new PostgreSqlStorageOptions { PrepareSchemaIfNecessary = false })
             .UseFilter(new DashboardImportTrigger(provider.GetRequiredService<IHttpContextAccessor>())));
-        services.AddHangfireServer(options => options.WorkerCount = 2);
+        services.AddHangfireServer(options =>
+        {
+            options.Queues = queues.ToArray();
+            options.WorkerCount = 2;
+        });
     }
 
     public static void InstallSchema(IConfiguration configuration)
@@ -31,8 +57,13 @@ internal static class OpenLibraryJobs
         PostgreSqlObjectsInstaller.Install(connection);
     }
 
-    public static void Configure(IApplicationBuilder app, IConfiguration configuration)
+    public void Configure(IApplicationBuilder app)
     {
+        if (!importEnabled && !dnaEnabled)
+        {
+            return;
+        }
+
         var environment = app.ApplicationServices.GetRequiredService<IHostEnvironment>();
         if (!environment.IsProduction())
         {
@@ -59,7 +90,23 @@ internal static class OpenLibraryJobs
         });
 
         var jobs = app.ApplicationServices.GetRequiredService<IRecurringJobManager>();
-        jobs.AddOrUpdate<OpenLibraryWorker>(JobId, worker => worker.ExecuteAsync(null, CancellationToken.None),
+        if (dnaEnabled)
+        {
+            jobs.AddOrUpdate<DnaWorker>(DnaJobId, worker => worker.ExecuteAsync(CancellationToken.None),
+                Cron.Minutely());
+        }
+        else
+        {
+            jobs.RemoveIfExists(DnaJobId);
+        }
+
+        if (!importEnabled)
+        {
+            jobs.RemoveIfExists(ImportJobId);
+            return;
+        }
+
+        jobs.AddOrUpdate<OpenLibraryWorker>(ImportJobId, worker => worker.ExecuteAsync(null, CancellationToken.None),
             Cron.Daily(ImportHourUtc));
 
         var client = app.ApplicationServices.GetRequiredService<IBackgroundJobClient>();

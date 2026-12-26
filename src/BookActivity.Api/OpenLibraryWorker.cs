@@ -35,7 +35,7 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
         // Count scheduled mornings so a slow import never pushes the next run past its slot.
-        var hour = OpenLibraryJobs.ImportHourUtc;
+        var hour = BackgroundJobs.ImportHourUtc;
         var latestMorning = DateTime.UtcNow.AddHours(-hour).Date.AddHours(hour);
         var completedSince = latestMorning.AddDays(1 - days);
         if (developmentStartup > completedSince)

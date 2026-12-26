@@ -1,42 +1,42 @@
+using Hangfire;
 using MediatR;
 
 namespace BookActivity.Api.Dna;
 
-public sealed class DnaWorker(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<DnaWorker> logger)
-    : BackgroundService
+public sealed class DnaWorker(ISender sender, IConfiguration configuration)
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    internal const string QueueName = "dna";
+
+    internal static int DailyLimit(IConfiguration configuration)
     {
-        if (!int.TryParse(configuration["OpenAI:DailyLimit"] ?? "100", out var limit) || limit < 0)
+        if (!int.TryParse(configuration["OpenAI:DailyLimit"] ?? "500", out var limit) || limit < 0)
         {
-            logger.LogWarning("Invalid OpenAI daily limit. Book analysis disabled.");
+            Serilog.Log.Warning("Invalid OpenAI daily limit. Book analysis disabled.");
+            return 0;
+        }
+
+        return string.IsNullOrWhiteSpace(configuration["OpenAI:ApiKey"]) ? 0 : limit;
+    }
+
+    [Queue(QueueName)]
+    [AutomaticRetry(Attempts = 0)]
+    public async Task ExecuteAsync(CancellationToken ct)
+    {
+        var limit = DailyLimit(configuration);
+        if (limit == 0)
+        {
             return;
         }
 
-        if (limit == 0 || string.IsNullOrWhiteSpace(configuration["OpenAI:ApiKey"]))
+        try
         {
-            return;
+            await sender.Send(new AnalyzeBook(limit), ct);
         }
-
-        while (!stoppingToken.IsCancellationRequested)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            var delay = TimeSpan.FromMinutes(10);
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-                if (await sender.Send(new AnalyzeBook(limit), stoppingToken))
-                {
-                    delay = TimeSpan.FromSeconds(10);
-                }
-            }
-            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-            {
-                logger.LogWarning("Book analysis failed ({FailureType}, HTTP {StatusCode})",
-                    ex.GetType().Name, (ex as HttpRequestException)?.StatusCode);
-            }
-
-            await Task.Delay(delay, stoppingToken);
+            // Hangfire persists exception messages, so keep provider response data out of them.
+            throw new InvalidOperationException(
+                $"Book analysis failed ({ex.GetType().Name}, HTTP {(ex as HttpRequestException)?.StatusCode}).");
         }
     }
 }
