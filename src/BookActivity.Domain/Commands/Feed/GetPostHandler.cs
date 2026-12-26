@@ -23,7 +23,7 @@ internal sealed class GetPostHandler(IDbContext db) : IRequestHandler<GetPost, F
         if (snapshot == null)
             return null;
         var item = snapshot.Item;
-        await FeedPresentation.PopulateAsync(db, new[] { item }, ct);
+        await FeedPresentation.PopulateAsync(db, new[] { item }, request.ViewerId, ct);
         item.Version = EditPost.VersionOf(snapshot.TimeOfUpdate);
         return item;
     }

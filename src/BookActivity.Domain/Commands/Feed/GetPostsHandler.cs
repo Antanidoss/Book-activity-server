@@ -25,6 +25,7 @@ internal sealed class GetPostsHandler(IDbContext db) : IRequestHandler<GetPosts,
             .Select(p => new FeedItem(FeedItemTypes.Post, p.Id, p.UserId, p.User.UserName, p.Content,
                 p.TimeOfCreation, null, null, false, false, null))
             .ToListAsync(ct);
-        return await FeedPresentation.PopulateAsync(db, items, ct);
+
+        return await FeedPresentation.PopulateAsync(db, items, request.ViewerId, ct);
     }
 }

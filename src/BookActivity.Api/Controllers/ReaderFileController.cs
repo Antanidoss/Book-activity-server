@@ -4,6 +4,7 @@ using BookActivity.Shared.Models;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace BookActivity.Api.Controllers;
 
@@ -57,13 +58,41 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
     public async Task<IActionResult> Download(Guid activeBookId, CancellationToken cancellationToken,
         [FromQuery] Guid? version = null)
     {
-        var result = await mediator.Send(new DownloadReaderFile(activeBookId, currentUser.Id, version),
+        (int Offset, int Count)? range = null;
+        if (Request != null && !Request.Headers.ContainsKey(HeaderNames.IfRange) &&
+            RangeHeaderValue.TryParse(Request.Headers.Range.ToString(), out var header) &&
+            header.Unit.Equals("bytes", StringComparison.OrdinalIgnoreCase) && header.Ranges.Count == 1 &&
+            header.Ranges.Single() is { From: long start } item)
+        {
+            const int limit = ReaderFileValidation.MaxBytes;
+            var offset = (int)Math.Min(start, limit);
+            var end = (int)Math.Min(item.To ?? limit, limit);
+            range = (offset, end - offset + 1);
+        }
+
+        var result = await mediator.Send(new DownloadReaderFile(activeBookId, currentUser.Id, version, range),
             cancellationToken);
         if (result.Status != ReaderFileStatus.Ok)
             return Error(result);
 
         Response.Headers.CacheControl = "private, no-store";
         Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.AcceptRanges = "bytes";
+        if (range is { } slice && result.File.FileLength is int length)
+        {
+            Response.Headers.AccessControlExposeHeaders = "Content-Range";
+            if (slice.Offset >= length)
+            {
+                Response.Headers.ContentRange = $"bytes */{length}";
+
+                return StatusCode(StatusCodes.Status416RangeNotSatisfiable);
+            }
+
+            Response.StatusCode = StatusCodes.Status206PartialContent;
+            Response.Headers.ContentRange =
+                $"bytes {slice.Offset}-{slice.Offset + result.File.Content.Length - 1}/{length}";
+        }
+
         return File(result.File.Content, "application/octet-stream", result.File.FileName);
     }
 

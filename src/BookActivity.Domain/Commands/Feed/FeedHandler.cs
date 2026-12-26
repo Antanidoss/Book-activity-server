@@ -113,7 +113,7 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
             await transaction.CommitAsync(ct);
         }
 
-        return await FeedPresentation.PopulateAsync(db, result, ct);
+        return await FeedPresentation.PopulateAsync(db, result, request.UserId, ct);
     }
 
     private async Task PrepareSession(GetFeed request, CancellationToken ct)

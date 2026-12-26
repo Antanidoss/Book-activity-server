@@ -8,6 +8,8 @@ using BookActivity.Application.Models.Dto.Read;
 using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Mvc;
 using BookActivity.Api.Common.Extansions;
+using MediatR;
+using Microsoft.Net.Http.Headers;
 
 namespace BookActivity.Api.Controllers
 {
@@ -30,6 +32,24 @@ namespace BookActivity.Api.Controllers
         {
             var notifications = await _mediator.SendQueryAsync(new GetUserNotificationsQuery(_currentUser.Id));
             return _mapper.Map<IEnumerable<UserNotificationDto>>(notifications);
+        }
+
+        [HttpGet("{senderId:guid}/avatar")]
+        public async Task<IActionResult> Avatar(Guid senderId, [FromServices] ISender sender, CancellationToken ct)
+        {
+            var avatar = await sender.Send(new GetNotificationAvatar(_currentUser.Id, senderId), ct);
+            if (avatar == null)
+            {
+                return NotFound();
+            }
+
+            Response.Headers.XContentTypeOptions = "nosniff";
+            Response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
+            Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            Response.Headers.CacheControl = "private, no-cache";
+
+            return File(avatar.Data, avatar.ContentType, lastModified: null,
+                entityTag: new EntityTagHeaderValue($"\"{avatar.Version}\""));
         }
 
         [HttpDelete(ApiConstants.RemoveUserNotificationsMethod)]

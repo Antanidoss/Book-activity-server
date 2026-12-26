@@ -268,13 +268,26 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
 
     public async Task<ReaderFileResult> Handle(DownloadReaderFile request, CancellationToken ct)
     {
-        var file = await db.ReaderFiles.AsNoTracking().SingleOrDefaultAsync(
-            f => f.ActiveBookId == request.ActiveBookId && f.ActiveBook.UserId == request.UserId, ct);
+        // Slice bytea in PostgreSQL so each PDF range does not materialize the full book.
+        var file = request.Range is { } range
+            ? await db.Database.SqlQuery<ReaderFileData>($"""
+                SELECT f."Version", f."FileName", f."PageCount" AS "TotalNumberPages",
+                    substring(f."Content" FROM {range.Offset + 1} FOR {range.Count}) AS "Content",
+                    octet_length(f."Content") AS "FileLength"
+                FROM reader_files f JOIN active_books b ON b."Id" = f."ActiveBookId"
+                WHERE f."ActiveBookId" = {request.ActiveBookId} AND b."UserId" = {request.UserId}
+                """).SingleOrDefaultAsync(ct)
+            : await db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId &&
+                    f.ActiveBook.UserId == request.UserId)
+                .Select(f => new ReaderFileData(f.Version, f.FileName, f.PageCount, f.Content, null))
+                .SingleOrDefaultAsync(ct);
+
         if (file == null)
             return new(ReaderFileStatus.NotFound);
         if (request.Version.HasValue && file.Version != request.Version.Value)
             return new(ReaderFileStatus.Conflict);
-        return new(ReaderFileStatus.Ok, File: new(file.Version, file.FileName, Content: file.Content));
+
+        return new(ReaderFileStatus.Ok, File: file);
     }
 
     public async Task<ReaderFileResult> Handle(DeleteReaderFile request, CancellationToken ct)

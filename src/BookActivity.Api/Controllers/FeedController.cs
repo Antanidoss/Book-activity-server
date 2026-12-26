@@ -11,6 +11,7 @@ namespace BookActivity.Api.Controllers;
 [Route("api/feed")]
 public sealed class FeedController(ISender mediator) : ControllerBase
 {
+    private Guid? ViewerId => (HttpContext?.Items["User"] as CurrentUser)?.Id;
 
     [HttpGet("guest")]
     [AllowAnonymous]
@@ -49,10 +50,11 @@ public sealed class FeedController(ISender mediator) : ControllerBase
 
     [HttpGet("posts/{userId:guid}")]
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Posts(Guid userId, [FromQuery] DateTime? before, [FromQuery] Guid? afterId,
         CancellationToken ct)
     {
-        var request = new GetPosts(userId, before, afterId);
+        var request = new GetPosts(userId, before, afterId, ViewerId);
         if (!new GetPostsValidation().Validate(request).IsValid)
             return BadRequest();
 
@@ -61,9 +63,10 @@ public sealed class FeedController(ISender mediator) : ControllerBase
 
     [HttpGet("post/{id:guid}")]
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Post(Guid id, CancellationToken ct)
     {
-        var post = await mediator.Send(new GetPost(id), ct);
+        var post = await mediator.Send(new GetPost(id, ViewerId), ct);
         return post == null ? NotFound() : Ok(post);
     }
 
@@ -126,8 +129,7 @@ public sealed class FeedController(ISender mediator) : ControllerBase
             return BadRequest();
         }
 
-        var userId = (HttpContext.Items["User"] as CurrentUser)?.Id;
-        var page = await mediator.Send(new GetPostComments(id, userId, skip ?? 0, focus), ct);
+        var page = await mediator.Send(new GetPostComments(id, ViewerId, skip ?? 0, focus), ct);
         // Older clients expect an array when no page is requested.
         return skip.HasValue ? Ok(page) : Ok(page.Items);
     }
