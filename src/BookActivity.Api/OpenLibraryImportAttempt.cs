@@ -10,14 +10,17 @@ namespace BookActivity.Api;
 internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibrarySearch search,
     OpenLibraryTranslation translator, ILogger logger, bool translateDiscovery = true)
 {
-    private const int DiscoveryPagesPerAttempt = 50;
     private const int RefreshBatchSize = 50;
-    private bool retryUsed;
 
-    public async Task RunAsync(Guid lease, int limit, DateTime? plannedSince, CancellationToken ct)
+    public DateTime? RetryAt
+    {
+        get; private set;
+    }
+
+    public async Task RunAsync(Guid lease, int limit, DateTime? plannedSince, bool continuing, CancellationToken ct)
     {
         var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync(s => s.Id == OpenLibraryLease.StateId, ct);
-        var refresh = await db.OpenLibraryRecords.AsNoTracking()
+        var refresh = continuing ? [] : await db.OpenLibraryRecords.AsNoTracking()
             .OrderBy(r => r.LastCheckedAt.HasValue).ThenBy(r => r.LastCheckedAt).ThenBy(r => r.WorkKey)
             .Take(RefreshBatchSize).ToListAsync(ct);
 
@@ -37,7 +40,7 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
         await translator.FillAsync(db, updates, ct);
         var placeholder = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Images", "catalog-placeholder.png"), ct);
 
-        for (var pageNumber = 0; pageNumber < DiscoveryPagesPerAttempt; pageNumber++)
+        while (true)
         {
             var page = state.PendingCount < limit ? await DiscoverAsync(state.SearchOffset, ct) : null;
             if (translateDiscovery && page != null)
@@ -45,7 +48,7 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
                 await translator.FillAsync(db, page.Books, ct);
             }
 
-            var candidates = (pageNumber == 0 ? updates : []).Concat(page?.Books ?? []);
+            var candidates = updates.Concat(page?.Books ?? []);
             var names = await OpenLibraryAuthorName.LoadAsync(candidates, search, logger, ct);
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -57,13 +60,15 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
                 throw new InvalidOperationException("Open Library import lease expired.");
             }
 
-            if (pageNumber == 0 && refresh.Count > 0)
+            if (refresh.Count > 0)
             {
                 await OpenLibraryCatalogImporter.ImportPageAsync(db, updates, placeholder, 0, ct);
                 var checkedKeys = refresh.Select(r => r.WorkKey).ToArray();
                 await db.OpenLibraryRecords.Where(r => checkedKeys.Contains(r.WorkKey))
                     .ExecuteUpdateAsync(set => set.SetProperty(r => r.LastCheckedAt, DateTime.UtcNow), ct);
                 await db.SaveChangesAsync(ct);
+                refresh.Clear();
+                updates = [];
             }
 
             var exhausted = page != null && await ImportDiscoveryPageAsync(state, page, placeholder, limit, ct);
@@ -111,12 +116,12 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
     }
 
     private bool CanResume(OpenLibraryRetryException error) =>
-        !retryUsed && error.StatusCode == HttpStatusCode.ServiceUnavailable &&
+        !RetryAt.HasValue && error.StatusCode == HttpStatusCode.ServiceUnavailable &&
         error.RetryAt <= DateTime.UtcNow.AddMinutes(1);
 
     private async Task WaitForDiscoveryAsync(DateTime retryAt, CancellationToken ct)
     {
-        retryUsed = true;
+        RetryAt = retryAt;
         logger.LogWarning("Open Library returned 503. Resuming discovery at {RetryAt}", retryAt);
         while (DateTime.UtcNow < retryAt)
         {
