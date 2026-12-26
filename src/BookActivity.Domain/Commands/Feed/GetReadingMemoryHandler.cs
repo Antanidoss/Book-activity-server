@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -49,10 +50,8 @@ internal sealed class GetReadingMemoryHandler(IDbContext db, TimeProvider clock)
         var book = await db.Books.Where(b => b.Id == note.BookId)
             .Select(b => new
             {
-                b.Id,
-                b.Title,
-                b.ImageData,
-                b.OpenLibraryCoverId,
+                Card = new FeedBook(b.Id, b.Title,
+                    BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate), b.OpenLibraryCoverId),
                 Authors = b.BookAuthors.OrderBy(a => a.Id)
                     .Select(a => (a.Author.FirstName + " " + a.Author.Surname).Trim()).ToArray()
             })
@@ -62,8 +61,7 @@ internal sealed class GetReadingMemoryHandler(IDbContext db, TimeProvider clock)
             return null;
         }
 
-        var cover = book.ImageData == null ? null : Convert.ToBase64String(book.ImageData);
         return new ReadingMemory(request.UserId, day, DateOnly.FromDateTime(note.Date), isAnniversary, note.IsQuote,
-            note.Text, new FeedBook(book.Id, book.Title, cover, book.OpenLibraryCoverId), book.Authors);
+            note.Text, book.Card, book.Authors);
     }
 }

@@ -99,7 +99,8 @@ public class FeedTests : BaseTest
             var post = await mediator.Send(new GetPost(id));
             Assert.That(post.AvatarDataBase64, Is.EqualTo(Convert.ToBase64String(new byte[] { 1, 2 })));
             Assert.That(post.Books.Select(b => b.Id), Is.EquivalentTo(new[] { first.Id, second.Id }));
-            Assert.That(post.Books.Single(b => b.Id == first.Id).ImageDataBase64, Is.EqualTo(Convert.ToBase64String(new byte[] { 3 })));
+            Assert.That(post.Books.Single(b => b.Id == first.Id).CoverUrl,
+                Does.StartWith($"/api/books/{first.Id}/cover?v="));
             Assert.That((await mediator.Send(new GetGuestFeed(null, null, null))).Single(p => p.Id == id).Books, Has.Count.EqualTo(2));
             Assert.That((await mediator.Send(new GetPosts(author.Id))).Single().Books, Has.Count.EqualTo(2));
         });
@@ -203,11 +204,12 @@ public class FeedTests : BaseTest
             foreach (var item in feed.Where(x => x.Type is "quote" or "review"))
             {
                 Assert.That(item.Books.Single().Id, Is.EqualTo(book.Id));
-                Assert.That(item.Books.Single().ImageDataBase64, Is.EqualTo(Convert.ToBase64String(new byte[] { 3 })));
+                Assert.That(item.Books.Single().CoverUrl, Does.StartWith($"/api/books/{book.Id}/cover?v="));
             }
 
             var guest = await services.GetRequiredService<ISender>().Send(new GetGuestFeed(null, null, null));
-            Assert.That(guest.Where(x => x.Type is "quote" or "review").All(x => x.Books.Single().ImageDataBase64 == "Aw=="), Is.True);
+            Assert.That(guest.Where(x => x.Type is "quote" or "review").Select(x => x.Books.Single().CoverUrl),
+                Is.All.EqualTo(feed.Single(x => x.Type == "review").Books.Single().CoverUrl));
             var review = feed.Single(x => x.Type == "review");
             Assert.That(review.Grade, Is.EqualTo(4));
             var mediator = services.GetRequiredService<ISender>();

@@ -112,7 +112,7 @@ public class WantedBooksTests : BaseTest
                     query ($order: [LibraryBookSortInput!] = [{timeOfCreation: DESC}, {book: {id: ASC}}]) {
                       libraryBooks(take: 40, order: $order {{{args}}}) {
                         totalCount items { id readingFraction timeOfUpdate paperPageCount book {
-                            id title imageDataBase64 openLibraryCoverId averageRating hasOpinion } }
+                            id title coverUrl openLibraryCoverId averageRating hasOpinion } }
                     } }
                     """);
                 var data = JsonSerializer.Deserialize<JsonElement>(result.ToJson());

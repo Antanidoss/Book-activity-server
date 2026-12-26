@@ -1,6 +1,5 @@
 using BookActivity.Domain.Commands.Feed;
 using BookActivity.Domain.Commands.Shelves;
-using BookActivity.Domain.Dna;
 using BookActivity.Domain.Models;
 using BookActivity.Domain.Specifications.BookSpecs;
 using BookActivity.Infrastructure.Data.EF;
@@ -38,7 +37,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
                 .Select(s => new ProfileShelf(s.Id, s.Name, s.IsPublic, s.Items.Count,
                     s.Items.Select(i => i.Book).OrderBy(b => b.Title).ThenBy(b => b.Id).Take(3)
                         .Select(b => new FeedBook(b.Id, b.Title,
-                            b.ImageData == null ? null : Convert.ToBase64String(b.ImageData), b.OpenLibraryCoverId))
+                            BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate), b.OpenLibraryCoverId))
                         .ToArray()))
                 .ToArrayAsync(ct);
             var saved = await context.Users.Where(u => u.Id == userId).Select(u => u.ShelfOrder).SingleOrDefaultAsync(ct);
@@ -77,16 +76,17 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
             CancellationToken ct) =>
             mediator.Send(new GetLibraryPicks(services.GetService<CurrentUser>()?.Id), ct);
 
-        public async Task<string[]> GetBookTags([Service] BookActivityContext context, Guid bookId, CancellationToken ct)
-        {
-            var analysis = await context.CurrentAnalyses().Where(a => a.BookId == bookId)
-                .Select(a => new { a.TagKeys, a.Formats }).SingleOrDefaultAsync(ct);
-            var keys = (analysis?.TagKeys ?? []).Where(BookTag.IsVisible).ToArray();
-            var names = await context.TagNamesAsync(keys, ct);
-            var formats = (analysis?.Formats ?? []).Where(BookTag.Formats.ContainsKey)
-                .Select(key => BookTag.Formats[key]).Where(tag => !keys.Contains(tag.Key));
-            return names.Concat(formats.Select(tag => tag.Name)).Distinct().ToArray();
-        }
+        public Task<string[]> GetBookTags([Service] ISender mediator, Guid bookId, CancellationToken ct) =>
+            mediator.Send(new GetCatalogTags(bookId), ct);
+
+        public Task<Book[]> GetBookDetails([Service] ISender mediator, Guid bookId, CancellationToken ct) =>
+            mediator.Send(new GetCatalogDetails(bookId), ct);
+
+        public Task<AuthorSuggestions> GetAuthorSuggestions([Service] ISender mediator, string name, int take,
+            CancellationToken ct) => mediator.Send(new FindCatalogAuthors(name, take), ct);
+
+        public Task<CategorySuggestions> GetCategorySuggestions([Service] ISender mediator, string title, int take,
+            CancellationToken ct) => mediator.Send(new FindCatalogCategories(title, take), ct);
 
         [UseOffsetPaging(IncludeTotalCount = true)]
         [UseProjection]

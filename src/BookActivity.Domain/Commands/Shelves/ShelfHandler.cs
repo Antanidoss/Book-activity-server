@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Commands.Feed;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Domain.Commands.Shelves;
 
-internal sealed class ShelfHandler(IDbContext db) :
+internal sealed class ShelfHandler(IDbContext db, CatalogCache cache) :
     IRequestHandler<GetShelfLayout, ShelfLayout>,
     IRequestHandler<RenameShelf, ShelfStatus>,
     IRequestHandler<SaveShelfOrder, ShelfStatus>,
@@ -22,6 +23,7 @@ internal sealed class ShelfHandler(IDbContext db) :
 {
     private const int ShelfLimit = 10;
     private const int PageSize = 40;
+    private static readonly TimeSpan ShelfLifetime = TimeSpan.FromMinutes(5);
 
     private IQueryable<BookShelf> Owned(Guid userId) => db.BookShelves.Where(s => s.UserId == userId);
 
@@ -32,12 +34,17 @@ internal sealed class ShelfHandler(IDbContext db) :
     }
 
     public Task<ShelfSummary[]> Handle(ListShelves request, CancellationToken ct) =>
-        Owned(request.UserId).OrderBy(s => s.CreatedAt).ThenBy(s => s.Id)
-            .Select(s => new ShelfSummary(s.Id, s.Name, s.Items.Count,
-                request.BookId.HasValue && s.Items.Any(i => i.BookId == request.BookId), s.IsPublic))
-            .ToArrayAsync(ct);
+        cache.GetForUserAsync(CatalogPart.Shelves, request.UserId, request, ShelfLifetime,
+            () => Owned(request.UserId).OrderBy(s => s.CreatedAt).ThenBy(s => s.Id)
+                .Select(s => new ShelfSummary(s.Id, s.Name, s.Items.Count,
+                    request.BookId.HasValue && s.Items.Any(i => i.BookId == request.BookId), s.IsPublic))
+                .ToArrayAsync(ct), ct);
 
-    public async Task<ShelfLayout> Handle(GetShelfLayout request, CancellationToken ct)
+    public Task<ShelfLayout> Handle(GetShelfLayout request, CancellationToken ct) =>
+        cache.GetForUserAsync(CatalogPart.Shelves, request.UserId, request, ShelfLifetime,
+            () => LoadLayout(request, ct), ct);
+
+    private async Task<ShelfLayout> LoadLayout(GetShelfLayout request, CancellationToken ct)
     {
         var shelves = await Handle(new ListShelves(request.UserId, null), ct);
         var saved = await db.Users.Where(u => u.Id == request.UserId).Select(u => u.ShelfOrder).SingleAsync(ct);
@@ -81,7 +88,11 @@ internal sealed class ShelfHandler(IDbContext db) :
         return ShelfStatus.Ok;
     }
 
-    public async Task<FeedBook[]> Handle(ListShelfBooks request, CancellationToken ct)
+    public Task<FeedBook[]> Handle(ListShelfBooks request, CancellationToken ct) =>
+        cache.GetForUserAsync(CatalogPart.Shelves, request.UserId, request, ShelfLifetime,
+            () => LoadBooks(request, ct), ct);
+
+    private async Task<FeedBook[]> LoadBooks(ListShelfBooks request, CancellationToken ct)
     {
         var shelf = Owned(request.UserId).Where(s => s.Id == request.ShelfId);
         if (!await shelf.AnyAsync(ct))
@@ -89,7 +100,8 @@ internal sealed class ShelfHandler(IDbContext db) :
 
         return await shelf.SelectMany(s => s.Items).Select(i => i.Book)
             .OrderBy(b => b.Title).ThenBy(b => b.Id).Skip(request.Skip).Take(PageSize)
-            .Select(b => new FeedBook(b.Id, b.Title, Convert.ToBase64String(b.ImageData), b.OpenLibraryCoverId))
+            .Select(b => new FeedBook(b.Id, b.Title,
+                BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate), b.OpenLibraryCoverId))
             .ToArrayAsync(ct);
     }
 
@@ -156,6 +168,8 @@ internal sealed class ShelfHandler(IDbContext db) :
         }
 
         await db.SaveChangesAsync(ct);
+        db.InvalidateAfterCommit(CatalogPart.Shelves, request.UserId);
+        db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
         await transaction.CommitAsync(ct);
         return ShelfStatus.Ok;
     }

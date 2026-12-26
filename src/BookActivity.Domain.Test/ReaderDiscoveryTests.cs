@@ -16,7 +16,7 @@ public class ReaderDiscoveryTests : BaseTest
         { readerPicks { kind items {
             reader { ...ReaderFields favoriteCategories { title } }
             match commonCount similarRatings sharedCategory mutualCount progress myProgress
-            books { book { id title imageDataBase64 openLibraryCoverId bookAuthors { author { surname } } }
+            books { book { id title coverUrl openLibraryCoverId bookAuthors { author { surname } } }
                 grade myGrade }
         } } }
         fragment ReaderFields on AppUser {
@@ -136,6 +136,7 @@ public class ReaderDiscoveryTests : BaseTest
             Assert.That((int)match["books"][0]["myGrade"], Is.EqualTo(5));
             var discovery = cards["DISCOVER"]["books"].Single()["book"];
             Assert.That((string)discovery["title"], Is.EqualTo("Next"));
+            Assert.That((string)discovery["coverUrl"], Does.StartWith($"/api/books/{next.Id}/cover?v="));
             Assert.That((string)discovery["bookAuthors"].Single()["author"]["surname"], Is.EqualTo(author.Surname));
             Assert.That((int)cards["CIRCLE"]["mutualCount"], Is.EqualTo(1));
             Assert.That((int)cards["TOGETHER"]["progress"], Is.EqualTo(53));

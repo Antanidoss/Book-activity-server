@@ -41,6 +41,7 @@ using BookActivity.Domain.Events.AppUserEvents;
 using BookActivity.Domain.Events.NotificationsEvents;
 using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatistic;
 using BookActivity.Domain.Queries.ActiveBookStatisticQueries.GetActiveBooksStatisticByDay;
+using BookActivity.Domain.Queries;
 using BookActivity.Domain.Queries.AppUserQueries;
 using BookActivity.Domain.Queries.AppUserQueries.AuthenticationUser;
 using BookActivity.Domain.Queries.AppUserQueries.GetCurrentUser;
@@ -122,6 +123,7 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<ChangePostLike, bool>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<GetPostLike, PostLikeResult>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<GetOtherLike, PostLikeResult>, PostCommentsHandler>();
+            services.AddScoped<IRequestHandler<GetBookCover, BookCover>, GetBookCoverHandler>();
             services.AddScoped<IRequestHandler<GetPostImage, PostImage>, GetPostImageHandler>();
             services.AddScoped<IRequestHandler<CreatePost, PostError>, CreatePostHandler>();
             services.AddScoped<IRequestHandler<EditPost, PostError?>, EditPostHandler>();
@@ -227,6 +229,7 @@ namespace BookActivity.Domain
         {
             services.AddMemoryCache();
             services.AddSingleton<ActiveBookStatisticCache>();
+            services.AddSingleton<CatalogCache>();
 
         }
     }

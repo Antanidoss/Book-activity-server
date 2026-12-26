@@ -356,6 +356,29 @@ public class OpenLibraryImportTests : BaseTest
         Assert.That(source.ToBook()!.Categories, Is.EqualTo(new[] { expected }));
     }
 
+    [Test]
+    public async Task RefreshReplacingOnlyTheCoverChangesItsUrl()
+    {
+        await WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            var original = Document(1, "Книга", 42).ToBook();
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [original], [1], 1, default);
+            await db.SaveChangesAsync();
+            var book = await db.Books.SingleAsync();
+            book.ImageData = [2];
+            book.OpenLibraryCoverId = null;
+            await db.SaveChangesAsync();
+            var previous = BookCover.Url(book.Id, book.TimeOfCreation, book.TimeOfUpdate);
+
+            await OpenLibraryCatalogImporter.ImportPageAsync(db, [Document(1, "Книга").ToBook()], [1], 0, default);
+            await db.SaveChangesAsync();
+            var saved = await db.Books.AsNoTracking().SingleAsync();
+            Assert.That(saved.ImageData, Is.EqualTo(new byte[] { 1 }));
+            Assert.That(BookCover.Url(saved.Id, saved.TimeOfCreation, saved.TimeOfUpdate), Is.Not.EqualTo(previous));
+        });
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task RefreshRemovesWithdrawnSourceCoverAndRecognizesLegacyPlaceholder(bool editedCover)

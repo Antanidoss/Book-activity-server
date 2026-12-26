@@ -112,8 +112,9 @@ internal sealed class ReaderPicksHandler(BookActivityContext db) : IRequestHandl
         var bookIds = selected.SelectMany(id => ranked[id].Common.Take(3))
             .Concat(discover.SelectMany(id => ranked[id].Discoveries))
             .Concat(together.Select(t => t.BookId)).Distinct().ToArray();
-        var books = await db.Books.AsNoTracking().Where(b => bookIds.Contains(b.Id))
-            .Include(b => b.BookAuthors).ThenInclude(a => a.Author).ToDictionaryAsync(b => b.Id, ct);
+        var books = await CatalogQueryHandlers.WithAuthorsForPicks(
+                db.Books.AsNoTracking().Where(b => bookIds.Contains(b.Id)))
+            .ToDictionaryAsync(b => b.Id, ct);
 
         ReaderPick Pick(Guid id, IEnumerable<Guid> titles)
         {

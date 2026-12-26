@@ -60,6 +60,7 @@ public class ReadingMemoryTests : BaseTest
             Assert.That(fallback.IsQuote, Is.EqualTo(isQuote));
             Assert.That(fallback.IsAnniversary, Is.False);
             Assert.That(fallback.Book.Id, Is.EqualTo(book.Id));
+            Assert.That(fallback.Book.CoverUrl, Does.StartWith($"/api/books/{book.Id}/cover?v="));
             Assert.That(fallback.Authors, Is.Not.Empty);
 
             db.ReaderNotes.Add(new ReaderNote

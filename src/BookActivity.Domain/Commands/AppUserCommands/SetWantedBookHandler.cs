@@ -3,6 +3,7 @@ using BookActivity.Domain.Commands.Shelves;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +41,7 @@ internal sealed class SetWantedBookHandler(IDbContext db) : IRequestHandler<SetW
             await LibraryPlans.RemoveAsync(db, request.UserId, request.BookId, cancellationToken);
         }
 
+        db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Shared.Models;
 using HotChocolate;
@@ -43,7 +44,8 @@ public sealed class QuoteQuery
             Note = n.Note,
             BookId = n.ActiveBook.BookId,
             BookTitle = n.ActiveBook.Book.Title,
-            BookImageData = n.ActiveBook.Book.ImageData,
+            BookCoverUrl = BookCover.Url(n.ActiveBook.BookId, n.ActiveBook.Book.TimeOfCreation,
+                n.ActiveBook.Book.TimeOfUpdate),
             BookOpenLibraryCoverId = n.ActiveBook.Book.OpenLibraryCoverId,
             UserId = n.ActiveBook.UserId,
             UserName = n.ActiveBook.User.UserName,

@@ -1,3 +1,4 @@
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -9,11 +10,14 @@ using System.Threading.Tasks;
 
 namespace BookActivity.Domain.Diary;
 
-internal sealed class DiaryQuery(IDbContext db) : IRequestHandler<GetDiary, DiarySummary>
+internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHandler<GetDiary, DiarySummary>
 {
-    public async Task<DiarySummary> Handle(GetDiary request, CancellationToken ct)
+    public Task<DiarySummary> Handle(GetDiary request, CancellationToken ct) =>
+        cache.GetAsync(CatalogPart.Diary, request.UserId, TimeSpan.FromSeconds(30),
+            () => LoadAsync(request.UserId, ct), ct);
+
+    private async Task<DiarySummary> LoadAsync(Guid userId, CancellationToken ct)
     {
-        var userId = request.UserId;
         var goals = await db.ReadingGoals.Where(g => g.UserId == userId)
             .Select(g => new GoalsInput(g.Pages, g.Minutes, g.Days, g.Books, g.TimeZone))
             .SingleOrDefaultAsync(ct) ?? new GoalsInput(null, null, null, null, "");

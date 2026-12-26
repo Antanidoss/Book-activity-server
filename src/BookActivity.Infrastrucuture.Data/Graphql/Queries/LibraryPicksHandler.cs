@@ -57,8 +57,9 @@ internal sealed class LibraryPicksHandler(BookActivityContext db)
             await Add(LibrarySectionKind.Daily, remaining.OrderBy(b => b.Id).Skip(skip).Select(b => b.Id));
         }
 
-        var books = await db.Books.AsNoTracking().Where(b => used.Contains(b.Id))
-            .Include(b => b.BookAuthors).ThenInclude(a => a.Author).ToDictionaryAsync(b => b.Id, ct);
+        var books = await CatalogQueryHandlers.WithAuthorsForPicks(
+                db.Books.AsNoTracking().Where(b => used.Contains(b.Id)))
+            .ToDictionaryAsync(b => b.Id, ct);
         return sections.Select(s => new LibrarySection(s.Kind,
                 s.Ids.Where(books.ContainsKey).Select(id => books[id]).ToArray()))
             .Where(s => s.Items.Length > 0).ToArray();

@@ -9,14 +9,14 @@ internal static class AdRouteVisit
     private const string GraphQl = "/graphql";
     private const string CatalogQuery = """
         { books(skip: 0, take: 40, sort: NEWEST) {
-            totalCount items { id title isActiveBook imageDataBase64 openLibraryCoverId averageRating
+            totalCount items { id title isActiveBook coverUrl openLibraryCoverId averageRating
                 bookOpinionsCount bookAuthors { author { firstName surname } } }
         } }
         """;
     private const string DetailQuery = """
         query ($bookId: UUID!) {
-            bookById(bookId: $bookId) { id title description isDescriptionMachineTranslated isbn
-                isWanted isActiveBook imageDataBase64 openLibraryCoverId hasOpinion averageRating bookOpinionsCount
+            bookById: bookDetails(bookId: $bookId) { id title description isDescriptionMachineTranslated isbn
+                isWanted isActiveBook coverUrl openLibraryCoverId hasOpinion averageRating bookOpinionsCount
                 bookAuthors { author { id surname firstName } } bookCategories { category { id title } } }
         }
         """;
@@ -31,7 +31,7 @@ internal static class AdRouteVisit
     private const string QuotesQuery = """
         query ($bookId: UUID!) {
             quotes(bookId: $bookId, skip: 0, take: 4) {
-                totalCount items { id note bookId bookTitle bookImageDataBase64 bookOpenLibraryCoverId userId
+                totalCount items { id note bookId bookTitle bookCoverUrl bookOpenLibraryCoverId userId
                     userName likesCount hasLike activeBookId quoteFileVersion quoteLocation } }
         }
         """;
@@ -46,6 +46,7 @@ internal static class AdRouteVisit
         }
 
         Guid bookId = default;
+        string cover = null;
         var listed = await metrics.Measure("catalog",
             () => client.PostAsJsonAsync(GraphQl, new { query = CatalogQuery }, ct), async response =>
             {
@@ -53,8 +54,10 @@ internal static class AdRouteVisit
                 var items = books.GetProperty("items");
                 Assert.That(items.GetArrayLength(), Is.GreaterThan(0));
                 bookId = items[0].GetProperty("id").GetGuid();
+                cover = items[0].GetProperty("coverUrl").GetString();
+                Assert.That(cover, Does.StartWith($"/api/books/{bookId}/cover?v="));
             });
-        if (!listed)
+        if (!listed || !await metrics.Measure("cover", () => client.GetAsync(cover, ct)))
         {
             return null;
         }

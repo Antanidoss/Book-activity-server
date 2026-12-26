@@ -1,3 +1,4 @@
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Achievements;
 using BookActivity.Domain.Diary;
 using BookActivity.Domain.Commands.ReadingTimers;
@@ -97,6 +98,9 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                         .SetProperty(b => b.ProgressRestorePending, false), ct);
                 if (progressUpdated != 1)
                     return new(ReaderPositionStatus.Conflict);
+
+                db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
+                db.InvalidateAfterCommit(CatalogPart.Diary, request.UserId);
 
                 // The final checkpoint may arrive before the last page when the tab closes.
                 if (update.SessionId is Guid sessionId)

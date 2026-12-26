@@ -20,14 +20,17 @@ public sealed class BookExtensions
         [Service] IServiceProvider services, CancellationToken ct) =>
         (await loader.LoadAsync(new BookSummaryKey(book.Id, services.GetService<CurrentUser>()?.Id), ct)).IsWanted;
 
+    public string GetCoverUrl([Parent(requires: "Id TimeOfCreation TimeOfUpdate")] Book book) =>
+        BookCover.Url(book.Id, book.TimeOfCreation, book.TimeOfUpdate);
+
     [BindMember(nameof(Book.ImageData))]
-    public string GetImageDataBase64([Parent] Book book) =>
-        book.ImageData == null ? null : Convert.ToBase64String(book.ImageData);
+    public Task<string> GetImageDataBase64([Parent(requires: nameof(Book.Id))] Book book,
+        BookImageDataLoader loader, CancellationToken ct) =>
+        loader.LoadAsync(book.Id, ct);
 
     public async Task<float> GetAverageRating([Parent(requires: nameof(Book.Id))] Book book,
-        BookSummaryDataLoader loader,
-        [Service] IServiceProvider services, CancellationToken ct) =>
-        (await loader.LoadAsync(new BookSummaryKey(book.Id, services.GetService<CurrentUser>()?.Id), ct)).Rating;
+        BookRatingDataLoader loader, CancellationToken ct) =>
+        (await loader.LoadAsync(book.Id, ct)).Average;
 
     public async Task<bool> GetHasOpinion([Parent(requires: nameof(Book.Id))] Book book, BookSummaryDataLoader loader,
         [Service] IServiceProvider services, Guid? userId, CancellationToken ct) =>
@@ -35,7 +38,6 @@ public sealed class BookExtensions
             ct)).HasOpinion;
 
     public async Task<int> GetBookOpinionsCount([Parent(requires: nameof(Book.Id))] Book book,
-        BookSummaryDataLoader loader,
-        [Service] IServiceProvider services, CancellationToken ct) =>
-        (await loader.LoadAsync(new BookSummaryKey(book.Id, services.GetService<CurrentUser>()?.Id), ct)).Opinions;
+        BookRatingDataLoader loader, CancellationToken ct) =>
+        (await loader.LoadAsync(book.Id, ct)).Count;
 }

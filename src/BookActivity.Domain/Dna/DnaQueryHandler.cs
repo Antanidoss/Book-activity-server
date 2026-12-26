@@ -1,4 +1,5 @@
 using BookActivity.Domain.Interfaces;
+using BookActivity.Domain.Models;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -51,11 +52,11 @@ internal sealed class DnaQueryHandler(IDbContext db) :
             b.Title,
             Authors = b.BookAuthors.OrderBy(a => a.AuthorId)
                 .Select(a => (a.Author.FirstName + " " + a.Author.Surname).Trim()).ToArray(),
-            b.ImageData,
+            Cover = BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate),
             b.OpenLibraryCoverId
         }).ToListAsync(ct);
         var cards = books.ToDictionary(b => b.Id, b => new DnaBook(b.Id, b.Title, string.Join(", ", b.Authors),
-            b.ImageData == null ? null : Convert.ToBase64String(b.ImageData), b.OpenLibraryCoverId,
+            b.Cover, b.OpenLibraryCoverId,
             favorites.FirstOrDefault(f => f.Id == b.Id)?.Grade));
         DnaBook[] Examples(Guid[] examples) => examples.Where(cards.ContainsKey).Select(id => cards[id]).ToArray();
         var sections = new List<ReaderDnaSection>();

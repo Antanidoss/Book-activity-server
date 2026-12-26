@@ -46,12 +46,19 @@ namespace BookActivity.Infrastructure.Data
             services.AddScoped<IRequestHandler<DownloadReaderFile, ReaderFileResult>, ReaderFileHandler>();
             services.AddScoped<IRequestHandler<DeleteReaderFile, ReaderFileResult>, ReaderFileHandler>();
             services.AddScoped<IRequestHandler<SearchBooks, System.Linq.IQueryable<Book>>, CatalogQueryHandlers>();
+            services.AddScoped<IRequestHandler<FindCatalogAuthors, AuthorSuggestions>, CatalogLookupHandler>();
+            services.AddScoped<IRequestHandler<FindCatalogCategories, CategorySuggestions>, CatalogLookupHandler>();
+            services.AddScoped<IRequestHandler<GetCatalogDetails, Book[]>, CatalogLookupHandler>();
+            services.AddScoped<IRequestHandler<GetCatalogTags, string[]>, CatalogLookupHandler>();
+            services.AddScoped<IRequestHandler<GetBookRatings, IReadOnlyDictionary<Guid, BookRating>>,
+                GetBookRatingsHandler>();
             services.AddScoped<IRequestHandler<GetLibraryPicks, LibrarySection[]>, LibraryPicksHandler>();
             services.AddScoped<IRequestHandler<GetReaderPicks, ReaderSection[]>, ReaderPicksHandler>();
             services.AddScoped<IRequestHandler<SearchWantedBooks, System.Linq.IQueryable<Book>>,
                 CatalogQueryHandlers>();
             services.AddScoped<IRequestHandler<SearchUsers, System.Linq.IQueryable<AppUser>>, CatalogQueryHandlers>();
             services.AddScoped<IRequestHandler<SearchLibraryBooks, IQueryable<LibraryBook>>, CatalogQueryHandlers>();
+            services.AddScoped<IRequestHandler<GetLibraryPage, LibraryPage>, LibraryPageHandler>();
             services.AddScoped<IRequestHandler<SearchActiveBooks, System.Linq.IQueryable<ActiveBook>>,
                 CatalogQueryHandlers>();
             services.AddScoped<IRequestHandler<SearchFollowUsers, System.Linq.IQueryable<AppUser>>,
@@ -163,6 +170,7 @@ namespace BookActivity.Infrastructure.Data
                 .AddQueryType(q => q.Name("Query"))
                 .AddDataLoader<BookActivity.Infrastructure.Data.Graphql.UserSummaryDataLoader>()
                 .AddDataLoader<BookActivity.Infrastructure.Data.Graphql.BookSummaryDataLoader>()
+                .AddDataLoader<BookRatingDataLoader>()
                 .AddType<BookQuery>()
                 .AddType<BookNoteQuery>()
                 .AddType<BookActivity.Infrastructure.Data.Graphql.BookNoteType>()
@@ -187,6 +195,8 @@ namespace BookActivity.Infrastructure.Data
                     .BindRuntimeType<AppUser, BookActivity.Infrastructure.Data.Graphql.PublicUserSort>()
                     .BindRuntimeType<BookNote, BookActivity.Infrastructure.Data.Graphql.BookNoteSort>()
                     .BindRuntimeType<ActiveBook, BookActivity.Infrastructure.Data.Graphql.ActiveBookSort>())
+                .AddDataLoader<BookImageDataLoader>()
+                .AddTypeExtension<FeedBookExtensions>()
                 .AddTypeExtension<BookExtensions>()
                 .AddTypeExtension<BookOpinionExtensions>()
                 .AddTypeExtension<UserExtensions>();
