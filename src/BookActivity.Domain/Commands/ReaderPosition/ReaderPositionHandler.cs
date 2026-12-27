@@ -102,14 +102,22 @@ internal sealed class ReaderPositionHandler(IDbContext db, IMediatorHandler medi
                 db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
                 db.InvalidateAfterCommit(CatalogPart.Diary, request.UserId);
                 db.InvalidateAfterCommit(CatalogPart.ReadingStatistics, request.UserId);
+                if (file.ReadingNumber == 1 && (fraction >= 1) != (file.ReadingFraction >= 1))
+                {
+                    db.InvalidateAfterCommit(CatalogPart.ReaderCount, Guid.Empty);
+                }
 
                 // The final checkpoint may arrive before the last page when the tab closes.
                 if (update.SessionId is Guid sessionId)
                 {
-                    await db.ReadingSessions.Where(s => s.Id == sessionId && s.UserId == request.UserId &&
+                    var changed = await db.ReadingSessions.Where(s => s.Id == sessionId && s.UserId == request.UserId &&
                             s.ActiveBookId == request.ActiveBookId && s.ReadingNumber == file.ReadingNumber &&
                             s.FinishedAt != null)
                         .ExecuteUpdateAsync(set => set.SetProperty(s => s.EndProgress, fraction), ct);
+                    if (changed > 0)
+                    {
+                        db.InvalidateAfterCommit(CatalogPart.DiarySessions, request.UserId);
+                    }
                 }
 
                 if (!file.ProgressRestorePending)

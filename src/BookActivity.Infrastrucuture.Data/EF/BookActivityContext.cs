@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using System.Threading;
 using BookActivity.Domain.Interfaces;
@@ -287,6 +288,7 @@ namespace BookActivity.Infrastructure.Data.EF
             _cache?.Remove(CatalogPart.Details, bookId);
             _cache?.Remove(CatalogPart.Tags, bookId);
             _cache?.Remove(CatalogPart.TagSuggestions, Guid.Empty);
+            _cache?.Remove(CatalogPart.BookCount, Guid.Empty);
         }
 
         public void ClearChangeTracker()
@@ -314,6 +316,7 @@ namespace BookActivity.Infrastructure.Data.EF
         protected override void OnModelCreating(ModelBuilder builder)
         {
             builder.HasPostgresExtension("pg_trgm");
+            builder.HasDbFunction(() => SHA256.HashData(Array.Empty<byte>())).HasName("sha256").IsBuiltIn();
             builder.Entity<Post>().HasIndex(p => new { p.TimeOfCreation, p.Id }).IsDescending(true, false);
             builder.Entity<BookOpinion>().HasIndex(o => new { o.TimeOfCreation, o.Id }).IsDescending(true, false);
             builder.Entity<BookNote>().HasIndex(n => new { n.TimeOfCreation, n.Id })

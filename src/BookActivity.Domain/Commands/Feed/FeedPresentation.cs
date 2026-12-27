@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using BookActivity.Domain.Commands.AppUserCommands;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +14,7 @@ namespace BookActivity.Domain.Commands.Feed;
 internal static class FeedPresentation
 {
     public static async Task<IReadOnlyList<FeedItem>> PopulateAsync(
-        IDbContext db, IReadOnlyList<FeedItem> items, Guid? viewerId, CancellationToken ct)
+        IDbContext db, IReadOnlyList<FeedItem> items, Guid? viewerId, bool avatarUrls, CancellationToken ct)
     {
         if (items.Count == 0)
         {
@@ -49,8 +51,11 @@ internal static class FeedPresentation
             .ToDictionaryAsync(v => (v.ItemType, v.ItemId), v => v.Count, ct);
         var commentCounts = await db.PostComments.AsNoTracking().Where(c => posts.Contains(c.PostId))
             .GroupBy(c => c.PostId).Select(g => new { PostId = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.PostId, g => g.Count, ct);
-        var avatars = await db.Users.AsNoTracking().Where(u => users.Contains(u.Id))
-            .Select(u => new { u.Id, u.AvatarImage }).ToListAsync(ct);
+        var authors = db.Users.Where(u => users.Contains(u.Id) && u.AvatarImage != null);
+        var avatars = avatarUrls
+            ? await AvatarUrlsAsync(authors, ct)
+            : await authors.Select(u => new { u.Id, u.AvatarImage })
+                .ToDictionaryAsync(u => u.Id, u => Convert.ToBase64String(u.AvatarImage), ct);
         var links = await db.PostBooks.AsNoTracking().Where(p => posts.Contains(p.PostId))
             .Select(p => new { p.PostId, p.BookId }).ToListAsync(ct);
         var bookIds = links.Select(p => p.BookId).Concat(items.Where(i => i.BookId.HasValue).Select(i => i.BookId.Value)).Distinct().ToArray();
@@ -59,10 +64,12 @@ internal static class FeedPresentation
                 BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate, b.GoogleCoverIsbn), b.OpenLibraryCoverId))
             .ToDictionaryAsync(b => b.Id, ct);
         var booksByPost = links.Where(link => byId.ContainsKey(link.BookId)).ToLookup(link => link.PostId, link => byId[link.BookId]);
-        var byUser = avatars.ToDictionary(a => a.Id, a => a.AvatarImage == null ? null : Convert.ToBase64String(a.AvatarImage));
+
         foreach (var item in items)
         {
-            item.AvatarDataBase64 = byUser.GetValueOrDefault(item.UserId);
+            var avatar = avatars.GetValueOrDefault(item.UserId);
+            item.AvatarUrl = avatarUrls ? avatar : null;
+            item.AvatarDataBase64 = avatarUrls ? null : avatar;
             item.ViewCount = viewCounts.GetValueOrDefault((item.Type, item.Id));
             var like = likes.GetValueOrDefault((item.Type, item.Id));
             item.LikesCount = like?.Count ?? 0;
@@ -86,4 +93,9 @@ internal static class FeedPresentation
 
         return items;
     }
+
+    internal static Task<Dictionary<Guid, string>> AvatarUrlsAsync(IQueryable<AppUser> authors, CancellationToken ct) =>
+        authors.Where(u => u.AvatarImage.Length >= 1 && u.AvatarImage.Length <= AvatarThumbnail.MaxStoredBytes)
+            .Select(u => new { u.Id, Version = SHA256.HashData(u.AvatarImage) })
+            .ToDictionaryAsync(u => u.Id, u => $"/api/feed/avatars/{u.Id}?v={Convert.ToHexString(u.Version)}", ct);
 }

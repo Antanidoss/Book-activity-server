@@ -52,7 +52,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
             VisibleShelves(context, services, userId).Where(s => s.Id == shelfId)
                 .SelectMany(s => s.Items).Select(i => i.Book).OrderBy(b => b.Title).ThenBy(b => b.Id);
 
-        [UseOffsetPaging(IncludeTotalCount = true)]
+        [UseOffsetPaging(IncludeTotalCount = true, ProviderName = nameof(CatalogPagingProvider))]
         [UseProjection]
         [UseFiltering]
         [UseSorting]

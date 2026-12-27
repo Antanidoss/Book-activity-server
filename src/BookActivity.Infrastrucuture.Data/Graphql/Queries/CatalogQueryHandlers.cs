@@ -98,7 +98,10 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
             else
             {
                 // A trigram index cannot narrow a one- or two-character substring.
-                broad = term.Length < 3 || await titles.Take(limit + 1).CountAsync(cancellationToken) > limit;
+                // Medium author lists still benefit from looking up books by ID.
+                const int authorLimit = 8192;
+                broad = term.Length < 3 || await titles.Skip(limit).Concat(matches.Skip(authorLimit))
+                    .AnyAsync(cancellationToken);
             }
 
             if (broad)

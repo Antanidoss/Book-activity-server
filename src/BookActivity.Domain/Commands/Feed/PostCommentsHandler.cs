@@ -33,16 +33,24 @@ internal sealed class PostCommentsHandler(IDbContext db) :
             comments.AddRange(await Project(query.Where(c => c.Id == id)).ToListAsync(ct));
         }
 
-        // Bound legacy uploads in SQL and fetch each author's bytes only once.
         var authors = comments.Select(c => c.UserId).Distinct().ToArray();
-        var avatars = await db.Users.AsNoTracking()
-            .Where(u => authors.Contains(u.Id) && u.AvatarImage != null &&
-                u.AvatarImage.Length <= AvatarThumbnail.MaxStoredBytes)
-            .Select(u => new { u.Id, u.AvatarImage })
-            .ToDictionaryAsync(u => u.Id, u => Convert.ToBase64String(u.AvatarImage), ct);
+        var users = db.Users.Where(u => authors.Contains(u.Id) && u.AvatarImage != null);
+        var avatars = request.AvatarUrls
+            ? await FeedPresentation.AvatarUrlsAsync(users, ct)
+            : await users.Where(u => u.AvatarImage.Length <= AvatarThumbnail.MaxStoredBytes)
+                .Select(u => new { u.Id, u.AvatarImage })
+                .ToDictionaryAsync(u => u.Id, u => Convert.ToBase64String(u.AvatarImage), ct);
+
         for (var i = 0; i < comments.Count; i++)
         {
-            if (avatars.Remove(comments[i].UserId, out var avatar))
+            if (request.AvatarUrls)
+            {
+                comments[i] = comments[i] with
+                {
+                    AvatarUrl = avatars.GetValueOrDefault(comments[i].UserId)
+                };
+            }
+            else if (avatars.Remove(comments[i].UserId, out var avatar))
             {
                 comments[i] = comments[i] with
                 {

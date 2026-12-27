@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using BookActivity.Api.Common.Constants;
-using AutoMapper;
 using BookActivity.Domain.Commands.UserNotificationCommands.RemoveUserNotifications;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Queries.UserNotifications;
-using BookActivity.Application.Models.Dto.Read;
 using BookActivity.Shared.Models;
 using Microsoft.AspNetCore.Mvc;
 using BookActivity.Api.Common.Extansions;
@@ -18,20 +16,24 @@ namespace BookActivity.Api.Controllers
     public class UserNotificationController : BaseController
     {
         private readonly IMediatorHandler _mediator;
-        private readonly IMapper _mapper;
 
-        public UserNotificationController(IMediatorHandler mediator, IMapper mapper,
-            CurrentUser currentUser) : base(currentUser)
+        public UserNotificationController(IMediatorHandler mediator, CurrentUser currentUser) : base(currentUser)
         {
             _mediator = mediator;
-            _mapper = mapper;
         }
 
         [HttpGet(ApiConstants.GetUserNotificationsMethod)]
-        public async Task<IEnumerable<UserNotificationDto>> GetUserNotificationsAsync()
+        public async Task<ActionResult<UserNotification[]>> GetUserNotificationsAsync(
+            [FromQuery] int? skip = null, [FromQuery] int? take = null, CancellationToken ct = default)
         {
-            var notifications = await _mediator.SendQueryAsync(new GetUserNotificationsQuery(_currentUser.Id));
-            return _mapper.Map<IEnumerable<UserNotificationDto>>(notifications);
+            if (!ModelState.IsValid || skip < 0 || take is <= 0 or > GetUserNotificationsQuery.PageSize ||
+                (skip == null && ModelState.ContainsKey(nameof(skip))) ||
+                (take == null && ModelState.ContainsKey(nameof(take))))
+            {
+                return BadRequest();
+            }
+
+            return await _mediator.SendQueryAsync(new GetUserNotificationsQuery(_currentUser.Id, skip, take), ct);
         }
 
         [HttpGet("{senderId:guid}/avatar")]

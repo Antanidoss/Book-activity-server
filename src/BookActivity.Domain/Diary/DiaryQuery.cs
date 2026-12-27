@@ -10,15 +10,25 @@ using System.Threading.Tasks;
 
 namespace BookActivity.Domain.Diary;
 
-internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHandler<GetDiary, DiarySummary>
+internal sealed class DiaryQuery(IDbContext db, CatalogCache cache, TimeProvider clock)
+    : IRequestHandler<GetDiary, DiarySummary>
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(30);
+
+    private sealed record SessionTotals(long TotalSeconds, int Count, long Minutes, double? PagesPerHour,
+        double? BooksPerHour, IReadOnlyDictionary<(Guid, int), long> Durations);
 
     public async Task<DiarySummary> Handle(GetDiary request, CancellationToken ct)
     {
         var user = request.UserId;
-        var summary = await cache.GetForUserAsync(CatalogPart.Diary, user, "summary", Lifetime,
-            () => LoadSummaryAsync(user, ct), ct);
+        var goals = await cache.GetForUserAsync(CatalogPart.Diary, user, "goals", Lifetime,
+            () => LoadGoalsAsync(user, ct), ct);
+        var zone = Zone(goals);
+        var today = ReadingDays.Local(clock.GetUtcNow().UtcDateTime, zone);
+        var sessions = await cache.GetForUserAsync(CatalogPart.DiarySessions, user, (today, zone.Id), Lifetime,
+            () => LoadSessionsAsync(user, today, zone, ct), ct);
+        var summary = await cache.GetForUserAsync(CatalogPart.Diary, user, (today, goals, sessions), Lifetime,
+            () => LoadSummaryAsync(user, today, goals, sessions, ct), ct);
         if (request.ActiveBookIds is { Length: 0 })
         {
             return summary;
@@ -26,8 +36,8 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
 
         var ids = request.ActiveBookIds?.Distinct().Order().ToArray();
         var key = ids == null ? "all" : string.Join(",", ids);
-        var entries = await cache.GetForUserAsync(CatalogPart.Diary, user,
-            (key, summary.Today, summary.Goals.TimeZone), Lifetime, () => LoadEntriesAsync(user, ids, summary, ct), ct);
+        var entries = await cache.GetForUserAsync(CatalogPart.Diary, user, (key, today, zone.Id, sessions), Lifetime,
+            () => LoadEntriesAsync(user, ids, summary, sessions, ct), ct);
 
         return summary with
         {
@@ -38,39 +48,14 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
     private static TimeZoneInfo Zone(GoalsInput goals) =>
         goals.TimeZone.Length == 0 ? TimeZoneInfo.Utc : TimeZoneInfo.FindSystemTimeZoneById(goals.TimeZone);
 
-    private async Task<DiarySummary> LoadSummaryAsync(Guid userId, CancellationToken ct)
-    {
-        var goals = await db.ReadingGoals.Where(g => g.UserId == userId)
+    private async Task<GoalsInput> LoadGoalsAsync(Guid userId, CancellationToken ct) =>
+        await db.ReadingGoals.Where(g => g.UserId == userId)
             .Select(g => new GoalsInput(g.Pages, g.Minutes, g.Days, g.Books, g.TimeZone))
             .SingleOrDefaultAsync(ct) ?? new GoalsInput(null, null, null, null, "");
-        var zone = Zone(goals);
-        DateOnly Local(DateTime utc) => ReadingDays.Local(utc, zone);
-        var today = Local(DateTime.UtcNow);
-        var monday = ReadingDays.Monday(today);
-        var goalHistory = await db.GoalCompletions.Where(c => c.UserId == userId)
-            .OrderByDescending(c => c.PeriodStart).ThenBy(c => c.Kind)
-            .Select(c => new CompletedGoal(c.Kind, c.PeriodStart, c.Target)).ToListAsync(ct);
-        var finished = from period in db.BookReadings
-                       join book in db.ActiveBooks on period.ActiveBookId equals book.Id
-                       where book.UserId == userId && period.FinishedAt != null
-                       select new
-                       {
-                           book.BookId,
-                           period.FinishedAt
-                       };
-        var completed = new HashSet<Guid>();
-        var thisYear = new HashSet<Guid>();
-        var totalReadings = 0;
-        await foreach (var period in finished.AsAsyncEnumerable().WithCancellation(ct))
-        {
-            totalReadings++;
-            completed.Add(period.BookId);
-            if (Local(period.FinishedAt.Value).Year == today.Year)
-            {
-                thisYear.Add(period.BookId);
-            }
-        }
 
+    private async Task<SessionTotals> LoadSessionsAsync(Guid userId, DateOnly today, TimeZoneInfo zone,
+        CancellationToken ct)
+    {
         var sessions = db.ReadingSessions
             .Where(s => s.UserId == userId && s.FinishedAt != null && s.DurationSeconds > 0)
             .OrderBy(s => s.ActiveBookId).ThenBy(s => s.ReadingNumber).ThenBy(s => s.StartedAt)
@@ -87,6 +72,7 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
                 s.EndProgress,
                 s.DurationSeconds
             });
+        var durations = new Dictionary<(Guid, int), long>();
         (Guid, int)? previousReading = null;
         var totalSeconds = 0L;
         var sessionCount = 0;
@@ -106,9 +92,10 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
             }
 
             previousReading = reading;
+            durations[reading] = durations.GetValueOrDefault(reading) + session.DurationSeconds;
             totalSeconds += session.DurationSeconds;
             sessionCount++;
-            if ((session.GoalDay ?? Local(session.FinishedAt.Value)) == today)
+            if ((session.GoalDay ?? ReadingDays.Local(session.FinishedAt.Value, zone)) == today)
             {
                 seconds += session.GoalSeconds ?? session.DurationSeconds;
             }
@@ -135,6 +122,40 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
 
             coveredProgress = Math.Max(coveredProgress, end);
             coveredUntil = session.FinishedAt.Value > coveredUntil ? session.FinishedAt.Value : coveredUntil;
+        }
+
+        return new SessionTotals(totalSeconds, sessionCount, seconds / 60,
+            pageSeconds == 0 ? null : Math.Round(timedPages * 3600 / pageSeconds),
+            timedSeconds >= 3600 && timedBooks > 0 ? timedBooks * 3600 / timedSeconds : null, durations);
+    }
+
+    private async Task<DiarySummary> LoadSummaryAsync(Guid userId, DateOnly today, GoalsInput goals,
+        SessionTotals sessions, CancellationToken ct)
+    {
+        var zone = Zone(goals);
+        var monday = ReadingDays.Monday(today);
+        var goalHistory = await db.GoalCompletions.Where(c => c.UserId == userId)
+            .OrderByDescending(c => c.PeriodStart).ThenBy(c => c.Kind)
+            .Select(c => new CompletedGoal(c.Kind, c.PeriodStart, c.Target)).ToListAsync(ct);
+        var finished = from period in db.BookReadings
+                       join book in db.ActiveBooks on period.ActiveBookId equals book.Id
+                       where book.UserId == userId && period.FinishedAt != null
+                       select new
+                       {
+                           book.BookId,
+                           period.FinishedAt
+                       };
+        var completed = new HashSet<Guid>();
+        var thisYear = new HashSet<Guid>();
+        var totalReadings = 0;
+        await foreach (var period in finished.AsAsyncEnumerable().WithCancellation(ct))
+        {
+            totalReadings++;
+            completed.Add(period.BookId);
+            if (ReadingDays.Local(period.FinishedAt.Value, zone).Year == today.Year)
+            {
+                thisYear.Add(period.BookId);
+            }
         }
 
         var zoneId = ReadingDays.ZoneId(zone);
@@ -170,14 +191,13 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
         }
 
         var (streak, record) = ReadingDays.Streak(days, today);
-        return new DiarySummary(goals, today, pages, seconds / 60, days.Count(d => d >= monday && d <= today),
-            thisYear.Count, streak, record, readToday, completed.Count, totalReadings, totalSeconds, sessionCount,
-            pageSeconds == 0 ? null : Math.Round(timedPages * 3600 / pageSeconds), [], goalHistory,
-            timedSeconds >= 3600 && timedBooks > 0 ? timedBooks * 3600 / timedSeconds : null);
+        return new DiarySummary(goals, today, pages, sessions.Minutes, days.Count(d => d >= monday && d <= today),
+            thisYear.Count, streak, record, readToday, completed.Count, totalReadings, sessions.TotalSeconds,
+            sessions.Count, sessions.PagesPerHour, [], goalHistory, sessions.BooksPerHour);
     }
 
     private async Task<List<DiaryEntry>> LoadEntriesAsync(Guid userId, Guid[] ids, DiarySummary summary,
-        CancellationToken ct)
+        SessionTotals sessions, CancellationToken ct)
     {
         var zone = Zone(summary.Goals);
         DateOnly Local(DateTime utc) => ReadingDays.Local(utc, zone);
@@ -206,17 +226,6 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
         var periods = await db.BookReadings.AsNoTracking()
             .Where(r => bookIds.Contains(r.ActiveBookId))
             .OrderByDescending(r => r.Number).ToListAsync(ct);
-        var durations = await db.ReadingSessions
-            .Where(s => s.UserId == userId && bookIds.Contains(s.ActiveBookId) &&
-                s.FinishedAt != null && s.DurationSeconds > 0)
-            .GroupBy(s => new { s.ActiveBookId, s.ReadingNumber })
-            .Select(g => new
-            {
-                g.Key.ActiveBookId,
-                g.Key.ReadingNumber,
-                Seconds = g.Sum(s => (long)s.DurationSeconds)
-            })
-            .ToDictionaryAsync(g => (g.ActiveBookId, g.ReadingNumber), g => g.Seconds, ct);
         var zoneId = ReadingDays.ZoneId(zone);
         var midnight = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var events = db.ReadingEvents.Where(e => e.UserId == userId && e.ProgressDelta > 0 &&
@@ -246,7 +255,7 @@ internal sealed class DiaryQuery(IDbContext db, CatalogCache cache) : IRequestHa
             var book = books[group.Key];
             var history = group.Select(r => new ReadingPeriod(r.Number, Local(r.StartedAt),
                 r.FinishedAt.HasValue ? Local(r.FinishedAt.Value) : null,
-                durations.GetValueOrDefault((book.Id, r.Number)))).ToList();
+                sessions.Durations.GetValueOrDefault((book.Id, r.Number)))).ToList();
 
             var current = group.First();
             double? pace = null;

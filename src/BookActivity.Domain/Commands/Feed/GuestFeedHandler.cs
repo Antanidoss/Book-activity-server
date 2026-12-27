@@ -49,6 +49,6 @@ internal sealed class GuestFeedHandler(IDbContext db) : IRequestHandler<GetGuest
         var items = posts.Concat(reviews).Concat(quotes).OrderByDescending(p => p.CreatedAt)
             .ThenBy(p => p.Id).ThenBy(p => p.Type, StringComparer.Ordinal).Take(20).ToList();
 
-        return await FeedPresentation.PopulateAsync(db, items, null, ct);
+        return await FeedPresentation.PopulateAsync(db, items, null, request.AvatarUrls, ct);
     }
 }

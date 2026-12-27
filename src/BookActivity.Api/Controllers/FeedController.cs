@@ -3,6 +3,7 @@ using BookActivity.Shared.Models;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace BookActivity.Api.Controllers;
 
@@ -16,9 +17,10 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     [HttpGet("guest")]
     [AllowAnonymous]
     public async Task<IActionResult> Guest(
-        [FromQuery] DateTime? before, [FromQuery] Guid? afterId, [FromQuery] string afterType, CancellationToken ct)
+        [FromQuery] DateTime? before, [FromQuery] Guid? afterId, [FromQuery] string afterType,
+        CancellationToken ct, [FromQuery] bool avatarUrls = false)
     {
-        var request = new GetGuestFeed(before, afterId, afterType);
+        var request = new GetGuestFeed(before, afterId, afterType, avatarUrls);
         if (!new GetGuestFeedValidation().Validate(request).IsValid)
             return BadRequest();
 
@@ -34,13 +36,15 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     }
 
     [HttpPost("list")]
-    public async Task<IActionResult> List(FeedInput input, [FromServices] CurrentUser user, CancellationToken ct)
+    public async Task<IActionResult> List(FeedInput input, [FromServices] CurrentUser user, CancellationToken ct,
+        [FromQuery] bool avatarUrls = false)
     {
         if (!new FeedListInputValidation().Validate(input).IsValid)
             return BadRequest();
 
         var before = input.Before ?? DateTime.UtcNow;
-        var items = await mediator.Send(new GetFeed(user.Id, input.Seen, input.Exclude, input.SessionId, before), ct);
+        var items = await mediator.Send(
+            new GetFeed(user.Id, input.Seen, input.Exclude, input.SessionId, before, avatarUrls), ct);
         return Ok(new
         {
             items,
@@ -52,9 +56,9 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     [AllowAnonymous]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Posts(Guid userId, [FromQuery] DateTime? before, [FromQuery] Guid? afterId,
-        CancellationToken ct, [FromQuery] int take = GetPosts.MaxTake)
+        CancellationToken ct, [FromQuery] int take = GetPosts.MaxTake, [FromQuery] bool avatarUrls = false)
     {
-        var request = new GetPosts(userId, before, afterId, ViewerId, take);
+        var request = new GetPosts(userId, before, afterId, ViewerId, take, avatarUrls);
         if (!new GetPostsValidation().Validate(request).IsValid)
             return BadRequest();
 
@@ -64,10 +68,28 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     [HttpGet("post/{id:guid}")]
     [AllowAnonymous]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> Post(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Post(Guid id, CancellationToken ct, [FromQuery] bool avatarUrls = false)
     {
-        var post = await mediator.Send(new GetPost(id, ViewerId), ct);
+        var post = await mediator.Send(new GetPost(id, ViewerId, avatarUrls), ct);
         return post == null ? NotFound() : Ok(post);
+    }
+
+    [HttpGet("avatars/{userId:guid}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Avatar(Guid userId, [FromQuery] string v, CancellationToken ct)
+    {
+        var avatar = await mediator.Send(new GetFeedAvatar(userId, v), ct);
+        if (avatar == null)
+        {
+            Response.Headers.CacheControl = "no-store";
+            return NotFound();
+        }
+
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+        Response.Headers.CacheControl = "private, no-cache";
+        return File(avatar.Data, avatar.ContentType, lastModified: null,
+            entityTag: new EntityTagHeaderValue($"\"{v}\""));
     }
 
     [HttpPost("posts")]
@@ -122,14 +144,14 @@ public sealed class FeedController(ISender mediator) : ControllerBase
     [HttpGet("posts/{id:guid}/comments")]
     [AllowAnonymous]
     public async Task<IActionResult> Comments(Guid id, [FromQuery] int? skip, [FromQuery] Guid? focus,
-        CancellationToken ct)
+        CancellationToken ct, [FromQuery] bool avatarUrls = false)
     {
         if (skip < 0)
         {
             return BadRequest();
         }
 
-        var page = await mediator.Send(new GetPostComments(id, ViewerId, skip ?? 0, focus), ct);
+        var page = await mediator.Send(new GetPostComments(id, ViewerId, skip ?? 0, focus, avatarUrls), ct);
         // Older clients expect an array when no page is requested.
         return skip.HasValue ? Ok(page) : Ok(page.Items);
     }

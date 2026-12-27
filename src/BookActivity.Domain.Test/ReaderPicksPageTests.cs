@@ -103,6 +103,38 @@ public class ReaderPicksPageTests : BaseTest
         });
     }
 
+    [TestCase(null)]
+    [TestCase("TOGETHER")]
+    [TestCase("CIRCLE")]
+    public async Task NoTasteSignalsSkipCandidateSearchButKeepIndependentSections(string section)
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var reader = new AppUser("reader", "reader@example.com");
+            db.Users.Add(reader);
+            if (section == "TOGETHER")
+            {
+                var book = new Book("Current", "", [], []);
+                db.Books.Add(book);
+                db.ActiveBooks.AddRange(new ActiveBook(book.Id, _currentUser.Id), new ActiveBook(book.Id, reader.Id));
+            }
+            else if (section == "CIRCLE")
+            {
+                var friend = new AppUser("friend", "friend@example.com");
+                db.Users.Add(friend);
+                db.Subscriptions.AddRange(new Subscription(_currentUser.Id, friend.Id),
+                    new Subscription(friend.Id, reader.Id));
+            }
+
+            await db.SaveChangesAsync();
+            using var sql = new SqlCapture(db.Database.GetDbConnection().Database);
+            var page = await Query(services, Page);
+            Assert.That(page["sections"].Select(s => (string)s["kind"]),
+                Is.EqualTo(section == null ? Array.Empty<string>() : new[] { section }));
+            Assert.That(sql.Commands, Has.None.Contains("book_author"));
+        });
+    }
+
     [Test]
     public async Task GuestsHaveNoReaderProfilesOrSections()
     {

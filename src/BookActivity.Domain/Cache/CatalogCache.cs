@@ -14,11 +14,14 @@ public enum CatalogPart
     Details,
     Tags,
     TagSuggestions,
+    BookCount,
+    ReaderCount,
     Rating,
     LibraryPicks,
     LibraryPage,
     Shelves,
     Diary,
+    DiarySessions,
     ReadingStatistics
 }
 

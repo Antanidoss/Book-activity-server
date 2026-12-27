@@ -125,6 +125,7 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<GetOtherLike, PostLikeResult>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<GetBookCover, BookCover>, GetBookCoverHandler>();
             services.AddScoped<IRequestHandler<GetPostImage, PostImage>, GetPostImageHandler>();
+            services.AddScoped<IRequestHandler<GetFeedAvatar, FeedAvatar>, GetFeedAvatarHandler>();
             services.AddScoped<IRequestHandler<CreatePost, PostError>, CreatePostHandler>();
             services.AddScoped<IRequestHandler<EditPost, PostError?>, EditPostHandler>();
             services.AddScoped<IRequestHandler<ValidatePostImage, PostError>, ValidatePostImageHandler>();
@@ -201,7 +202,7 @@ namespace BookActivity.Domain
 
         private void ConfigureQueryHandlers(IServiceCollection services)
         {
-            services.AddScoped<IRequestHandler<GetUserNotificationsQuery, IEnumerable<Notification>>,
+            services.AddScoped<IRequestHandler<GetUserNotificationsQuery, UserNotification[]>,
                 GetUserNotificationsQueryHandler>();
             services.AddScoped<IRequestHandler<GetNotificationInbox, NotificationInbox>,
                 GetNotificationInboxHandler>();

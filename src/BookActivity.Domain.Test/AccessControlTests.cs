@@ -5,7 +5,6 @@ using BookActivity.Domain.Models;
 using BookActivity.Domain.Queries.UserNotifications;
 using BookActivity.Api.Controllers;
 using BookActivity.Domain.Interfaces;
-using AutoMapper;
 using FluentValidation.Results;
 using HotChocolate;
 using HotChocolate.Execution;
@@ -26,12 +25,14 @@ public class AccessControlTests : BaseTest
             await db.SaveChangesAsync();
 
             var mediator = services.GetRequiredService<IMediatorHandler>();
-            var owner = new UserNotificationController(mediator, services.GetRequiredService<IMapper>(), _currentUser);
+            var owner = new UserNotificationController(mediator, _currentUser);
             var ownerResult = await owner.GetUserNotificationsAsync();
             var otherResult = await mediator.SendQueryAsync(new GetUserNotificationsQuery(Guid.NewGuid()));
 
-            Assert.That(ownerResult.Select(n => n.Description), Is.EqualTo(new[] { "private" }));
+            Assert.That(ownerResult.Value.Select(n => n.Description), Is.EqualTo(new[] { "private" }));
             Assert.That(otherResult, Is.Empty);
+            Assert.CatchAsync<OperationCanceledException>(() =>
+                owner.GetUserNotificationsAsync(ct: new CancellationToken(canceled: true)));
         });
     }
 
