@@ -2,6 +2,7 @@ using BookActivity.Common.Test;
 using BookActivity.Domain.Models;
 using HotChocolate;
 using HotChocolate.Execution;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json.Linq;
 
@@ -9,6 +10,32 @@ namespace BookActivity.Domain.Test;
 
 public class LibraryPicksTests : BaseTest
 {
+    [Test]
+    public Task SharedRankingsAreReusedAcrossReadersAndRefreshAfterCommit() =>
+        WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db, "Shared");
+            var current = _currentUser;
+            _currentUser = null;
+            await Query(services);
+            _currentUser = current;
+            using (var sql = new SqlCapture(db.Database.GetDbConnection().Database))
+            {
+                var sections = await Query(services);
+                Assert.That(sections.Select(s => (string)s["kind"]), Does.Not.Contain("POPULAR"));
+                Assert.That(sql.Commands.Any(s => s.Contains("count(DISTINCT")), Is.False);
+            }
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            db.ActiveBooks.Add(new ActiveBook(book.Id, current.Id));
+            await db.SaveChangesAsync();
+            Assert.That((await Query(services)).Select(s => (string)s["kind"]), Does.Not.Contain("POPULAR"));
+            await tx.CommitAsync();
+            var updated = await Query(services);
+            Assert.That((string)updated[0]["kind"], Is.EqualTo("POPULAR"));
+            Assert.That((bool)updated[0]["items"][0]["isActiveBook"], Is.True);
+        });
+
     private static async Task<JArray> Query(IServiceProvider services)
     {
         var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();

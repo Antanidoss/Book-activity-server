@@ -55,6 +55,7 @@ internal sealed class BookOpinionAuthorHandler(IDbContext db, CatalogCache cache
         if (affected == 1)
         {
             cache.Remove(CatalogPart.Rating, bookId);
+            cache.Remove(CatalogPart.LibraryPicks, Guid.Empty);
             return new();
         }
 

@@ -122,20 +122,26 @@ public class AchievementTests : BaseTest
             await db.SaveChangesAsync();
 
             var author = await DbDataCreator.CreateAuthorAsync(db);
-            var migrator = db.Database.GetService<IMigrator>();
-            await migrator.MigrateAsync("20261210092643_AddExternalLogins");
             var fantasy = await DbDataCreator.CreateCategoryAsync(db, "Фэнтези");
             var alias = await DbDataCreator.CreateCategoryAsync(db, "Fantasy");
+            var bookIds = new List<Guid>();
             for (var i = 0; i < 6; i++)
             {
                 var book = await DbDataCreator.CreateBookAsync(db, title: $"Book {i}", authorIds: [author.Id],
                     categoryIds: i == 0 ? [fantasy.Id] : [fantasy.Id, alias.Id]);
+                bookIds.Add(book.Id);
+            }
+
+            var migrator = db.Database.GetService<IMigrator>();
+            await migrator.MigrateAsync("20261210092643_AddExternalLogins");
+            for (var i = 0; i < bookIds.Count; i++)
+            {
                 // Seed the historical schema exercised by this migration.
                 await db.Database.ExecuteSqlInterpolatedAsync($"""
                     INSERT INTO active_books ("Id", "BookId", "UserId", "ReadingFraction", "ProgressRestorePending",
                         "TimeOfCreation", "TimeOfUpdate")
-                    VALUES ({Guid.NewGuid()}, {book.Id}, {_currentUser.Id}, {(i < 5 ? 1 : 0.99)}, false, now(), now()),
-                           ({Guid.NewGuid()}, {book.Id}, {other.Id}, {(i < 4 ? 1 : 0)}, false, now(), now())
+                    VALUES ({Guid.NewGuid()}, {bookIds[i]}, {_currentUser.Id}, {(i < 5 ? 1 : 0.99)}, false, now(), now()),
+                           ({Guid.NewGuid()}, {bookIds[i]}, {other.Id}, {(i < 4 ? 1 : 0)}, false, now(), now())
                     """);
             }
 

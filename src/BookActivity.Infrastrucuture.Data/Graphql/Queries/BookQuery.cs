@@ -56,7 +56,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
         [UseFiltering]
         [UseSorting]
         public Task<IQueryable<Book>> GetBooks(
-            [Service] ISender mediator, int averageRatingFrom = BookOpinion.GradeMin,
+            [Service] ISender mediator, CancellationToken ct, int averageRatingFrom = BookOpinion.GradeMin,
             int averageRatingTo = BookOpinion.GradeMax, CatalogBookSort? sort = null, string search = null,
             CatalogRatingRangeInput ratingRange = null, string tag = null, string[] tags = null)
         {
@@ -74,7 +74,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
                 tags = [tag, .. tags ?? []];
             }
 
-            return mediator.Send(new SearchBooks(range.From, range.To, sort, search, tags));
+            return mediator.Send(new SearchBooks(range.From, range.To, sort, search, tags), ct);
         }
 
         public Task<LibrarySection[]> GetLibraryPicks([Service] ISender mediator, [Service] IServiceProvider services,

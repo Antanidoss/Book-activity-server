@@ -9,6 +9,27 @@ namespace BookActivity.Domain.Test;
 public class OpenLibraryImportTests : BaseTest
 {
     [Test]
+    public Task LookupNarrowsCandidatesByNameEvenWhenLengthsMatch() =>
+        WithServicesAsync(async (_, database) =>
+        {
+            var db = (BookActivityContext)database;
+            db.Books.Add(new Book("Книга Σ", "", [], [new BookAuthor(new Author("Лев", "Мир"))]));
+            db.Books.Add(new Book("Цвет Kırmızı", "", [], []));
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            using var sql = new SqlCapture(db.Database.GetDbConnection().Database);
+            await WithServicesAsync(async (_, other) =>
+            {
+                var result = await OpenLibraryCatalogImporter.ImportPageAsync((BookActivityContext)other,
+                    [Document(1, "КНИГА ς").ToBook(), Document(2, "Другая").ToBook(),
+                        Document(3, "Цвет Kırmızı").ToBook()], [1], 3, default);
+                Assert.That(result.Added, Is.EqualTo(1));
+            });
+            Assert.That(sql.Commands, Has.Some.Contains("\"TitleKey\" = ANY"));
+            Assert.That(sql.Commands, Has.Some.Contains("\"NameKey\" = ANY"));
+        });
+
+    [Test]
     public async Task LocalizedAuthorStillMatchesByKeyAndPreventsDuplicateOriginalNames()
     {
         await WithServicesAsync(async (_, database) =>

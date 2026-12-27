@@ -41,17 +41,12 @@ internal sealed class OpenLibraryCatalogLookup(Dictionary<string, int> titleCoun
         return true;
     }
 
-    // PostgreSQL counts Unicode scalars.
-    // Equal strings under OrdinalIgnoreCase have the same length under either convention.
-    private static int[] DatabaseLengths(IEnumerable<string> values) => values
-        .SelectMany(text => new[] { text.Length, text.EnumerateRunes().Count() }).Distinct().ToArray();
-
     private static async Task<Dictionary<string, int>> LoadTitlesAsync(BookActivityContext db, List<OpenLibraryBook> candidates,
         CancellationToken ct)
     {
         var requested = candidates.Select(b => b.Title).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var lengths = DatabaseLengths(requested);
-        var possible = db.Books.Where(b => lengths.Contains(b.Title.Length)).Select(b => b.Title);
+        var keys = requested.Select(BookActivityContext.CatalogKey).Distinct().ToArray();
+        var possible = db.Books.Where(b => keys.Contains(EF.Property<string>(b, "TitleKey"))).Select(b => b.Title);
         var matches = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         await foreach (var title in possible.AsAsyncEnumerable().WithCancellation(ct))
         {
@@ -69,27 +64,11 @@ internal sealed class OpenLibraryCatalogLookup(Dictionary<string, int> titleCoun
     {
         var incoming = candidates.SelectMany(b => b.Authors).ToList();
         var keys = incoming.Select(a => a.OpenLibraryAuthorKey).ToArray();
-        var surnames = incoming.ToLookup(a => a.Surname, a => a.FirstName, StringComparer.OrdinalIgnoreCase);
-        var firstLengths = DatabaseLengths(incoming.Select(a => a.FirstName));
-        var lastLengths = DatabaseLengths(incoming.Select(a => a.Surname));
-        var names = incoming.Select(a => a.FirstName + " " + a.Surname).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var lengths = DatabaseLengths(names);
-        var possible = db.Authors.Where(a =>
-                (firstLengths.Contains(a.FirstName.Length) && lastLengths.Contains(a.Surname.Length)) ||
-                (a.OriginalName != null && lengths.Contains(a.OriginalName.Length)))
-            .Select(a => new { a.Id, a.FirstName, a.Surname, a.OriginalName });
-
-        var ids = new List<Guid>();
-        await foreach (var author in possible.AsAsyncEnumerable().WithCancellation(ct))
-        {
-            if (names.Contains(author.OriginalName) ||
-                surnames[author.Surname].Contains(author.FirstName, StringComparer.OrdinalIgnoreCase))
-            {
-                ids.Add(author.Id);
-            }
-        }
-
-        return await db.Authors.Where(a => keys.Contains(a.OpenLibraryAuthorKey) || ids.Contains(a.Id)).ToListAsync(ct);
+        var names = incoming.Select(a => BookActivityContext.CatalogKey(a.FirstName + " " + a.Surname))
+            .Distinct().ToArray();
+        return await db.Authors.Where(a => keys.Contains(a.OpenLibraryAuthorKey) ||
+            names.Contains(EF.Property<string>(a, "NameKey")) ||
+            names.Contains(EF.Property<string>(a, "OriginalNameKey"))).ToListAsync(ct);
     }
 
     public List<Author> MatchOrAddAuthors(IReadOnlyList<Author> incoming)

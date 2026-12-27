@@ -1,6 +1,7 @@
 using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using HotChocolate.Data;
+using HotChocolate.Resolvers;
 using HotChocolate.Types;
 using HotChocolate;
 using System;
@@ -34,6 +35,21 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
             services.GetService<CurrentUser>() is { } user
                 ? mediator.Send(new GetReaderPicks(user.Id), ct)
                 : Task.FromResult(Array.Empty<ReaderSection>());
+
+        public async Task<ReaderPicksPage> GetReaderPicksPage([Service] ISender mediator,
+            [Service] IServiceProvider services, IResolverContext context, CancellationToken ct)
+        {
+            if (services.GetService<CurrentUser>() is not { } user)
+            {
+                return new ReaderPicksPage([]);
+            }
+
+            var items = context.Select("sections").Select("items");
+            var categories = context.Select("readers").IsSelected("favoriteCategories")
+                || items.Select("reader").IsSelected("favoriteCategories");
+            var bookDetails = items.Select("books").Select("book").IsSelected("description", "bookAuthors");
+            return new ReaderPicksPage(await mediator.Send(new GetReaderPicks(user.Id, categories, bookDetails), ct));
+        }
 
         [UseOffsetPaging(IncludeTotalCount = true)]
         public Task<IQueryable<AppUser>> GetFollowUsers([Service] ISender mediator, Guid userId, bool followers)
