@@ -37,6 +37,7 @@ namespace BookActivity.Api.Common.Extensions
 
             Assembly.Load("BookActivity.Infrastructure.Data");
             Assembly.Load("BookActivity.Infrastructure");
+            Assembly.Load("BookActivity.Application");
         }
     }
 }

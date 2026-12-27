@@ -36,6 +36,7 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
             .SelectMany(u => u.FavoriteCategories).SelectMany(c => c.BookCategories).Select(b => b.BookId);
         var relevant = db.ActiveBooks.Where(b => b.UserId == request.UserId)
             .Select(b => b.BookId).Concat(favorites);
+        var hasInterests = await relevant.AnyAsync(ct);
         var relevantPosts = db.PostBooks.Where(link => relevant.Contains(link.BookId)).Select(link => link.PostId);
 
         var posts = db.Posts.AsNoTracking()
@@ -54,7 +55,7 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
                 Content = p.Content,
                 CreatedAt = p.TimeOfCreation,
                 Following = follows.Contains(p.UserId),
-                Relevant = relevantPosts.Contains(p.Id)
+                Relevant = hasInterests && relevantPosts.Contains(p.Id)
             });
 
         var reviews = db.BookOpinions.AsNoTracking()
@@ -75,7 +76,7 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
                 BookId = p.BookId,
                 BookTitle = p.Book.Title,
                 Following = follows.Contains(p.UserId),
-                Relevant = relevant.Contains(p.BookId),
+                Relevant = hasInterests && relevant.Contains(p.BookId),
                 Grade = p.Grade
             });
 
@@ -97,7 +98,7 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
                 BookId = p.ActiveBook.BookId,
                 BookTitle = p.ActiveBook.Book.Title,
                 Following = follows.Contains(p.ActiveBook.UserId),
-                Relevant = relevant.Contains(p.ActiveBook.BookId)
+                Relevant = hasInterests && relevant.Contains(p.ActiveBook.BookId)
             });
 
         var all = new List<FeedItem>();
@@ -110,19 +111,22 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
                 all.AddRange(followed.Select(p => p.ToItem()));
             }
 
-            var recommended = await source.Where(p => !p.Following).OrderByDescending(p => p.Relevant)
-                .ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Take(20).ToListAsync(ct);
+            var suggestions = source.Where(p => !p.Following);
+            var ordered = hasInterests
+                ? suggestions.OrderByDescending(p => p.Relevant).ThenByDescending(p => p.CreatedAt)
+                : suggestions.OrderByDescending(p => p.CreatedAt);
+            var recommended = await ordered.ThenBy(p => p.Id).Take(20).ToListAsync(ct);
             all.AddRange(recommended.Select(p => p.ToItem()));
         }
 
-        var result = SelectItems(all);
+        var result = SelectItems(all, hasInterests);
 
         if (snapshot != null)
         {
             await snapshot.CommitAsync(ct);
         }
 
-        return await FeedPresentation.PopulateAsync(db, result, request.UserId, ct);
+        return await FeedPresentation.PopulateAsync(db, result, request.UserId, request.AvatarUrls, ct);
     }
 
     private async Task PrepareSession(GetFeed request, Guid[] posts, Guid[] reviews, Guid[] quotes, CancellationToken ct)
@@ -183,11 +187,14 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
         }
     }
 
-    private static List<FeedItem> SelectItems(List<FeedItem> all)
+    private static List<FeedItem> SelectItems(List<FeedItem> all, bool hasInterests)
     {
         var following = all.Where(p => p.Following).OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).ToList();
-        var recommendations = all.Where(p => !p.Following).OrderByDescending(p => p.Relevant)
-            .ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id).ToList();
+        var suggestions = all.Where(p => !p.Following);
+        var ordered = hasInterests
+            ? suggestions.OrderByDescending(p => p.Relevant).ThenByDescending(p => p.CreatedAt)
+            : suggestions.OrderByDescending(p => p.CreatedAt);
+        var recommendations = ordered.ThenBy(p => p.Id).ToList();
         var result = new List<FeedItem>();
         while (result.Count < 20 && (following.Count > 0 || recommendations.Count > 0))
         {

@@ -75,6 +75,11 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
 
         if (fraction == 1 || book.ReadingFraction == 1)
         {
+            if (book.ReadingNumber == 1)
+            {
+                db.InvalidateAfterCommit(CatalogPart.ReaderCount, Guid.Empty);
+            }
+
             DateTime? finished = fraction == 1 ? updateTime : null;
             await db.BookReadings.Where(r => r.ActiveBookId == request.ActiveBookId && r.Number == book.ReadingNumber)
                 .ExecuteUpdateAsync(set => set.SetProperty(r => r.FinishedAt, finished), ct);

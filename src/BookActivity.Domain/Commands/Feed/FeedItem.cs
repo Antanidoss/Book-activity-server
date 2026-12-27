@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace BookActivity.Domain.Commands.Feed;
 
@@ -32,6 +33,13 @@ public sealed record FeedItem(
         get; set;
     }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string AvatarUrl
+    {
+        get; set;
+    }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string AvatarDataBase64
     {
         get; set;

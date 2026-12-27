@@ -63,9 +63,13 @@ internal sealed class ReaderPicksHandler(BookActivityContext db) : IRequestHandl
         var myCategories = await db.Users.Where(u => u.Id == viewer).SelectMany(u => u.FavoriteCategories)
             .Select(c => c.Id).Union(likes.SelectMany(b => b.BookCategories).Select(c => c.CategoryId))
             .ToArrayAsync(ct);
-        var traits = await db.CurrentAnalyses().Where(a => likes.Any(b => b.Id == a.BookId))
-            .Select(a => a.Scores).ToArrayAsync(ct);
-        var candidates = await Candidates(eligibleIds, completed, likes, myBooks, myCategories, traits, ct);
+        var traits = myBooks.Length == 0
+            ? []
+            : await db.CurrentAnalyses().Where(a => likes.Any(b => b.Id == a.BookId))
+                .Select(a => a.Scores).ToArrayAsync(ct);
+        var candidates = myBooks.Length == 0 && myCategories.Length == 0
+            ? []
+            : await Candidates(eligibleIds, completed, likes, myBooks, myCategories, traits, ct);
         var ids = candidates.Concat(circle.Select(c => c.Id))
             .Concat(together.Select(t => t.UserId))
             .Distinct().ToArray();

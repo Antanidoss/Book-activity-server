@@ -19,15 +19,28 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
     [ExtendObjectType("Query")]
     public class UserQuery
     {
-        [UseOffsetPaging(IncludeTotalCount = true)]
+        [UseOffsetPaging(IncludeTotalCount = true, ProviderName = nameof(CatalogPagingProvider))]
         [UseFiltering]
         [UseSorting]
-        public Task<IQueryable<AppUser>> GetUsers([Service] ISender mediator, [Service] IServiceProvider services,
+        public async Task<IQueryable<AppUser>> GetUsers([Service] ISender mediator, [Service] IServiceProvider services,
+            IResolverContext context, CancellationToken ct,
             string name = null, string completedBook = null, string search = null, ReaderSort? sort = null,
             bool onlyUnfollowed = false)
         {
             var viewer = onlyUnfollowed ? services.GetService<CurrentUser>()?.Id : null;
-            return mediator.Send(new SearchUsers(name, completedBook, search, sort, viewer));
+            var users = await mediator.Send(new SearchUsers(name, completedBook, search, sort, viewer), ct);
+            var items = context.Select("items");
+            var avatar = items.IsSelected("avatarDataBase64");
+            var description = items.IsSelected("description");
+            return users.Select(u => new AppUser(null, null)
+            {
+                Id = u.Id,
+                UserName = u.UserName,
+                FirstName = u.FirstName,
+                LastName = u.LastName,
+                AvatarImage = avatar ? u.AvatarImage : null,
+                Description = description ? u.Description : null
+            });
         }
 
         public Task<ReaderSection[]> GetReaderPicks([Service] ISender mediator, [Service] IServiceProvider services,

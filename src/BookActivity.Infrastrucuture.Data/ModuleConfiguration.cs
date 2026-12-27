@@ -184,6 +184,8 @@ namespace BookActivity.Infrastructure.Data
                 .AddType<AuthorQuery>()
                 .AddType<NotificationQuery>()
                 .AddType<BookCategoryQuery>()
+                .AddQueryableOffsetPagingProvider(defaultProvider: true)
+                .AddOffsetPagingProvider<CatalogPagingProvider>(nameof(CatalogPagingProvider))
                 .AddProjections()
                 .AddFiltering(f => f.AddDefaults()
                     .Provider(new HotChocolate.Data.Filters.Expressions.QueryableFilterProvider(p => p

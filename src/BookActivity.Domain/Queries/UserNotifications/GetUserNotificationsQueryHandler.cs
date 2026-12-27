@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,12 +10,18 @@ using Microsoft.EntityFrameworkCore;
 namespace BookActivity.Domain.Queries.UserNotifications;
 
 internal sealed class GetUserNotificationsQueryHandler(IDbContext db)
-    : IRequestHandler<GetUserNotificationsQuery, IEnumerable<Notification>>
+    : IRequestHandler<GetUserNotificationsQuery, UserNotification[]>
 {
-    public async Task<IEnumerable<Notification>> Handle(GetUserNotificationsQuery request,
-        CancellationToken cancellationToken)
+    public Task<UserNotification[]> Handle(GetUserNotificationsQuery request, CancellationToken ct)
     {
         var specification = new NotificationByUserIdSpec(request.UserId);
-        return await db.Notifications.Where(specification).ToListAsync(cancellationToken);
+        IQueryable<Notification> notices = db.Notifications.Where(specification)
+            .OrderByDescending(n => n.TimeOfCreation).ThenBy(n => n.Id);
+        if (request.Skip.HasValue || request.Take.HasValue)
+        {
+            notices = notices.Skip(request.Skip ?? 0).Take(request.Take ?? GetUserNotificationsQuery.PageSize);
+        }
+
+        return notices.Select(n => new UserNotification(n.Id, n.Description)).ToArrayAsync(ct);
     }
 }
