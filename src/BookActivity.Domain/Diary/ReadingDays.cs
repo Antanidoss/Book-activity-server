@@ -17,6 +17,13 @@ public static class ReadingDays
     public static DateOnly Local(DateTime utc, TimeZoneInfo zone) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, zone));
 
+    internal static string ZoneId(TimeZoneInfo zone) =>
+        TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : zone.Id;
+
+    internal static IQueryable<DateOnly> DistinctDays(IQueryable<ReadingEvent> events, string zoneId) =>
+        events.Select(e => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(e.Timestamp, zoneId)))
+            .Distinct();
+
     public static async Task<TimeZoneInfo> ZoneAsync(IDbContext db, Guid userId, CancellationToken ct)
     {
         var id = await db.ReadingGoals.Where(g => g.UserId == userId).Select(g => g.TimeZone)
@@ -43,10 +50,10 @@ public static class ReadingDays
     public static async Task<int> RecordAsync(IDbContext db, Guid userId, CancellationToken ct)
     {
         var zone = await ZoneAsync(db, userId, ct);
-        var dates = await db.ReadingEvents.Where(e => e.UserId == userId && e.ProgressDelta > 0)
-            .Select(e => e.Timestamp).ToArrayAsync(ct);
+        var events = db.ReadingEvents.Where(e => e.UserId == userId && e.ProgressDelta > 0);
+        var dates = await DistinctDays(events, ZoneId(zone)).ToArrayAsync(ct);
 
-        return Streak(dates.Select(t => Local(t, zone)), Local(DateTime.UtcNow, zone)).Record;
+        return Streak(dates, Local(DateTime.UtcNow, zone)).Record;
     }
 
     internal static async Task CheckAwardAsync(IDbContext db, ReadingEvent entry, CancellationToken ct)

@@ -20,6 +20,7 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                 .HasAnnotation("ProductVersion", "10.0.8")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("AppUserCategory", b =>
@@ -193,9 +194,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BookId");
-
                     b.HasIndex("UserId");
+
+                    b.HasIndex("BookId", "UserId");
 
                     b.ToTable("active_books");
                 });
@@ -325,6 +326,11 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<string>("NameKey")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("upper((\"FirstName\" || ' ' || \"Surname\") COLLATE \"pg_c_utf8\")", true);
+
                     b.Property<string>("OpenLibraryAuthorKey")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -332,6 +338,11 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<string>("OriginalName")
                         .HasMaxLength(101)
                         .HasColumnType("character varying(101)");
+
+                    b.Property<string>("OriginalNameKey")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("upper(\"OriginalName\" COLLATE \"pg_c_utf8\")", true);
 
                     b.Property<string>("Surname")
                         .IsRequired()
@@ -346,8 +357,22 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("NameKey");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("NameKey"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("NameKey"), new[] { "gin_trgm_ops" });
+
                     b.HasIndex("OpenLibraryAuthorKey")
                         .IsUnique();
+
+                    b.HasIndex("OriginalNameKey");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("OriginalNameKey"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("OriginalNameKey"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "NameKey" }, "IX_authors_NameKey_Exact");
+
+                    b.HasIndex(new[] { "OriginalNameKey" }, "IX_authors_OriginalNameKey_Exact");
 
                     b.ToTable("authors");
                 });
@@ -391,10 +416,25 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("TitleKey")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("upper(\"Title\" COLLATE \"pg_c_utf8\")", true);
+
                     b.HasKey("Id");
 
                     b.HasIndex("Title")
                         .IsUnique();
+
+                    b.HasIndex("TitleKey");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TitleKey"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("TitleKey"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("TimeOfCreation", "Id")
+                        .IsDescending(true, false);
+
+                    b.HasIndex(new[] { "TitleKey" }, "IX_books_TitleKey_Exact");
 
                     b.ToTable("books");
                 });
@@ -487,6 +527,10 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     b.HasIndex("ActiveBookId");
 
+                    b.HasIndex("TimeOfCreation", "Id")
+                        .IsDescending(true, false)
+                        .HasFilter("\"IsQuote\"");
+
                     b.ToTable("book_notes");
                 });
 
@@ -542,6 +586,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .IsUnique();
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TimeOfCreation", "Id")
+                        .IsDescending(true, false);
 
                     b.ToTable("book_opinions", t =>
                         {
@@ -861,7 +908,8 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     b.HasIndex("FromUserId");
 
-                    b.HasIndex("ToUserId");
+                    b.HasIndex("ToUserId", "TimeOfCreation", "Id")
+                        .IsDescending(false, true, false);
 
                     b.ToTable("notifications");
                 });
@@ -1047,6 +1095,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TimeOfCreation", "Id")
+                        .IsDescending(true, false);
 
                     b.ToTable("posts");
                 });

@@ -36,6 +36,17 @@ public sealed record FeedItem(
     {
         get; set;
     }
+
+    public int LikesCount
+    {
+        get; set;
+    }
+
+    public bool HasLike
+    {
+        get; set;
+    }
+
     public int CommentCount
     {
         get; set;

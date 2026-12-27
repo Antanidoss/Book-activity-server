@@ -1,6 +1,7 @@
 using System.Text;
 using BookActivity.Api.Controllers;
 using BookActivity.Common.Test;
+using BookActivity.Domain.Commands.ReaderFiles;
 using BookActivity.Domain.Models;
 using BookActivity.Infrastructure.Data.EF;
 using BookActivity.Shared.Models;
@@ -16,6 +17,44 @@ namespace BookActivity.Domain.Test;
 
 public class ReaderFileTests : BaseTest
 {
+    private sealed class FragmentedStream(byte[] content) : MemoryStream(content)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            base.ReadAsync(buffer[..Math.Min(buffer.Length, 173)], cancellationToken);
+    }
+
+    [Test]
+    public async Task UploadRequiresExactDeclaredLengthAndRetryComparesAllBytes()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var sender = services.GetRequiredService<MediatR.ISender>();
+            var pdf = Pdf("valid");
+            var bytes = new byte[pdf.Length];
+            await using var stream = pdf.OpenReadStream();
+            await stream.ReadExactlyAsync(bytes);
+            Task<ReaderFileResult> Create(byte[] data, long length) =>
+                sender.Send(new CreateReaderBook(book.Id, _currentUser.Id,
+                    new("book.pdf", length, () => new FragmentedStream(data))));
+
+            Assert.That((await Create(bytes, bytes.Length + 1)).Status, Is.EqualTo(ReaderFileStatus.Invalid));
+            Assert.That((await Create(bytes, bytes.Length - 1)).Status, Is.EqualTo(ReaderFileStatus.Invalid));
+            Assert.That(await db.ActiveBooks.AnyAsync(), Is.False);
+
+            var created = await Create(bytes, bytes.Length);
+            Assert.That(created.Status, Is.EqualTo(ReaderFileStatus.Ok));
+            var retry = await Create(bytes, bytes.Length);
+            Assert.That(retry.Status, Is.EqualTo(ReaderFileStatus.Ok));
+            Assert.That(retry.ActiveBookId, Is.EqualTo(created.ActiveBookId));
+            Assert.That((await Create(bytes, bytes.Length - 1)).Status, Is.EqualTo(ReaderFileStatus.Conflict));
+            Assert.That((await Create(bytes[..^1], bytes.Length)).Status, Is.EqualTo(ReaderFileStatus.Conflict));
+            Assert.That((await Create([.. bytes, 0], bytes.Length)).Status, Is.EqualTo(ReaderFileStatus.Conflict));
+            bytes[^1] ^= 1;
+            Assert.That((await Create(bytes, bytes.Length)).Status, Is.EqualTo(ReaderFileStatus.Conflict));
+        });
+    }
+
     private static IFormFile Pdf(string content)
     {
         var builder = new PdfDocumentBuilder();

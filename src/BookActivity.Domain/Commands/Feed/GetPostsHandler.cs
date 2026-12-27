@@ -21,10 +21,11 @@ internal sealed class GetPostsHandler(IDbContext db) : IRequestHandler<GetPosts,
                  (p.TimeOfCreation == request.Before && p.Id.CompareTo(request.AfterId.Value) > 0)))
             .OrderByDescending(p => p.TimeOfCreation)
             .ThenBy(p => p.Id)
-            .Take(20)
+            .Take(request.Take)
             .Select(p => new FeedItem(FeedItemTypes.Post, p.Id, p.UserId, p.User.UserName, p.Content,
                 p.TimeOfCreation, null, null, false, false, null))
             .ToListAsync(ct);
-        return await FeedPresentation.PopulateAsync(db, items, ct);
+
+        return await FeedPresentation.PopulateAsync(db, items, request.ViewerId, ct);
     }
 }

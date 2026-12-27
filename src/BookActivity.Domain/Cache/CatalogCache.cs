@@ -15,9 +15,11 @@ public enum CatalogPart
     Tags,
     TagSuggestions,
     Rating,
+    LibraryPicks,
     LibraryPage,
     Shelves,
-    Diary
+    Diary,
+    ReadingStatistics
 }
 
 public sealed class CatalogCache : IDisposable

@@ -90,6 +90,7 @@ internal sealed class ReaderPicksHandler(BookActivityContext db) : IRequestHandl
         var myGrades = grades[viewer].ToDictionary(o => o.BookId, o => o.Grade);
         var likedIds = ratings.Where(o => o.Grade >= ReaderMatch.High).Select(o => o.BookId).Distinct().ToArray();
         var scores = await db.CurrentAnalyses().Where(a => likedIds.Contains(a.BookId))
+            .Select(a => new { a.BookId, a.Scores })
             .ToDictionaryAsync(a => a.BookId, a => a.Scores, ct);
         var owned = await mine.Select(b => b.BookId)
             .Union(db.LibraryPlans.Where(p => p.UserId == viewer).Select(p => p.BookId))
@@ -108,13 +109,30 @@ internal sealed class ReaderPicksHandler(BookActivityContext db) : IRequestHandl
         var selected = daily.Take(Pool).Concat(discover).Concat(circle.Select(c => c.Id))
             .Concat(together.Select(t => t.UserId)).Where(ranked.ContainsKey).Distinct().ToArray();
         var users = await eligible.AsNoTracking().Where(u => selected.Contains(u.Id))
-            .Include(u => u.FavoriteCategories).ToDictionaryAsync(u => u.Id, ct);
+            .Select(u => new AppUser(u.UserName, u.AvatarImage, null)
+            {
+                Id = u.Id,
+                FirstName = u.FirstName,
+                LastName = u.LastName,
+                Description = u.Description,
+                FavoriteCategories = request.IncludeCategories ? u.FavoriteCategories.ToList() : null
+            }).ToDictionaryAsync(u => u.Id, ct);
         var bookIds = selected.SelectMany(id => ranked[id].Common.Take(3))
             .Concat(discover.SelectMany(id => ranked[id].Discoveries))
             .Concat(together.Select(t => t.BookId)).Distinct().ToArray();
-        var books = await CatalogQueryHandlers.WithAuthorsForPicks(
-                db.Books.AsNoTracking().Where(b => bookIds.Contains(b.Id)))
-            .ToDictionaryAsync(b => b.Id, ct);
+        var titles = db.Books.AsNoTracking().Where(b => bookIds.Contains(b.Id));
+        var books = await (request.IncludeBookDetails
+            ? CatalogQueryHandlers.WithAuthorsForPicks(titles)
+            : titles.Select(b => new Book(b.Id)
+            {
+                Title = b.Title,
+                Isbn = b.Isbn,
+                IsDescriptionMachineTranslated = b.IsDescriptionMachineTranslated,
+                LastEditedByAdminId = b.LastEditedByAdminId,
+                TimeOfCreation = b.TimeOfCreation,
+                TimeOfUpdate = b.TimeOfUpdate,
+                OpenLibraryCoverId = b.OpenLibraryCoverId
+            })).ToDictionaryAsync(b => b.Id, ct);
 
         ReaderPick Pick(Guid id, IEnumerable<Guid> titles)
         {

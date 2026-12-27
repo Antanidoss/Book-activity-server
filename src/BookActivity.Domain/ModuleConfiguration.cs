@@ -203,6 +203,10 @@ namespace BookActivity.Domain
         {
             services.AddScoped<IRequestHandler<GetUserNotificationsQuery, IEnumerable<Notification>>,
                 GetUserNotificationsQueryHandler>();
+            services.AddScoped<IRequestHandler<GetNotificationInbox, NotificationInbox>,
+                GetNotificationInboxHandler>();
+            services.AddScoped<IRequestHandler<GetNotificationAvatar, NotificationAvatar>,
+                GetNotificationAvatarHandler>();
             services.AddScoped<IRequestHandler<GetActiveBookStatisticQuery, ActiveBooksStatistic>,
                 GetActiveBookStatisticQueryHandler>();
             services.AddScoped<

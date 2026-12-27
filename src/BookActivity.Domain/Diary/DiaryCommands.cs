@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace BookActivity.Domain.Diary;
 
-internal sealed class DiaryCommands(IDbContext db, ActiveBookStatisticCache cache) :
+internal sealed class DiaryCommands(IDbContext db) :
     IRequestHandler<SaveGoals, bool>, IRequestHandler<SaveReadingTimeZone, bool>,
     IRequestHandler<Reread, bool>, IRequestHandler<SetDeadline, bool>
 {
@@ -64,11 +64,6 @@ internal sealed class DiaryCommands(IDbContext db, ActiveBookStatisticCache cach
         }
 
         await transaction.CommitAsync(ct);
-        if (changedZone)
-        {
-            cache.RemoveActiveBookStatistic(userId);
-        }
-
         return true;
     }
 
@@ -131,8 +126,8 @@ internal sealed class DiaryCommands(IDbContext db, ActiveBookStatisticCache cach
         await db.SaveChangesAsync(ct);
         db.InvalidateAfterCommit(CatalogPart.LibraryPage, userId);
         db.InvalidateAfterCommit(CatalogPart.Diary, userId);
+        db.InvalidateAfterCommit(CatalogPart.ReadingStatistics, userId);
         await transaction.CommitAsync(ct);
-        cache.RemoveActiveBookStatistic(userId);
         return true;
     }
 }

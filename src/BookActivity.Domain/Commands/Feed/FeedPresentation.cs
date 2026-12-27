@@ -11,10 +11,34 @@ namespace BookActivity.Domain.Commands.Feed;
 
 internal static class FeedPresentation
 {
-    public static async Task<IReadOnlyList<FeedItem>> PopulateAsync(IDbContext db, IReadOnlyList<FeedItem> items, CancellationToken ct)
+    public static async Task<IReadOnlyList<FeedItem>> PopulateAsync(
+        IDbContext db, IReadOnlyList<FeedItem> items, Guid? viewerId, CancellationToken ct)
     {
+        if (items.Count == 0)
+        {
+            return items;
+        }
+
         var users = items.Select(i => i.UserId).Distinct().ToArray();
         var posts = items.Where(i => i.Type == FeedItemTypes.Post).Select(i => i.Id).ToArray();
+        var quotes = items.Where(i => i.Type == FeedItemTypes.Quote).Select(i => i.Id).ToArray();
+        var reviews = items.Where(i => i.Type == FeedItemTypes.Review).Select(i => i.Id).ToArray();
+        var likes = await db.PostLikes.Where(l => posts.Contains(l.PostId))
+            .Select(l => new { Type = FeedItemTypes.Post, Id = l.PostId, l.UserId })
+            .Concat(db.BookNoteLikes.Where(l => quotes.Contains(l.BookNoteId) && l.BookNote.IsQuote)
+                .Select(l => new { Type = FeedItemTypes.Quote, Id = l.BookNoteId, UserId = l.UserIdWhoLike }))
+            .Concat(db.BookOpinionLikes.Where(l => reviews.Contains(l.BookOpinion.Id))
+                .Select(l => new { Type = FeedItemTypes.Review, Id = l.BookOpinion.Id, UserId = l.UserIdWhoLike }))
+            .GroupBy(l => new { l.Type, l.Id })
+            .Select(g => new
+            {
+                g.Key.Type,
+                g.Key.Id,
+                Count = g.Count(),
+                Liked = g.Count(l => l.UserId == viewerId) > 0
+            })
+            .ToDictionaryAsync(l => (l.Type, l.Id), ct);
+
         var summaries = await db.Posts.AsNoTracking().Where(p => posts.Contains(p.Id))
             .Select(p => new { p.Id, p.Title, p.Preview, p.TimeOfUpdate, HasCover = p.CoverContentType != null, ImageCount = p.Images.Count })
             .ToDictionaryAsync(p => p.Id, ct);
@@ -40,6 +64,10 @@ internal static class FeedPresentation
         {
             item.AvatarDataBase64 = byUser.GetValueOrDefault(item.UserId);
             item.ViewCount = viewCounts.GetValueOrDefault((item.Type, item.Id));
+            var like = likes.GetValueOrDefault((item.Type, item.Id));
+            item.LikesCount = like?.Count ?? 0;
+            item.HasLike = like?.Liked ?? false;
+
             if (item.Type == FeedItemTypes.Post && summaries.TryGetValue(item.Id, out var summary))
             {
                 item.CommentCount = commentCounts.GetValueOrDefault(item.Id);

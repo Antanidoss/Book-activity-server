@@ -3,4 +3,4 @@ using MediatR;
 
 namespace BookActivity.Domain.Commands.Feed;
 
-public sealed record GetPost(Guid Id) : IRequest<FeedItem>;
+public sealed record GetPost(Guid Id, Guid? ViewerId = null) : IRequest<FeedItem>;
