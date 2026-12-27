@@ -45,7 +45,7 @@ public sealed class QuoteQuery
             BookId = n.ActiveBook.BookId,
             BookTitle = n.ActiveBook.Book.Title,
             BookCoverUrl = BookCover.Url(n.ActiveBook.BookId, n.ActiveBook.Book.TimeOfCreation,
-                n.ActiveBook.Book.TimeOfUpdate),
+                n.ActiveBook.Book.TimeOfUpdate, n.ActiveBook.Book.GoogleCoverIsbn),
             BookOpenLibraryCoverId = n.ActiveBook.Book.OpenLibraryCoverId,
             UserId = n.ActiveBook.UserId,
             UserName = n.ActiveBook.User.UserName,

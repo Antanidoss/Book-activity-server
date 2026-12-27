@@ -52,7 +52,7 @@ internal sealed class DnaQueryHandler(IDbContext db) :
             b.Title,
             Authors = b.BookAuthors.OrderBy(a => a.AuthorId)
                 .Select(a => (a.Author.FirstName + " " + a.Author.Surname).Trim()).ToArray(),
-            Cover = BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate),
+            Cover = BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate, b.GoogleCoverIsbn),
             b.OpenLibraryCoverId
         }).ToListAsync(ct);
         var cards = books.ToDictionary(b => b.Id, b => new DnaBook(b.Id, b.Title, string.Join(", ", b.Authors),

@@ -20,8 +20,8 @@ public sealed class BookExtensions
         [Service] IServiceProvider services, CancellationToken ct) =>
         (await loader.LoadAsync(new BookSummaryKey(book.Id, services.GetService<CurrentUser>()?.Id), ct)).IsWanted;
 
-    public string GetCoverUrl([Parent(requires: "Id TimeOfCreation TimeOfUpdate")] Book book) =>
-        BookCover.Url(book.Id, book.TimeOfCreation, book.TimeOfUpdate);
+    public string GetCoverUrl([Parent(requires: "Id TimeOfCreation TimeOfUpdate GoogleCoverIsbn")] Book book) =>
+        BookCover.Url(book.Id, book.TimeOfCreation, book.TimeOfUpdate, book.GoogleCoverIsbn);
 
     [BindMember(nameof(Book.ImageData))]
     public Task<string> GetImageDataBase64([Parent(requires: nameof(Book.Id))] Book book,

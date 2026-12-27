@@ -26,7 +26,8 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
                     Description = o.Description,
                     BookId = o.BookId,
                     BookTitle = o.Book.Title,
-                    BookCoverUrl = BookCover.Url(o.BookId, o.Book.TimeOfCreation, o.Book.TimeOfUpdate),
+                    BookCoverUrl = BookCover.Url(o.BookId, o.Book.TimeOfCreation, o.Book.TimeOfUpdate,
+                        o.Book.GoogleCoverIsbn),
                     BookOpenLibraryCoverId = o.Book.OpenLibraryCoverId
                 });
         }
