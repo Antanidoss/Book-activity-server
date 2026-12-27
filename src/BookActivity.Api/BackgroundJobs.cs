@@ -10,11 +10,13 @@ internal sealed class BackgroundJobs(IConfiguration configuration)
 {
     private const string ImportJobId = "open-library-import";
     private const string DnaJobId = "book-dna";
+    private const string CoverJobId = "google-books-covers";
     public const int ImportHourUtc = 5; // 08:00 in Minsk
     public const string DashboardPath = "/hangfire";
 
     private readonly bool importEnabled = configuration.GetValue<bool>("OpenLibrary:Enabled");
     private readonly bool dnaEnabled = DnaWorker.DailyLimit(configuration) > 0;
+    private readonly bool coversEnabled = GoogleCoverWorker.DailyLimit(configuration) > 0;
 
     public void Add(IServiceCollection services)
     {
@@ -30,6 +32,18 @@ internal sealed class BackgroundJobs(IConfiguration configuration)
         {
             queues.Add(DnaWorker.QueueName);
             services.AddScoped<DnaWorker>();
+        }
+
+        if (coversEnabled)
+        {
+            queues.Add(GoogleCoverWorker.QueueName);
+            services.AddScoped<GoogleCoverWorker>();
+            services.AddHttpClient(nameof(GoogleCoverWorker), client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+                client.MaxResponseContentBufferSize = 1024 * 1024;
+            }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+                .RedactLoggedHeaders(["X-Goog-Api-Key"]);
         }
 
         if (queues.Count == 0)
@@ -59,7 +73,7 @@ internal sealed class BackgroundJobs(IConfiguration configuration)
 
     public void Configure(IApplicationBuilder app)
     {
-        if (!importEnabled && !dnaEnabled)
+        if (!importEnabled && !dnaEnabled && !coversEnabled)
         {
             return;
         }
@@ -90,6 +104,16 @@ internal sealed class BackgroundJobs(IConfiguration configuration)
         });
 
         var jobs = app.ApplicationServices.GetRequiredService<IRecurringJobManager>();
+        if (coversEnabled)
+        {
+            jobs.AddOrUpdate<GoogleCoverWorker>(CoverJobId, worker => worker.ExecuteAsync(CancellationToken.None),
+                Cron.Minutely());
+        }
+        else
+        {
+            jobs.RemoveIfExists(CoverJobId);
+        }
+
         if (dnaEnabled)
         {
             jobs.AddOrUpdate<DnaWorker>(DnaJobId, worker => worker.ExecuteAsync(CancellationToken.None),

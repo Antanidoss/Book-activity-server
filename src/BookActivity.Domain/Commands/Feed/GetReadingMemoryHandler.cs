@@ -51,7 +51,7 @@ internal sealed class GetReadingMemoryHandler(IDbContext db, TimeProvider clock)
             .Select(b => new
             {
                 Card = new FeedBook(b.Id, b.Title,
-                    BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate), b.OpenLibraryCoverId),
+                    BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate, b.GoogleCoverIsbn), b.OpenLibraryCoverId),
                 Authors = b.BookAuthors.OrderBy(a => a.Id)
                     .Select(a => (a.Author.FirstName + " " + a.Author.Surname).Trim()).ToArray()
             })

@@ -541,7 +541,20 @@ namespace BookActivity.Infrastructure.Data.EF
                 }
 
                 if (entry.State == EntityState.Modified)
+                {
+                    if (entry.Entity is Book edited && (entry.Property(nameof(Book.Isbn)).IsModified ||
+                        entry.Property(nameof(Book.ImageData)).IsModified ||
+                        entry.Property(nameof(Book.OpenLibraryCoverId)).IsModified))
+                    {
+                        // Also clear a match committed while an editor was saving the book.
+                        edited.GoogleCoverIsbn = null;
+                        edited.GoogleCoverRetryAt = null;
+                        entry.Property(nameof(Book.GoogleCoverIsbn)).IsModified = true;
+                        entry.Property(nameof(Book.GoogleCoverRetryAt)).IsModified = true;
+                    }
+
                     entry.Entity.TimeOfUpdate = now;
+                }
             }
         }
 

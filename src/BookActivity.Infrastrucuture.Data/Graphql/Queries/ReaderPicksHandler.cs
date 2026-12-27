@@ -131,6 +131,7 @@ internal sealed class ReaderPicksHandler(BookActivityContext db) : IRequestHandl
                 LastEditedByAdminId = b.LastEditedByAdminId,
                 TimeOfCreation = b.TimeOfCreation,
                 TimeOfUpdate = b.TimeOfUpdate,
+                GoogleCoverIsbn = b.GoogleCoverIsbn,
                 OpenLibraryCoverId = b.OpenLibraryCoverId
             })).ToDictionaryAsync(b => b.Id, ct);
 

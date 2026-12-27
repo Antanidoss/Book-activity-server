@@ -37,7 +37,8 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
                 .Select(s => new ProfileShelf(s.Id, s.Name, s.IsPublic, s.Items.Count,
                     s.Items.Select(i => i.Book).OrderBy(b => b.Title).ThenBy(b => b.Id).Take(3)
                         .Select(b => new FeedBook(b.Id, b.Title,
-                            BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate), b.OpenLibraryCoverId))
+                            BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate, b.GoogleCoverIsbn),
+                            b.OpenLibraryCoverId))
                         .ToArray()))
                 .ToArrayAsync(ct);
             var saved = await context.Users.Where(u => u.Id == userId).Select(u => u.ShelfOrder).SingleOrDefaultAsync(ct);

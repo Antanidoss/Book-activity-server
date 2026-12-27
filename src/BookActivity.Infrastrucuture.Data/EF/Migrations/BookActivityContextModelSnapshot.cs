@@ -388,6 +388,13 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .HasMaxLength(5000)
                         .HasColumnType("character varying(5000)");
 
+                    b.Property<string>("GoogleCoverIsbn")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
+
+                    b.Property<DateTime?>("GoogleCoverRetryAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<byte[]>("ImageData")
                         .IsRequired()
                         .HasColumnType("bytea");

@@ -101,7 +101,7 @@ internal sealed class ShelfHandler(IDbContext db, CatalogCache cache) :
         return await shelf.SelectMany(s => s.Items).Select(i => i.Book)
             .OrderBy(b => b.Title).ThenBy(b => b.Id).Skip(request.Skip).Take(PageSize)
             .Select(b => new FeedBook(b.Id, b.Title,
-                BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate), b.OpenLibraryCoverId))
+                BookCover.Url(b.Id, b.TimeOfCreation, b.TimeOfUpdate, b.GoogleCoverIsbn), b.OpenLibraryCoverId))
             .ToArrayAsync(ct);
     }
 

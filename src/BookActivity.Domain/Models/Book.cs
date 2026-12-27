@@ -35,6 +35,17 @@ namespace BookActivity.Domain.Models
         {
             get; set;
         }
+
+        public string GoogleCoverIsbn
+        {
+            get; set;
+        }
+
+        public DateTime? GoogleCoverRetryAt
+        {
+            get; set;
+        }
+
         public Guid? LastEditedByAdminId
         {
             get; set;

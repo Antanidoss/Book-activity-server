@@ -53,7 +53,8 @@ internal sealed class LibraryPageHandler(BookActivityContext db, ISender sender,
             .Skip(request.Skip).Take(request.Take)
             .Select(b => new LibraryPageItem(b.Id, b.ReadingFraction, b.PaperPageCount, b.TimeOfUpdate, b.HasFile,
                 new LibraryPageBook(b.Book.Id, b.Book.Title,
-                    BookCover.Url(b.Book.Id, b.Book.TimeOfCreation, b.Book.TimeOfUpdate), b.Book.OpenLibraryCoverId,
+                    BookCover.Url(b.Book.Id, b.Book.TimeOfCreation, b.Book.TimeOfUpdate, b.Book.GoogleCoverIsbn),
+                    b.Book.OpenLibraryCoverId,
                     b.Book.BookOpinions.Any(o => o.UserId == user),
                     db.LibraryPlans.Any(p => p.UserId == user && p.BookId == b.Book.Id) ||
                     db.Users.Any(u => u.Id == user && u.WantedBooks.Any(w => w.Id == b.Book.Id)))))

@@ -95,6 +95,7 @@ internal sealed class CatalogLookupHandler(BookActivityContext db, CatalogCache 
                     Description = b.Description,
                     Isbn = b.Isbn,
                     IsDescriptionMachineTranslated = b.IsDescriptionMachineTranslated,
+                    GoogleCoverIsbn = b.GoogleCoverIsbn,
                     OpenLibraryCoverId = b.OpenLibraryCoverId,
                     TimeOfCreation = b.TimeOfCreation,
                     TimeOfUpdate = b.TimeOfUpdate,

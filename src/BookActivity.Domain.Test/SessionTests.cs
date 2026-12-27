@@ -301,6 +301,8 @@ public partial class SessionTests : BaseTest
                 .ConfigureWebHostDefaults(w =>
                 {
                     w.UseStartup<Startup>()
+                        .ConfigureAppConfiguration(config => config.AddInMemoryCollection(
+                            new Dictionary<string, string> { ["GoogleBooks:ApiKey"] = "" }))
                         .UseSetting(WebHostDefaults.ApplicationKey, typeof(Startup).Assembly.FullName)
                         .UseUrls("http://127.0.0.1:0");
                     configure?.Invoke(w);
