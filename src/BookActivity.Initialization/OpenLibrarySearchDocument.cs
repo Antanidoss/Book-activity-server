@@ -21,11 +21,9 @@ public sealed record OpenLibrarySearchDocument(
 
     public OpenLibraryBook? ToBook(string? editionKey)
     {
-        var edition = Editions?.Docs?.FirstOrDefault(e => e?.Language?.Contains("rus") == true
-            && (editionKey == null || e.Key == editionKey)
-            && e.Title != null && e.Title.AsSpan().Trim().Length <= Book.MaxTitleLength && !e.Title.Contains('\0')
-            && e.Title.Any(c => c is >= '\u0400' and <= '\u052f') && ValidKey(e.Key, @"/books/OL[0-9]+M"));
-        if (edition == null || !ValidKey(Key, @"/works/OL[0-9]+W"))
+        var edition = Editions?.Docs?.FirstOrDefault(e => IsRussianEdition(Key, e)
+            && (editionKey == null || e!.Key == editionKey));
+        if (edition == null)
             return null;
 
         return new(Key, edition.Key, edition.Title.Trim(), edition.CoverId is > 0 ? edition.CoverId : null, ReadAuthors())
@@ -34,6 +32,14 @@ public sealed record OpenLibrarySearchDocument(
             Isbn = edition.Isbn?.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value) && IsbnValidation.IsValid(value))?.Trim()
         };
     }
+
+    public static bool IsRussianEdition(string workKey, OpenLibrarySearchEdition? edition) =>
+        edition?.Language?.Contains("rus") == true && edition.Title != null &&
+        edition.Title.AsSpan().Trim().Length <= Book.MaxTitleLength && !edition.Title.Contains('\0') &&
+        edition.Title.Any(c => c is >= '\u0400' and <= '\u052f') &&
+        ValidKey(edition.Key, @"/books/OL[0-9]+M") && ValidKey(workKey, @"/works/OL[0-9]+W");
+
+    public static bool ValidAuthorKey(string key) => ValidKey(key, @"/authors/OL[0-9]+A");
 
     public List<Author> ReadAuthors()
     {
@@ -45,7 +51,7 @@ public sealed record OpenLibrarySearchDocument(
         {
             var authorKey = "/authors/" + key;
             var parts = name?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (!ValidKey(authorKey, @"/authors/OL[0-9]+A") || parts is not { Length: >= 2 } || name!.Contains('\0'))
+            if (!ValidAuthorKey(authorKey) || parts is not { Length: >= 2 } || name!.Contains('\0'))
                 return [];
 
             var firstName = string.Join(" ", parts, 0, parts.Length - 1);

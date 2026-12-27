@@ -1,3 +1,4 @@
+using System.Globalization;
 using Serilog;
 using Serilog.Events;
 using BookActivity.Infrastructure.Data.EF;
@@ -46,6 +47,37 @@ namespace BookActivity.Api
                 catch (Exception exception)
                 {
                     Console.Error.WriteLine($"Demo activity seed failed: {exception.Message}");
+                    return 1;
+                }
+            }
+
+            if (args.FirstOrDefault() == "--import-open-library")
+            {
+                if (args.Length != 3 ||
+                    !DateOnly.TryParseExact(args[2], "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var day) ||
+                    day.Year == 1 || day > DateOnly.FromDateTime(DateTime.UtcNow))
+                {
+                    Console.Error.WriteLine("Usage: --import-open-library <path.txt.gz> <yyyy-MM-dd>");
+                    return 1;
+                }
+
+                try
+                {
+                    using var host = CreateHostBuilder([]).Build();
+                    using var scope = host.Services.CreateScope();
+                    var context = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
+                    var result = await OpenLibraryDumpImporter.ImportAsync(context, args[1], day,
+                        CancellationToken.None);
+                    Console.WriteLine($"Open Library: {result.Editions} editions scanned, " +
+                        $"{result.Editions - result.Candidates} editions skipped, " +
+                        $"{result.Candidates} works with Russian editions, " +
+                        $"{result.Added} books added, {result.Candidates - result.Added} skipped.");
+                    return 0;
+                }
+                catch (Exception exception)
+                {
+                    Console.Error.WriteLine($"Open Library import failed: {exception.Message}");
                     return 1;
                 }
             }

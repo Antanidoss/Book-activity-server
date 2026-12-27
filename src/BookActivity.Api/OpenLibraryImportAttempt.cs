@@ -42,7 +42,7 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
 
         while (true)
         {
-            var page = state.PendingCount < limit ? await DiscoverAsync(state.SearchOffset, ct) : null;
+            var page = state.PendingCount < limit ? await DiscoverAsync(state, ct) : null;
             if (translateDiscovery && page != null)
             {
                 await translator.FillAsync(db, page.Books, ct);
@@ -102,16 +102,16 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
         }
     }
 
-    private async Task<OpenLibrarySearchPage> DiscoverAsync(int offset, CancellationToken ct)
+    private async Task<OpenLibrarySearchPage> DiscoverAsync(OpenLibraryImportState state, CancellationToken ct)
     {
         try
         {
-            return await search.DiscoverAsync(offset, ct);
+            return await search.DiscoverAsync(state, ct);
         }
         catch (OpenLibraryRetryException error) when (CanResume(error))
         {
             await WaitForDiscoveryAsync(error.RetryAt, ct);
-            return await search.DiscoverAsync(offset, ct);
+            return await search.DiscoverAsync(state, ct);
         }
     }
 
@@ -137,9 +137,24 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
             limit - state.PendingCount, ct);
         state.PendingCount += added;
         state.SearchOffset += consumed;
-        if (page.Books.Length > 0 && state.SearchOffset < page.NumFound)
+        state.DiscoveryHead = page.Head;
+        if (consumed < page.Books.Length || page.HasMore)
         {
+            if (page.Head.HasValue)
+            {
+                // Replay the boundary timestamp. Several editions can share it, and earlier rows may disappear.
+                var next = Math.Min(consumed, page.Created.Length - 1);
+                state.DiscoveryBefore = page.Created[next].AddMicroseconds(1);
+            }
+
             return false;
+        }
+
+        if (page.Head.HasValue)
+        {
+            state.DiscoverySince = page.Head;
+            state.DiscoveryHead = null;
+            state.DiscoveryBefore = null;
         }
 
         state.SearchOffset = 0;

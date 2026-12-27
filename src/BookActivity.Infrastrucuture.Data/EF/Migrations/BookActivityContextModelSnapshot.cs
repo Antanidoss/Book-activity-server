@@ -922,6 +922,15 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("DiscoveryBefore")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DiscoveryHead")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DiscoverySince")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool?>("IsManualCycle")
                         .HasColumnType("boolean");
 

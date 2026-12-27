@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -10,7 +12,16 @@ namespace BookActivity.Api;
 internal sealed class OpenLibrarySearch(HttpClient http)
 {
     internal const int PageSize = 100;
+    private const string QueryUrl = "https://openlibrary.org/query.json?query=";
+    private const string DateFormat = "yyyy-MM-dd'T'HH:mm:ss.ffffff";
     private const string Fields = "key,subject,author_key,author_name,editions,editions.key,editions.title,editions.language,editions.cover_i,editions.isbn";
+
+    // Keep comparison operators literal in the JSON before percent-encoding the query URL.
+    private static readonly JsonSerializerOptions QueryOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private static readonly TimeSpan RequestSpacing = TimeSpan.FromSeconds(1);
     private DateTime nextRequest;
 
@@ -79,13 +90,128 @@ internal sealed class OpenLibrarySearch(HttpClient http)
         return keys.SingleOrDefault();
     }
 
-    public async Task<OpenLibrarySearchPage> DiscoverAsync(int offset, CancellationToken ct)
+    public async Task<OpenLibrarySearchPage> DiscoverAsync(OpenLibraryImportState state, CancellationToken ct)
     {
+        var offset = state.SearchOffset;
+        if (state.DiscoverySince is { } since)
+        {
+            var head = state.DiscoveryHead ?? DateTime.UtcNow;
+            head = head.AddTicks(-(head.Ticks % TimeSpan.TicksPerMicrosecond));
+            return await ArrivalsAsync(since, head, state.DiscoveryBefore ?? head, ct);
+        }
+
         var page = await QueryAsync("language:rus", offset, PageSize, ct);
         var books = page.Docs.Select(d => d?.ToBook()).ToArray();
         await LoadDescriptionsAsync(books.OfType<OpenLibraryBook>().ToList(), ct);
-        return new OpenLibrarySearchPage(page.NumFound.Value, books);
+        return new(books, offset + books.Length < page.NumFound.Value);
     }
+
+    private async Task<OpenLibrarySearchPage> ArrivalsAsync(DateTime since, DateTime head, DateTime before,
+        CancellationToken ct)
+    {
+        // Open Library stores UTC microseconds and supports strict comparisons only.
+        var query = new Dictionary<string, object>
+        {
+            ["type"] = "/type/edition",
+            ["languages"] = OpenLibraryEdition.Russian,
+            ["created>"] = since.AddMicroseconds(-1).ToString(DateFormat, CultureInfo.InvariantCulture),
+            ["created<"] = before.ToString(DateFormat, CultureInfo.InvariantCulture),
+            ["sort"] = "-created",
+            ["limit"] = PageSize,
+            ["*"] = null
+        };
+        var created = new List<DateTime>();
+        var editions = new List<OpenLibraryEdition>();
+        var previous = before;
+        bool more;
+        do
+        {
+            query["offset"] = editions.Count;
+            var rows = await QueryRecordsAsync(query, ct);
+            if (rows.Length > PageSize)
+            {
+                throw new InvalidDataException("Unexpected Open Library edition count.");
+            }
+
+            foreach (var row in rows)
+            {
+                var timestamp = row.Field("created").Field("value");
+                if (timestamp.ValueKind != JsonValueKind.String || !timestamp.TryGetDateTime(out var date) ||
+                    date < since || date >= before || date > previous || row.Text("key") == null)
+                {
+                    throw new InvalidDataException("Invalid Open Library creation date or edition order.");
+                }
+
+                previous = DateTime.SpecifyKind(date, DateTimeKind.Utc);
+                created.Add(previous);
+                editions.Add(OpenLibraryEdition.Read(row));
+            }
+
+            more = rows.Length == PageSize;
+        }
+        // If a whole page shares one timestamp, finish that group before saving the cursor.
+        while (more && created[0] == created[^1]);
+
+        var workKeys = editions.OfType<OpenLibraryEdition>().Select(e => e.WorkKey).Distinct().ToArray();
+        var works = await LoadWorksAsync(workKeys, ct);
+        var names = await LoadAuthorNamesAsync(works.Values, ct);
+        var books = editions.Select(e => e?.ToBook(works.GetValueOrDefault(e.WorkKey), names)).ToArray();
+        return new(books, more, head, created.ToArray());
+    }
+
+    private async Task<Dictionary<string, OpenLibraryWork>> LoadWorksAsync(string[] workKeys, CancellationToken ct)
+    {
+        var works = new Dictionary<string, OpenLibraryWork>();
+        foreach (var batch in workKeys.Chunk(PageSize))
+        {
+            var records = await QueryRecordsAsync(new
+            {
+                type = "/type/work",
+                key = batch,
+                authors = (string)null,
+                subjects = (string)null,
+                description = (string)null,
+                limit = batch.Length
+            }, ct);
+            foreach (var row in records)
+            {
+                if (OpenLibraryWork.Read(row) is { } work && row.Text("key") is { } key && batch.Contains(key))
+                {
+                    works[key] = work;
+                }
+            }
+        }
+
+        return works;
+    }
+
+    private async Task<Dictionary<string, string>> LoadAuthorNamesAsync(IEnumerable<OpenLibraryWork> works,
+        CancellationToken ct)
+    {
+        var names = new Dictionary<string, string>();
+        foreach (var batch in works.SelectMany(w => w.AuthorKeys).Distinct().Chunk(PageSize))
+        {
+            var authors = await QueryRecordsAsync(new
+            {
+                type = "/type/author",
+                key = batch,
+                name = (string)null,
+                limit = batch.Length
+            }, ct);
+            foreach (var row in authors)
+            {
+                if (row.Text("key") is { } key && batch.Contains(key))
+                {
+                    names[key] = row.Text("name");
+                }
+            }
+        }
+
+        return names;
+    }
+
+    private Task<JsonElement[]> QueryRecordsAsync(object query, CancellationToken ct) =>
+        GetAsync<JsonElement[]>(QueryUrl + Uri.EscapeDataString(JsonSerializer.Serialize(query, QueryOptions)), ct);
 
     public async Task<OpenLibraryBook[]> RefreshAsync(List<OpenLibraryRecord> records, CancellationToken ct)
     {
@@ -143,7 +269,7 @@ internal sealed class OpenLibrarySearch(HttpClient http)
             description = (string)null,
             limit = keys.Length
         });
-        var records = await GetAsync<OpenLibraryDescription[]>("https://openlibrary.org/query.json?query=" + Uri.EscapeDataString(query), ct);
+        var records = await GetAsync<OpenLibraryDescription[]>(QueryUrl + Uri.EscapeDataString(query), ct);
         var descriptions = records.Where(r => r?.Key != null).ToLookup(r => r.Key, r => r.ReadText());
         foreach (var book in books)
         {
@@ -174,7 +300,7 @@ internal sealed class OpenLibrarySearch(HttpClient http)
             limit = batch.Length
         });
         var records = await GetAsync<JsonObject[]>(
-            "https://openlibrary.org/query.json?query=" + Uri.EscapeDataString(query), ct);
+            QueryUrl + Uri.EscapeDataString(query), ct);
         var ids = new Dictionary<string, string>();
         foreach (var record in records)
         {

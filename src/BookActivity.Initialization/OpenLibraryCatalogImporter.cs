@@ -13,7 +13,8 @@ public static class OpenLibraryCatalogImporter
         text is MissingDescription or LegacyMissingDescription;
 
     public static async Task<(int Added, int Consumed)> ImportPageAsync(BookActivityContext db,
-        IReadOnlyList<OpenLibraryBook?> page, byte[] placeholder, int newBookLimit, CancellationToken ct)
+        IReadOnlyList<OpenLibraryBook?> page, byte[] placeholder, int newBookLimit, CancellationToken ct,
+        bool insertOnly = false)
     {
         var candidates = page.OfType<OpenLibraryBook>().ToList();
         if (candidates.Count == 0)
@@ -38,7 +39,7 @@ public static class OpenLibraryCatalogImporter
 
             if (linkedBooks.TryGetValue(candidate.WorkKey, out var existing))
             {
-                if (TryLinkEdition(existing.Record, candidate.EditionKey, linkedEditions))
+                if (!insertOnly && TryLinkEdition(existing.Record, candidate.EditionKey, linkedEditions))
                 {
                     RefreshBook(existing.Book, existing.Record, candidate, lookup, placeholder);
                     categories.Refresh(existing.Book, existing.Record, candidate.Categories);
