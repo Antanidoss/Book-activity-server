@@ -22,13 +22,13 @@ public sealed class AnalyzeBookHandler(IDbContext db, OpenAiBookAnalyzer analyze
         }
 
         var bookId = await db.Books.Where(b =>
-                b.Description != OpenLibraryCatalogImporter.MissingDescription &&
-                b.Description != OpenLibraryCatalogImporter.LegacyMissingDescription &&
-                b.Description.Trim() != "" &&
-                !db.CurrentAnalyses().Any(a => a.BookId == b.Id && a.TagKeys != null && a.StyleScores != null) &&
+                !db.CurrentAnalyses().Any(a => a.BookId == b.Id &&
+                    a.AnalysisVersion >= BookAnalysis.CurrentVersion && a.TagKeys != null && a.StyleScores != null) &&
                 !db.BookAnalyses.Any(a => a.BookId == b.Id && a.RetryAfter > now))
             .OrderByDescending(b => b.BookOpinions.Any(o => o.Grade >= 4))
             .ThenByDescending(b => b.ActiveBooks.Any())
+            .ThenByDescending(b => db.BookAnalyses.Any(a => a.BookId == b.Id &&
+                a.SourceUpdatedAt != null && a.AnalysisVersion < BookAnalysis.CurrentVersion))
             .ThenByDescending(b => b.TimeOfCreation).ThenBy(b => b.Id)
             .Select(b => (Guid?)b.Id).FirstOrDefaultAsync(ct);
         if (bookId == null)
@@ -63,8 +63,14 @@ public sealed class AnalyzeBookHandler(IDbContext db, OpenAiBookAnalyzer analyze
             Authors = b.BookAuthors.Select(a => (a.Author.FirstName + " " + a.Author.Surname).Trim()).ToArray(),
             Categories = b.BookCategories.Select(c => c.Category.Title).ToArray()
         }).SingleAsync(ct);
+        var description = book.Description.Trim();
+        if (OpenLibraryCatalogImporter.IsMissingDescription(description))
+        {
+            description = string.Empty;
+        }
+
         var (traits, names, style, genres) = await analyzer.AnalyzeAsync(
-            book.Title, book.Authors, book.Description, book.Categories, ct);
+            book.Title, book.Authors, description, book.Categories, ct);
         var tags = names.Select(BookTag.Parse).Where(t => t != null).DistinctBy(t => t.Key).ToArray();
         var keys = tags.Select(t => t.Key).ToArray();
         var genreKeys = genres.Select(name => BookTag.Parse(name)?.Key).Intersect(keys).ToArray();

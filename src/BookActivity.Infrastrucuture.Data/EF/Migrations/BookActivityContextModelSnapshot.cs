@@ -43,6 +43,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<Guid>("BookId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("AnalysisVersion")
+                        .HasColumnType("integer");
+
                     b.PrimitiveCollection<string[]>("Formats")
                         .HasColumnType("text[]");
 

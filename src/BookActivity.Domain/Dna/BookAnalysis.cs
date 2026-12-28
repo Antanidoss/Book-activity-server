@@ -7,6 +7,10 @@ namespace BookActivity.Domain.Dna;
 
 public sealed class BookAnalysis
 {
+    public const int CurrentVersion = 1;
+
+    public int AnalysisVersion { get; private set; }
+
     public Guid BookId
     {
         get; init;
@@ -68,7 +72,7 @@ public sealed class BookAnalysis
             GenreKeys = genreKeys;
         }
 
-        if (current)
+        if (current && AnalysisVersion == CurrentVersion)
         {
             var previous = DnaTrait.GroupsFor(Scores);
             if (StyleGroups is { Length: 0 })
@@ -83,6 +87,7 @@ public sealed class BookAnalysis
             }
         }
 
+        AnalysisVersion = CurrentVersion;
         var byKey = traits.ToDictionary(t => t.Key);
         Scores = DnaTrait.Keys.Select(key => byKey.GetValueOrDefault(key)?.Score ?? 0).ToArray();
         Reasons = DnaTrait.Keys.Select(key => byKey.GetValueOrDefault(key)?.Reason ?? "").ToArray();
