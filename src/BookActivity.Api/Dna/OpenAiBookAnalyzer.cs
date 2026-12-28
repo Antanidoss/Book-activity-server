@@ -142,9 +142,18 @@ public sealed class OpenAiBookAnalyzer(HttpClient http, IConfiguration configura
         required = new[] { Key, Score, Reason },
         properties = new
         {
-            key = new { type = "string", @enum = keys },
+            key = new
+            {
+                type = "string",
+                @enum = keys
+            },
             score = ScoreSchema,
-            reason = new { type = "string", maxLength = MaxReasonLength, pattern = RussianLetter }
+            reason = new
+            {
+                type = "string",
+                maxLength = MaxReasonLength,
+                pattern = RussianLetter
+            }
         }
     };
 

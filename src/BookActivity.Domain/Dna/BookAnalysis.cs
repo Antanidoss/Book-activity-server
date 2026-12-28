@@ -9,7 +9,10 @@ public sealed class BookAnalysis
 {
     public const int CurrentVersion = 1;
 
-    public int AnalysisVersion { get; private set; }
+    public int AnalysisVersion
+    {
+        get; private set;
+    }
 
     public Guid BookId
     {
