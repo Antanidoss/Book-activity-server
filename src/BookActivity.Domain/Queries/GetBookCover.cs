@@ -4,4 +4,4 @@ using MediatR;
 
 namespace BookActivity.Domain.Queries;
 
-public sealed record GetBookCover(Guid Id) : IRequest<BookCover>;
+public sealed record GetBookCover(Guid Id, string ThumbnailVersion = null) : IRequest<BookCover>;

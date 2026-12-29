@@ -36,22 +36,26 @@ namespace BookActivity.Api.Controllers
 
         [AllowAnonymous]
         [HttpGet(BookCover.Route, Name = nameof(BookCover))]
-        public async Task<IActionResult> Cover(Guid id, [FromServices] ISender sender, CancellationToken ct)
+        [HttpGet(BookCover.ThumbnailRoute, Name = nameof(BookCover.ThumbnailRoute))]
+        public async Task<IActionResult> Cover(
+            Guid id, [FromServices] ISender sender, CancellationToken ct, [FromRoute] string version = null)
         {
-            var cover = await sender.Send(new GetBookCover(id), ct);
+            var cover = await sender.Send(new GetBookCover(id, version), ct);
             if (cover == null)
             {
+                Response.Headers.CacheControl = "no-store";
                 return NotFound();
             }
 
             Response.Headers.XContentTypeOptions = "nosniff";
             Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-            Response.Headers.CacheControl = Request.Query["v"].ToString() == cover.Version
+            Response.Headers.CacheControl = version != null || Request.Query["v"].ToString() == cover.Version
                 ? "public, max-age=31536000, immutable"
                 : "no-cache";
 
+            var suffix = version == null ? "" : "-300";
             return File(cover.Data, cover.ContentType, lastModified: null,
-                entityTag: new EntityTagHeaderValue($"\"{id:N}-{cover.Version}\""));
+                entityTag: new EntityTagHeaderValue($"\"{id:N}-{cover.Version}{suffix}\""));
         }
 
         [HttpPost(ApiConstants.AddActiveBookMethod)]
