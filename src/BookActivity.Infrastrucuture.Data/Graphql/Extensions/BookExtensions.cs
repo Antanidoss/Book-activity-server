@@ -20,6 +20,10 @@ public sealed class BookExtensions
         [Service] IServiceProvider services, CancellationToken ct) =>
         (await loader.LoadAsync(new BookSummaryKey(book.Id, services.GetService<CurrentUser>()?.Id), ct)).IsWanted;
 
+    public Task<string> GetPersonalCoverUrl([Parent(requires: nameof(Book.Id))] Book book,
+        PersonalCoverDataLoader loader, [Service] IServiceProvider services, CancellationToken ct) =>
+        loader.ForViewerAsync(book.Id, services, ct);
+
     public string GetCoverUrl([Parent(requires: "Id TimeOfCreation TimeOfUpdate GoogleCoverIsbn")] Book book) =>
         BookCover.Url(book.Id, book.TimeOfCreation, book.TimeOfUpdate, book.GoogleCoverIsbn);
 

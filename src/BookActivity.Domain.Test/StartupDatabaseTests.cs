@@ -74,6 +74,7 @@ public class StartupDatabaseTests
                 });
                 await runtimeDb.SaveChangesAsync();
                 Assert.That(await runtimeDb.GoalCompletions.CountAsync(), Is.EqualTo(1));
+                Assert.That(await runtimeDb.PersonalBookCovers.AnyAsync(), Is.False);
             }
 
             api.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test").Protect("value");

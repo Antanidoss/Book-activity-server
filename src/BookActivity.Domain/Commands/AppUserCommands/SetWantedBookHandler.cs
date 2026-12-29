@@ -39,6 +39,7 @@ internal sealed class SetWantedBookHandler(IDbContext db) : IRequestHandler<SetW
         else
         {
             await LibraryPlans.RemoveAsync(db, request.UserId, request.BookId, cancellationToken);
+            await LibraryPlans.RemoveUnusedCoversAsync(db, request.UserId, request.BookId, cancellationToken);
         }
 
         db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
