@@ -30,7 +30,12 @@ public partial class SessionTests
             var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
             var book = await DbDataCreator.CreateBookAsync(db);
             var jpeg = await CoverFixture("grayscale.jpg");
-            (await client.PostAsJsonAsync("/shelves", new { name = "Shelf", bookId = book.Id, isPublic = true }))
+            (await client.PostAsJsonAsync("/shelves", new
+            {
+                name = "Shelf",
+                bookId = book.Id,
+                isPublic = true
+            }))
                 .EnsureSuccessStatusCode();
             var shelfId = await db.BookShelves.Select(s => s.Id).SingleAsync();
             var path = $"/api/personal-covers/{book.Id}";
@@ -40,7 +45,10 @@ public partial class SessionTests
             var query = $$"""
                 { profileShelves(userId: "{{_currentUser.Id}}") { shelves { books { personalCoverUrl } } } }
                 """;
-            using var response = await client.PostAsJsonAsync("/graphql", new { query });
+            using var response = await client.PostAsJsonAsync("/graphql", new
+            {
+                query
+            });
             var json = JObject.Parse(await response.Content.ReadAsStringAsync());
             var url = (string)json.SelectTokens("$.data..personalCoverUrl").Single();
             Assert.That(url, Does.StartWith(path));
@@ -98,7 +106,10 @@ public partial class SessionTests
                       {{library}}
                     }
                     """;
-                using var response = await client.PostAsJsonAsync("/graphql", new { query });
+                using var response = await client.PostAsJsonAsync("/graphql", new
+                {
+                    query
+                });
                 var json = JObject.Parse(await response.Content.ReadAsStringAsync());
                 Assert.That(json["errors"], Is.Null, json.ToString());
                 var details = json["data"]["bookDetails"].Single();
@@ -134,7 +145,11 @@ public partial class SessionTests
             var manager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
             Assert.That((await manager.CreateAsync(other, "ValidPassword123!")).Succeeded, Is.True);
             using var login = await client.PostAsJsonAsync("/user/authentication",
-                new { email = other.Email, password = "ValidPassword123!" });
+                new
+                {
+                    email = other.Email,
+                    password = "ValidPassword123!"
+                });
             login.EnsureSuccessStatusCode();
             client.DefaultRequestHeaders.Add("Cookie", login.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
             (await client.PutAsJsonAsync(plan, true)).EnsureSuccessStatusCode();

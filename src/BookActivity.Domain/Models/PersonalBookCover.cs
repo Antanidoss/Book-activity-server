@@ -8,13 +8,28 @@ public sealed class PersonalBookCover
 
     public const string Route = Path + "/{bookId:guid}";
 
-    public Guid UserId { get; set; }
+    public Guid UserId
+    {
+        get; set;
+    }
 
-    public Guid BookId { get; set; }
+    public Guid BookId
+    {
+        get; set;
+    }
 
-    public Guid Version { get; set; }
+    public Guid Version
+    {
+        get; set;
+    }
 
-    public byte[] Data { get; set; }
+    public byte[] Data
+    {
+        get; set;
+    }
 
-    public string ContentType { get; set; }
+    public string ContentType
+    {
+        get; set;
+    }
 }
