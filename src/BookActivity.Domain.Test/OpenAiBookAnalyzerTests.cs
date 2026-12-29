@@ -38,11 +38,11 @@ public sealed class OpenAiBookAnalyzerTests
             groups = new[] { "business" },
             traits = new[]
             {
-                new { key = "methods", score = 4, reason = "Разобраны методы опроса.", evidence = "Методы опроса" },
-                new { key = "practice", score = 5, reason = "Можно проверить идею.", evidence = "Проверка бизнес-идей" },
-                new { key = "psychology", score = 4, reason = "Общение с клиентами.", evidence = Interviews },
-                new { key = "choices", score = 4, reason = "Как проверить идею.", evidence = "Проверка бизнес-идей" },
-                new { key = "cases", score = 4, reason = "В описании нет сведений о кейсах.", evidence = "Методы опроса" }
+                new { key = "methods", score = 4, reason = "Разобраны методы опроса." },
+                new { key = "practice", score = 5, reason = "Можно проверить идею." },
+                new { key = "psychology", score = 4, reason = "Общение с клиентами." },
+                new { key = "choices", score = 4, reason = "Как проверить идею." },
+                new { key = "cases", score = 4, reason = "В описании нет сведений о кейсах." }
             },
             tags = new[]
             {
@@ -70,9 +70,9 @@ public sealed class OpenAiBookAnalyzerTests
             groups = new[] { "fiction", "biography" },
             traits = new[]
             {
-                new { key = "journey", score = 5, reason = "Жизнь актёра.", evidence = "Дневник актёра" },
-                new { key = "characters", score = 4, reason = "Герои неоднозначны.", evidence = "Сложные герои" },
-                new { key = Humor, score = 4, reason = Reason, evidence = "Ирония и сдержанные эмоции" }
+                new { key = "journey", score = 5, reason = "Жизнь актёра." },
+                new { key = "characters", score = 4, reason = "Герои неоднозначны." },
+                new { key = Humor, score = 4, reason = Reason }
             },
             tags = new[]
             {
@@ -82,8 +82,8 @@ public sealed class OpenAiBookAnalyzerTests
             },
             axes = new[]
             {
-                new { key = "difficulty", score = 1, evidence = "Простым языком" },
-                new { key = "focus", score = 1, evidence = "стратегии карьеры" }
+                new { key = "difficulty", score = 1, reason = "Простым языком" },
+                new { key = "focus", score = 1, reason = "стратегии карьеры" }
             },
             formats = new[] { new { key = "dialogues", evidence = "Примеры диалогов" } }
         };
@@ -104,12 +104,12 @@ public sealed class OpenAiBookAnalyzerTests
         using var http = Client(Reply("""
             {
                 "groups":["business"],
-                "traits":[{"key":"steps","score":5,"reason":"Есть инструкции.","evidence":"Пошаговые инструкции"}],
+                "traits":[{"key":"steps","score":5,"reason":"Есть инструкции."}],
                 "tags":[],
                 "axes":[
-                    {"key":"focus","score":5,"evidence":"Тактика продаж"},
-                    {"key":"guidance","score":4,"evidence":"Пошаговые инструкции"},
-                    {"key":"application","score":3,"evidence":"Теория и практика поровну"}
+                    {"key":"focus","score":5,"reason":"Тактика продаж"},
+                    {"key":"guidance","score":4,"reason":"Пошаговые инструкции"},
+                    {"key":"application","score":3,"reason":"Теория и практика поровну"}
                 ],
                 "formats":[]
             }
@@ -117,23 +117,23 @@ public sealed class OpenAiBookAnalyzerTests
 
         var actual = await AnalyzeAsync(http, description: description);
 
-        Assert.That(actual.Traits, Is.Empty);
+        Assert.That(actual.Traits.Single().Key, Is.EqualTo("steps"));
         Assert.That(actual.Style.Groups, Is.EqualTo(new[] { "business" }));
         Assert.That(actual.Style.Scores, Is.EqualTo(new[] { 3, 0, 4, 0, 5 }));
         Assert.That(actual.Style.Formats, Is.Empty);
     }
 
-    [TestCase("technology", "для начинающих", true)]
-    [TestCase("fiction", "Для начинающих", false)]
-    [TestCase(null, "Для начинающих", false)]
-    public async Task KeepsFormatsIndependentlyOfAxesOnlyForNonfiction(string group, string evidence, bool supported)
+    [TestCase("technology", true)]
+    [TestCase("fiction", false)]
+    [TestCase(null, false)]
+    public async Task KeepsFormatsAndAxesOnlyForNonfiction(string group, bool supported)
     {
         var result = new
         {
             groups = group == null ? Array.Empty<string>() : new[] { group },
             traits = Array.Empty<object>(),
             tags = Array.Empty<object>(),
-            axes = new[] { new { key = "difficulty", score = 2, evidence } },
+            axes = new[] { new { key = "difficulty", score = 2, reason = "Материал объясняется на простых примерах." } },
             formats = new[] { new { key = "exercises", evidence = "Упражнения" } }
         };
         using var http = Client(Reply(JsonSerializer.Serialize(result)));
@@ -141,7 +141,7 @@ public sealed class OpenAiBookAnalyzerTests
         var actual = await AnalyzeAsync(http, description: "Для начинающих. Упражнения.");
 
         Assert.That(actual.Style.Groups, Is.EqualTo(result.groups));
-        Assert.That(actual.Style.Scores, Is.All.Zero);
+        Assert.That(actual.Style.Scores[1], Is.EqualTo(supported ? 2 : 0));
         Assert.That(actual.Style.Formats, Is.EqualTo(supported ? new[] { "exercises" } : Array.Empty<string>()));
     }
 
@@ -149,7 +149,7 @@ public sealed class OpenAiBookAnalyzerTests
     [TestCase(8, true)]
     [TestCase(160, true)]
     [TestCase(161, false)]
-    public async Task RequiresExactBoundedDescriptionEvidenceForAxesAndFormats(int length, bool valid)
+    public async Task OnlyCatalogFormatsRequireExactBoundedDescriptionEvidence(int length, bool valid)
     {
         var evidence = new string('я', length);
         var result = new
@@ -159,8 +159,8 @@ public sealed class OpenAiBookAnalyzerTests
             tags = Array.Empty<object>(),
             axes = new[]
             {
-                new { key = "illustration", score = 2, evidence },
-                new { key = "application", score = 1, evidence = Title }
+                new { key = "illustration", score = 2, reason = "Материал объясняется на простых примерах." },
+                new { key = "application", score = 1, reason = "Недостаточно данных." }
             },
             formats = new[]
             {
@@ -172,7 +172,7 @@ public sealed class OpenAiBookAnalyzerTests
 
         var actual = await AnalyzeAsync(http, description: $"Упражнения. {evidence}");
 
-        Assert.That(actual.Style.Scores, Is.EqualTo(new[] { 0, 0, 0, valid ? 2 : 0, 0 }));
+        Assert.That(actual.Style.Scores, Is.EqualTo(new[] { 0, 0, 0, 2, 0 }));
         Assert.That(actual.Style.Formats, Is.EqualTo(valid ? new[] { "diagrams" } : Array.Empty<string>()));
     }
 
@@ -213,8 +213,10 @@ public sealed class OpenAiBookAnalyzerTests
             var properties = schema.GetProperty("properties");
             Assert.That(properties.GetProperty("groups").GetProperty("maxItems").GetInt32(), Is.EqualTo(2));
             var list = properties.GetProperty("traits");
-            Assert.That(list.GetProperty("maxItems").GetInt32(), Is.EqualTo(5));
+            Assert.That(list.GetProperty("maxItems").GetInt32(), Is.GreaterThanOrEqualTo(8));
             var trait = list.GetProperty("items");
+            Assert.That(trait.GetProperty("required").Deserialize<string[]>(),
+                Is.EquivalentTo(new[] { "key", "score", "reason" }));
             Assert.That(trait.GetProperty("properties").GetProperty("key").GetProperty("enum")
                 .Deserialize<string[]>(), Is.EqualTo(DnaTrait.Keys));
             Assert.That(trait.GetProperty("additionalProperties").GetBoolean(), Is.False);
@@ -243,9 +245,10 @@ public sealed class OpenAiBookAnalyzerTests
             var axis = axes.GetProperty("items");
             Assert.That(axis.GetProperty("additionalProperties").GetBoolean(), Is.False);
             Assert.That(axis.GetProperty("required").Deserialize<string[]>(),
-                Is.EquivalentTo(new[] { "key", "score", "evidence" }));
+                Is.EquivalentTo(new[] { "key", "score", "reason" }));
             var axisProperties = axis.GetProperty("properties");
-            Assert.That(JsonElement.DeepEquals(axisProperties.GetProperty("evidence"), evidence), Is.True);
+            Assert.That(JsonElement.DeepEquals(axisProperties.GetProperty("reason"),
+                trait.GetProperty("properties").GetProperty("reason")), Is.True);
             Assert.That(axisProperties.GetProperty("key").GetProperty("enum").Deserialize<string[]>(),
                 Is.EquivalentTo(new[] { "application", "difficulty", "guidance", "illustration", "focus" }));
             Assert.That(axisProperties.GetProperty("score").GetProperty("minimum").GetInt32(), Is.EqualTo(1));
@@ -440,15 +443,15 @@ public sealed class OpenAiBookAnalyzerTests
         formats = Array.Empty<object>()
     };
 
-    internal static object Fiction(int score = 5, string reason = Reason, string evidence = "Ирония и сдержанные эмоции") =>
+    internal static object Fiction(int score = 5, string reason = Reason) =>
         new
         {
             groups = new[] { "fiction" },
             traits = new[]
             {
-                new { key = Humor, score, reason, evidence },
-                new { key = Emotion, score = 4, reason = EmotionReason, evidence = "сдержанные эмоции" },
-                new { key = "characters", score = 5, reason = "Герои неоднозначны.", evidence = "Сложные герои" }
+                new { key = Humor, score, reason },
+                new { key = Emotion, score = 4, reason = EmotionReason },
+                new { key = "characters", score = 5, reason = "Герои неоднозначны." }
             },
             tags = new[] { new { name = IronicProse, kind = Genre, evidence = "Ирония и сдержанные эмоции" } },
             axes = Array.Empty<object>(),
@@ -456,31 +459,35 @@ public sealed class OpenAiBookAnalyzerTests
         };
 
     [TestCase("В романе описана ироничная сцена.", 3)]
-    [TestCase("Сведения о юморе отсутствуют.", 0)]
-    [TestCase("Юмор в описании не упоминается.", 0)]
-    [TestCase("В описании нет сведений о юморе.", 0)]
+    [TestCase("Юмор отсутствует, повествование выдержано в трагическом тоне.", 3)]
+    [TestCase("Автор не раскрывает мысли героя и показывает только поступки.", 3)]
+    [TestCase("Сведения о юморе отсутствуют.", 2)]
+    [TestCase("Юмор в описании не упоминается.", 2)]
+    [TestCase("В описании нет сведений о юморе.", 2)]
     public async Task DistinguishesEvidenceFromMissingInformation(string reason, int count)
     {
-        using var http = Client(Reply(JsonSerializer.Serialize(Fiction(reason: reason))));
+        using var http = Client(Reply(JsonSerializer.Serialize(Fiction(score: 1, reason: reason))));
         Assert.That((await AnalyzeAsync(http)).Traits, Has.Length.EqualTo(count));
     }
 
-    [TestCase(1, "Ирония и сдержанные эмоции")]
-    [TestCase(5, "Выдуманная цитата")]
-    public async Task KeepsTagsWhenFewerThanThreeTraitsAreSupported(int score, string evidence)
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(5)]
+    public async Task KeepsSingleKnownTraitEvenWithoutDescription(int score)
     {
-        using var http = Client(Reply(JsonSerializer.Serialize(Fiction(score, evidence: evidence))));
-        var actual = await AnalyzeAsync(http);
-        Assert.That(actual.Traits, Is.Empty);
-        Assert.That(actual.Tags, Is.EqualTo(new[] { IronicProse }));
-        Assert.That(actual.Genres, Is.EqualTo(new[] { IronicProse }));
+        using var http = Client(Reply($$"""
+            {"groups":["fiction"],"traits":[{"key":"humor","score":{{score}},"reason":"Редкая ирония."}],
+             "tags":[],"axes":[],"formats":[]}
+            """));
+        var actual = await AnalyzeAsync(http, description: "");
+        Assert.That(actual.Traits.Single(), Is.EqualTo(new DnaTrait(Humor, score, "Редкая ирония.")));
     }
 
     [TestCase("""{"groups":["fiction","fiction"],"traits":[],"tags":[],"axes":[],"formats":[]}""")]
     [TestCase("""{"groups":["unknown"],"traits":[],"tags":[],"axes":[],"formats":[]}""")]
     [TestCase("""{"groups":["business","science","fiction"],"traits":[],"tags":[],"axes":[],"formats":[]}""")]
     [TestCase("""
-        {"groups":["business"],"traits":[{"key":"invented","score":5,"reason":"Кейсы","evidence":"Пример"}],
+        {"groups":["business"],"traits":[{"key":"invented","score":5,"reason":"Кейсы"}],
          "tags":[],"axes":[],"formats":[]}
         """)]
     public void RejectsUnexpectedTaxonomy(string text)
@@ -489,13 +496,13 @@ public sealed class OpenAiBookAnalyzerTests
         Assert.ThrowsAsync<InvalidDataException>(() => AnalyzeAsync(http));
     }
 
-    [TestCase("""[{"key":"unknown","score":3,"evidence":"Сложные герои"}]""", "[]")]
-    [TestCase("""[{"key":"difficulty","score":0,"evidence":"Сложные герои"}]""", "[]")]
-    [TestCase("""[{"key":"difficulty","score":6,"evidence":"Сложные герои"}]""", "[]")]
+    [TestCase("""[{"key":"unknown","score":3,"reason":"Сложные герои"}]""", "[]")]
+    [TestCase("""[{"key":"difficulty","score":0,"reason":"Сложные герои"}]""", "[]")]
+    [TestCase("""[{"key":"difficulty","score":6,"reason":"Сложные герои"}]""", "[]")]
     [TestCase("""[{"key":"difficulty","score":1}]""", "[]")]
     [TestCase("""
-        [{"key":"difficulty","score":1,"evidence":"Сложные герои"},
-         {"key":"difficulty","score":2,"evidence":"Сложные герои"}]
+        [{"key":"difficulty","score":1,"reason":"Сложные герои"},
+         {"key":"difficulty","score":2,"reason":"Сложные герои"}]
         """, "[]")]
     [TestCase("[]", """[{"key":"unknown","evidence":"Сложные герои"}]""")]
     [TestCase("[]", """[{"key":"applied","evidence":"Сложные герои"}]""")]

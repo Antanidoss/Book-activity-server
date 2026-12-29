@@ -83,7 +83,7 @@ public sealed class DnaAnalysisTests : BaseTest
                 groups = new[] { "business" },
                 traits = Array.Empty<object>(),
                 tags = Array.Empty<object>(),
-                axes = new[] { new { key = "illustration", score = 4, evidence } },
+                axes = new[] { new { key = "illustration", score = 4, reason = evidence } },
                 formats = new[] { new { key = "dialogues", evidence } }
             });
             using var http = OpenAiBookAnalyzerTests.Client(OpenAiBookAnalyzerTests.Reply(json));
@@ -129,6 +129,7 @@ public sealed class DnaAnalysisTests : BaseTest
             var current = await db.CurrentAnalyses().SingleAsync();
             Assert.That(current.TagKeys, Is.Null);
             Assert.That(current.GenreKeys, Is.Null);
+            Assert.That(current.AnalysisVersion, Is.Zero);
         });
     }
 
@@ -176,12 +177,60 @@ public sealed class DnaAnalysisTests : BaseTest
         });
     }
 
+    [TestCase(OpenLibraryCatalogImporter.MissingDescription)]
+    [TestCase(OpenLibraryCatalogImporter.LegacyMissingDescription)]
+    [TestCase("   ")]
+    public async Task AnalyzesBooksWithoutDescriptionsOnce(string description)
+    {
+        await WithServicesAsync(async (_, db) =>
+        {
+            await DbDataCreator.CreateBookAsync(db, "Морской волк", description);
+            using var http = OpenAiBookAnalyzerTests.Client(
+                OpenAiBookAnalyzerTests.Reply(JsonSerializer.Serialize(OpenAiBookAnalyzerTests.Fiction(1))),
+                inspectBody: body => Assert.That(JsonElement.Parse(body.GetProperty("input").GetString())
+                    .GetProperty("description").GetString(), Is.Empty));
+            var handler = new AnalyzeBookHandler(db, new OpenAiBookAnalyzer(http, Config), TimeProvider.System);
+            Assert.That(await handler.Handle(new AnalyzeBook(2), default), Is.True);
+            Assert.That(await handler.Handle(new AnalyzeBook(2), default), Is.False);
+            var analysis = await db.CurrentAnalyses().SingleAsync();
+            Assert.That(analysis.Traits().Single(t => t.Key == "humor").Score, Is.EqualTo(1));
+            Assert.That(analysis.TagKeys, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task RefreshesPreviousScoresBeforeNewArrivalsWithoutDroppingTags()
+    {
+        await WithServicesAsync(async (_, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db, "Мартин Иден");
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO book_analyses ("BookId", "SourceUpdatedAt", "Scores", "Reasons",
+                    "TagKeys", "StyleGroups", "StyleScores", "Formats")
+                VALUES ({book.Id}, now(), array_fill(4, ARRAY[8]) || array_fill(0, ARRAY[23]),
+                    array_fill('old'::text, ARRAY[31]), ARRAY['классика'], ARRAY['fiction'],
+                    array_fill(0, ARRAY[5]), ARRAY[]::text[])
+                """);
+            Assert.That((await db.CurrentAnalyses().SingleAsync()).Traits(), Has.Length.EqualTo(8));
+            await DbDataCreator.CreateBookAsync(db, "Newer", authorIds: [], categoryIds: []);
+            using var http = OpenAiBookAnalyzerTests.Client(
+                OpenAiBookAnalyzerTests.Reply(JsonSerializer.Serialize(OpenAiBookAnalyzerTests.Fiction(2))));
+            var handler = new AnalyzeBookHandler(db, new OpenAiBookAnalyzer(http, Config), TimeProvider.System);
+            Assert.That(await handler.Handle(new AnalyzeBook(2), default), Is.True);
+            db.ClearChangeTracker();
+            var current = await db.CurrentAnalyses().SingleAsync();
+            Assert.That(current.BookId, Is.EqualTo(book.Id));
+            Assert.That(current.AnalysisVersion, Is.EqualTo(BookAnalysis.CurrentVersion));
+            Assert.That(current.Traits().Select(t => t.Score), Is.EqualTo(new[] { 5, 4, 2 }));
+            Assert.That(current.TagKeys, Is.EqualTo(new[] { "классика" }));
+        });
+    }
+
     [Test]
     public async Task ReservesOneRequestAcrossWorkersAndRefreshesOnlyChangedMetadata()
     {
         await WithServicesAsync(async (_, db) =>
         {
-            await DbDataCreator.CreateBookAsync(db, "No text", OpenLibraryCatalogImporter.MissingDescription);
             var book = await DbDataCreator.CreateBookAsync(db, "Rated", authorIds: [], categoryIds: []);
             db.BookOpinions.Add(new BookOpinion(5, "Private review", _currentUser.Id, book.Id));
             await db.SaveChangesAsync();

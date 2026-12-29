@@ -275,6 +275,8 @@ public partial class SessionTests
             var first = await Add("Reading", 5, 3);
             var second = await Add("Finished", 3, 5);
             var next = await Add("Next", 3, 5);
+            var weak = await Add("Weak", 1, 5);
+            var unknown = await Add("Unknown", 0, 5);
             var reading = new ActiveBook(first.Id, _currentUser.Id) { ReadingFraction = 0.372 };
             db.ActiveBooks.Add(reading);
             db.ActiveBooks.Add(new ActiveBook(second.Id, _currentUser.Id) { ReadingFraction = 1 });
@@ -288,6 +290,12 @@ public partial class SessionTests
             Assert.That(profile.Traits.All(t => t.Count == 1 && t.Total == 2), Is.True);
             var url = $"{DnaUrl}/books/{next.Id}";
             Assert.That((await client.GetFromJsonAsync<BookDna>(url)).Match, Is.EqualTo(83));
+            var low = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{weak.Id}");
+            var missing = await client.GetFromJsonAsync<BookDna>($"{DnaUrl}/books/{unknown.Id}");
+            Assert.That(low.Match, Is.EqualTo(67));
+            Assert.That(missing.Match, Is.EqualTo(100));
+            Assert.That(low.Traits.Single(t => t.Key == "characters").Score, Is.EqualTo(1));
+            Assert.That(missing.Traits.Any(t => t.Key == "characters"), Is.False);
             reading.ReadingFraction = 1;
             (await db.BookReadings.SingleAsync(r => r.ActiveBookId == reading.Id)).FinishedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
