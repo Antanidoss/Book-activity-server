@@ -103,6 +103,11 @@ namespace BookActivity.Domain.Interfaces
             get; set;
         }
 
+        DbSet<PersonalBookCover> PersonalBookCovers
+        {
+            get; set;
+        }
+
         DbSet<LibraryPlan> LibraryPlans
         {
             get; set;

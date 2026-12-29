@@ -6,6 +6,7 @@ GRANT SELECT, INSERT ON public.data_protection_keys, public.goal_completions, pu
     public.user_logins, public.book_tags TO book_activity_api;
 GRANT SELECT, INSERT, UPDATE ON public.users, public.book_analyses,
     public.book_impressions, public.dna_usage TO book_activity_api;
+GRANT SELECT, INSERT, DELETE ON public.personal_book_covers TO book_activity_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON
     public.achievement_profiles, public.active_books, public.authors, public.book_author,
     public.book_category, public.book_note_likes, public.book_notes, public.book_opinion_dislikes,

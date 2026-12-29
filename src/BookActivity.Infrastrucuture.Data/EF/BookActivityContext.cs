@@ -97,6 +97,11 @@ namespace BookActivity.Infrastructure.Data.EF
             get; set;
         }
 
+        public DbSet<PersonalBookCover> PersonalBookCovers
+        {
+            get; set;
+        }
+
         public DbSet<LibraryPlan> LibraryPlans
         {
             get; set;
@@ -467,6 +472,14 @@ namespace BookActivity.Infrastructure.Data.EF
                 .HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
 
             builder.ApplyConfiguration(new ReadingSessionConfiguration());
+            builder.Entity<PersonalBookCover>(cover =>
+            {
+                cover.HasKey(c => new { c.UserId, c.BookId });
+                cover.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+                cover.HasOne<Book>().WithMany().HasForeignKey(c => c.BookId).OnDelete(DeleteBehavior.Cascade);
+                cover.Property(c => c.Data).IsRequired();
+                cover.Property(c => c.ContentType).IsRequired();
+            });
             builder.Entity<LibraryPlan>(plan =>
             {
                 plan.HasKey(p => new { p.UserId, p.BookId });

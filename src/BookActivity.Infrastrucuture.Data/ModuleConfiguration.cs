@@ -172,6 +172,7 @@ namespace BookActivity.Infrastructure.Data
                 .AddDataLoader<BookActivity.Infrastructure.Data.Graphql.UserSummaryDataLoader>()
                 .AddDataLoader<BookActivity.Infrastructure.Data.Graphql.BookSummaryDataLoader>()
                 .AddDataLoader<BookRatingDataLoader>()
+                .AddDataLoader<PersonalCoverDataLoader>()
                 .AddType<BookQuery>()
                 .AddType<BookNoteQuery>()
                 .AddType<BookActivity.Infrastructure.Data.Graphql.BookNoteType>()

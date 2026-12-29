@@ -168,6 +168,11 @@ internal sealed class ShelfHandler(IDbContext db, CatalogCache cache) :
         }
 
         await db.SaveChangesAsync(ct);
+        if (!request.Add)
+        {
+            await LibraryPlans.RemoveUnusedCoversAsync(db, request.UserId, request.BookId, ct);
+        }
+
         db.InvalidateAfterCommit(CatalogPart.Shelves, request.UserId);
         db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
         await transaction.CommitAsync(ct);
@@ -184,6 +189,7 @@ internal sealed class ShelfHandler(IDbContext db, CatalogCache cache) :
 
         db.BookShelves.Remove(shelf);
         await db.SaveChangesAsync(ct);
+        await LibraryPlans.RemoveUnusedCoversAsync(db, request.UserId, null, ct);
         await transaction.CommitAsync(ct);
         return ShelfStatus.Ok;
     }

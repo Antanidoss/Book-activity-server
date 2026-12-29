@@ -53,6 +53,7 @@ namespace BookActivity.Domain.Commands.ActiveBookCommands.RemoveActiveBook
                 await _efContext.SaveChangesAsync(cancellationToken);
             }
 
+            await LibraryPlans.RemoveUnusedCoversAsync(_efContext, userId, bookId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return result;
         }

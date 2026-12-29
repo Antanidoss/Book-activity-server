@@ -123,6 +123,8 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<ChangePostLike, bool>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<GetPostLike, PostLikeResult>, PostCommentsHandler>();
             services.AddScoped<IRequestHandler<GetOtherLike, PostLikeResult>, PostCommentsHandler>();
+            services.AddScoped<IRequestHandler<ChangePersonalCover, PostError?>, PersonalCoverHandler>();
+            services.AddScoped<IRequestHandler<GetPersonalCover, PersonalBookCover>, PersonalCoverHandler>();
             services.AddScoped<IRequestHandler<GetBookCover, BookCover>, GetBookCoverHandler>();
             services.AddScoped<IRequestHandler<GetPostImage, PostImage>, GetPostImageHandler>();
             services.AddScoped<IRequestHandler<GetFeedAvatar, FeedAvatar>, GetFeedAvatarHandler>();
