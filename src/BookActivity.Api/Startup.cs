@@ -126,7 +126,7 @@ namespace BookActivity.Api
             app.UseRateLimiter();
             // Public covers are identical for every viewer and do not need a session lookup.
             app.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<IRouteNameMetadata>()?.RouteName
-                != nameof(BookCover), branch => branch.UseAuthentication());
+                is not (nameof(BookCover) or nameof(BookCover.ThumbnailRoute)), branch => branch.UseAuthentication());
             app.UseAuthorization();
             app.UseMiddleware<CurrentUserMiddleware>();
             app.UseEndpoints(endpoints =>

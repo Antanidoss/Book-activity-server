@@ -6,11 +6,118 @@ using BookActivity.Domain.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json.Linq;
+using SkiaSharp;
 
 namespace BookActivity.Domain.Test;
 
 public partial class SessionTests
 {
+    [Test]
+    public async Task PublicThumbnailIsVersionedProportionalAndIndependentOfTheOriginal()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var jpeg = await CoverFixture("progressive.jpg");
+            var book = await DbDataCreator.CreateBookAsync(db, imageData: jpeg);
+            var version = BookCover.VersionOf(book.TimeOfCreation, book.TimeOfUpdate);
+            var path = $"/api/books/{book.Id}/cover-300-{version}.webp";
+            using var original = await client.GetAsync(BookCover.Url(book.Id, book.TimeOfCreation, book.TimeOfUpdate));
+            client.DefaultRequestHeaders.IfNoneMatch.Add(original.Headers.ETag);
+            using var response = await client.GetAsync(path);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(response.Content.Headers.ContentType.MediaType, Is.EqualTo("image/webp"));
+            Assert.That(response.Headers.CacheControl.Public, Is.True);
+            Assert.That(response.Headers.CacheControl.MaxAge, Is.EqualTo(TimeSpan.FromDays(365)));
+            Assert.That(response.Headers.ETag, Is.Not.EqualTo(original.Headers.ETag));
+            Assert.That(response.Headers.Contains("Set-Cookie"), Is.False);
+            var bytes = await response.Content.ReadAsByteArrayAsync();
+            var source = SKBitmap.DecodeBounds(jpeg);
+            using var thumbnail = SKBitmap.Decode(bytes);
+            Assert.That(thumbnail.Width, Is.EqualTo(300));
+            Assert.That(thumbnail.Height, Is.EqualTo(300d * source.Height / source.Width).Within(0.5));
+            Assert.That(bytes.Length, Is.LessThan(jpeg.Length));
+
+            client.DefaultRequestHeaders.IfNoneMatch.Clear();
+            await Login(client);
+            client.DefaultRequestHeaders.IfNoneMatch.Add(response.Headers.ETag);
+            using var cached = await client.GetAsync(path);
+            Assert.That(cached.StatusCode, Is.EqualTo(HttpStatusCode.NotModified));
+            Assert.That(cached.Headers.Contains("Set-Cookie"), Is.False);
+
+            client.DefaultRequestHeaders.IfNoneMatch.Clear();
+            book.ImageData = await CoverFixture("grayscale.jpg");
+            await db.SaveChangesAsync();
+            using var stale = await client.GetAsync(path);
+            Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            Assert.That(stale.Headers.CacheControl.NoStore, Is.True);
+
+            var next = BookCover.VersionOf(book.TimeOfCreation, book.TimeOfUpdate);
+            var updated = await client.GetByteArrayAsync($"/api/books/{book.Id}/cover-300-{next}.webp");
+            Assert.That(SKBitmap.DecodeBounds(updated).Size, Is.EqualTo(SKBitmap.DecodeBounds(book.ImageData).Size));
+        });
+    }
+
+    [Test]
+    public async Task JpegThumbnailKeepsNarrowStrokesDistinct()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            using var source = new SKBitmap(1800, 600);
+            using var canvas = new SKCanvas(source);
+            using var ink = new SKPaint { Color = SKColors.Black };
+            canvas.Clear(SKColors.White);
+            // Alternating strokes should each occupy one pixel at the target width.
+            for (var x = 0; x < source.Width; x += 12)
+            {
+                canvas.DrawRect(x, 0, 6, source.Height, ink);
+            }
+
+            using var jpeg = source.Encode(SKEncodedImageFormat.Jpeg, 95);
+            var book = await DbDataCreator.CreateBookAsync(db, imageData: jpeg.ToArray());
+            var version = BookCover.VersionOf(book.TimeOfCreation, book.TimeOfUpdate);
+            var data = await client.GetByteArrayAsync($"/api/books/{book.Id}/cover-300-{version}.webp");
+            using var image = SKBitmap.Decode(data);
+            for (var x = 100; x < 120; x += 2)
+            {
+                Assert.That(image.GetPixel(x + 1, 50).Red - image.GetPixel(x, 50).Red, Is.GreaterThan(100));
+            }
+        });
+    }
+
+    [Test]
+    public async Task PublicThumbnailPreservesWebpAspectRatioAndRejectsUnsafeSources()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            using var source = new SKBitmap(800, 1200);
+            source.Erase(SKColors.DarkBlue);
+            using var webp = source.Encode(SKEncodedImageFormat.Webp, 90);
+            var book = await DbDataCreator.CreateBookAsync(db, imageData: webp.ToArray());
+
+            string PathForBook() =>
+                $"/api/books/{book.Id}/cover-300-{BookCover.VersionOf(book.TimeOfCreation, book.TimeOfUpdate)}.webp";
+
+            using var image = SKBitmap.Decode(await client.GetByteArrayAsync(PathForBook()));
+            Assert.That(image.Info.Size, Is.EqualTo(new SKSizeI(300, 450)));
+            Assert.That(image.GetPixel(150, 225).Blue, Is.EqualTo(SKColors.DarkBlue.Blue).Within(3));
+
+            foreach (var data in new[] { await CoverFixture("6000x4200.png"), "invalid"u8.ToArray() })
+            {
+                book.ImageData = data;
+                await db.SaveChangesAsync();
+                using var response = await client.GetAsync(PathForBook());
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+                Assert.That(response.Headers.CacheControl.NoStore, Is.True);
+            }
+        });
+    }
+
     [Test]
     public async Task BookCoverUrlsArePublicVersionedAndDoNotLoadImagesInLists()
     {
