@@ -99,6 +99,7 @@ namespace BookActivity.Infrastructure.Data.Graphql.Queries
 
         [UseOffsetPaging(IncludeTotalCount = true)]
         [UseProjection]
+        [UseFiltering(typeof(WantedBookFilter))]
         public Task<IQueryable<Book>> GetWantedBooks([Service] ISender mediator, [Service] IServiceProvider services,
             Guid userId) =>
             mediator.Send(new SearchWantedBooks(userId, services.GetService<CurrentUser>()?.Id == userId));
