@@ -15,6 +15,52 @@ namespace BookActivity.Domain.Test;
 public class WantedBooksTests : BaseTest
 {
     [Test]
+    public async Task SuggestionsFilterBeforePagingAndKeepPrivatePlansHidden()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var userId = _currentUser.Id;
+            var sender = services.GetRequiredService<ISender>();
+            var author = await DbDataCreator.CreateAuthorAsync(db, "Jack", "London");
+            foreach (var title in new[] { "Sea Wolf", "Sea Tales", "White Fang" })
+            {
+                var book = await DbDataCreator.CreateBookAsync(db, title, authorIds: [author.Id], categoryIds: []);
+                await sender.Send(new CreateShelf(userId, title, book.Id));
+            }
+
+            db.ClearChangeTracker();
+            var executor = await services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
+            var result = await executor.ExecuteAsync($$$"""
+                query ($filter: WantedBookFilterInput = { title: { contains: "sEA" } },
+                       $title: String! = "sEA", $order: [LibraryBookSortInput!] = [{timeOfUpdate: DESC}, {book: {id: ASC}}, {id: ASC}]) {
+                  wantedBooks(userId: "{{{userId}}}", take: 1, where: $filter) {
+                    totalCount items { title bookAuthors { author { surname } } }
+                  }
+                  libraryBooks(take: 1, where: { book: { title: { contains: $title } } }, order: $order) {
+                    totalCount items { id readingFraction book { title bookAuthors { author { surname } } } }
+                  }
+                }
+                """);
+            var json = JsonSerializer.Deserialize<JsonElement>(result.ToJson());
+            Assert.That(json.TryGetProperty("errors", out _), Is.False, result.ToJson());
+            foreach (var field in new[] { "wantedBooks", "libraryBooks" })
+            {
+                var list = json.GetProperty("data").GetProperty(field);
+                Assert.That(list.GetProperty("totalCount").GetInt32(), Is.EqualTo(2));
+                Assert.That(list.GetProperty("items").GetArrayLength(), Is.EqualTo(1));
+                Assert.That(list.GetProperty("items").ToString(), Does.Contain("London"));
+            }
+
+            _currentUser.Id = Guid.NewGuid();
+            var other = await executor.ExecuteAsync($$$"""
+                { wantedBooks(userId: "{{{userId}}}", where: {title: {contains: "sea"}}) { totalCount } }
+                """);
+            Assert.That(JsonSerializer.Deserialize<JsonElement>(other.ToJson()).GetProperty("data")
+                .GetProperty("wantedBooks").GetProperty("totalCount").GetInt32(), Is.Zero);
+        });
+    }
+
+    [Test]
     public async Task LibraryRetainsBothReadingsAndReturnsTheLastRemovedBookToPrivatePlans()
     {
         await WithServicesAsync(async (services, db) =>
