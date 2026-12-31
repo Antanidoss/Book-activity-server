@@ -48,7 +48,7 @@ public partial class SessionTests
             }
 
             var order = new[] { hidden.ToString(), "Finished", visible.ToString(), "Reading", "Want to read" };
-            (await client.PutAsJsonAsync("/shelves/order", order)).EnsureSuccessStatusCode();
+            (await client.PutAsJsonAsync("/shelves/order", order.Append("All"))).EnsureSuccessStatusCode();
             var url = $"{ShelvesUrl}/{visible}";
             (await client.PutAsJsonAsync(url, new
             {
@@ -131,6 +131,38 @@ public partial class SessionTests
             client.DefaultRequestHeaders.Remove("Cookie");
             var restored = await Profile(_currentUser.Id);
             Assert.That(restored.GetProperty("visible").GetProperty("totalCount").GetInt32(), Is.EqualTo(4));
+        });
+    }
+
+    [Test]
+    public async Task AllTabKeepsItsPositionAcrossLegacyUpdatesAndShelfDeletion()
+    {
+        await WithApi(async (client, _) =>
+        {
+            await Login(client);
+            const string layoutUrl = "/shelves/layout";
+            const string orderUrl = "/shelves/order";
+            const string index = "allIndex";
+            var layout = await client.GetFromJsonAsync<JsonElement>(layoutUrl);
+            Assert.That(layout.GetProperty(index).GetInt32(), Is.Zero);
+
+            var response = await client.PostAsJsonAsync(ShelvesUrl, new { name = "Summer" });
+            response.EnsureSuccessStatusCode();
+            var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+            var order = new[] { id, "Finished", "All", "Reading", "Want to read" };
+            (await client.PutAsJsonAsync(orderUrl, order)).EnsureSuccessStatusCode();
+            layout = await client.GetFromJsonAsync<JsonElement>(layoutUrl);
+            Assert.That(layout.GetProperty(index).GetInt32(), Is.EqualTo(2));
+            Assert.That(layout.GetProperty("order").Deserialize<string[]>(), Is.EqualTo(order.Where(key => key != "All")));
+
+            var duplicate = await client.PutAsJsonAsync(orderUrl, order.Append("All"));
+            Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            var legacy = new[] { "Reading", id, "Finished", "Want to read" };
+            (await client.PutAsJsonAsync(orderUrl, legacy)).EnsureSuccessStatusCode();
+            (await client.DeleteAsync($"{ShelvesUrl}/{id}")).EnsureSuccessStatusCode();
+            layout = await client.GetFromJsonAsync<JsonElement>(layoutUrl);
+            Assert.That(layout.GetProperty(index).GetInt32(), Is.EqualTo(1));
+            Assert.That(layout.GetProperty("order").Deserialize<string[]>(), Is.EqualTo(legacy.Where(key => key != id)));
         });
     }
 
