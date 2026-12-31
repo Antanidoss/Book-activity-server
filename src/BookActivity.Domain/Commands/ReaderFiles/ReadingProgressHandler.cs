@@ -13,36 +13,60 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookActivity.Domain.Commands.ReaderFiles;
 
-internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler mediator)
-    : IRequestHandler<UpdatePaperPage, ReaderFileResult>
+internal sealed class ReadingProgressHandler(IDbContext db, IMediatorHandler mediator)
+    : IRequestHandler<UpdatePaperPage, ReaderFileResult>, IRequestHandler<CompleteReading, ReaderFileResult>
 {
-    public async Task<ReaderFileResult> Handle(UpdatePaperPage request, CancellationToken ct)
+    public Task<ReaderFileResult> Handle(UpdatePaperPage request, CancellationToken ct) =>
+        UpdateAsync(request.ActiveBookId, request.UserId, request.CurrentPage, request.ExpectedUpdate, ct);
+
+    public Task<ReaderFileResult> Handle(CompleteReading request, CancellationToken ct) =>
+        UpdateAsync(request.ActiveBookId, request.UserId, null, request.ExpectedUpdate, ct);
+
+    private async Task<ReaderFileResult> UpdateAsync(
+        Guid activeBookId, Guid userId, int? paperPage, DateTimeOffset? expectedUpdate, CancellationToken ct)
     {
         await using var transaction = db.Database.CurrentTransaction == null
             ? await db.Database.BeginTransactionAsync(ct) : null;
-        var ownedBook = db.ActiveBooks.Where(book => book.Id == request.ActiveBookId && book.UserId == request.UserId);
+        var ownedBook = db.ActiveBooks.Where(book => book.Id == activeBookId && book.UserId == userId);
         var book = await ownedBook
-            .Select(book => new { book.BookId, book.ReadingNumber, book.PaperPageCount, book.ReadingFraction, book.TimeOfUpdate })
+            .Select(book => new
+            {
+                book.BookId,
+                book.ReadingNumber,
+                book.PaperPageCount,
+                book.ReadingFraction,
+                book.TimeOfUpdate
+            })
             .SingleOrDefaultAsync(ct);
-        if (book?.PaperPageCount is not int total)
+        if (book == null)
         {
             return new(ReaderFileStatus.NotFound);
         }
 
-        if (request.CurrentPage < 0 || request.CurrentPage > total)
+        var fraction = 1d;
+        if (paperPage is int page)
         {
-            return new(ReaderFileStatus.Invalid);
+            if (book.PaperPageCount is not int total)
+            {
+                return new(ReaderFileStatus.NotFound);
+            }
+
+            if (page < 0 || page > total)
+            {
+                return new(ReaderFileStatus.Invalid);
+            }
+
+            fraction = (double)page / total;
         }
 
-        var fraction = (double)request.CurrentPage / total;
         if (fraction == book.ReadingFraction)
         {
             return new(ReaderFileStatus.Ok);
         }
 
         // An unversioned retry cannot distinguish the current reading from an earlier one.
-        var staleUpdate = request.ExpectedUpdate is DateTimeOffset expectedUpdate
-            ? expectedUpdate.UtcDateTime != book.TimeOfUpdate
+        var staleUpdate = expectedUpdate is DateTimeOffset expected
+            ? expected.UtcDateTime != book.TimeOfUpdate
             : book.ReadingNumber > 1 || fraction < book.ReadingFraction;
         if (staleUpdate)
         {
@@ -54,21 +78,28 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
         var changed = await ownedBook
             .Where(row => row.TimeOfUpdate == book.TimeOfUpdate && row.ReadingFraction == book.ReadingFraction)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.ReadingFraction, fraction)
+                .SetProperty(row => row.ProgressRestorePending, false)
                 .SetProperty(row => row.TimeOfUpdate, updateTime), ct);
         if (changed != 1)
         {
             return new(ReaderFileStatus.Conflict);
         }
 
-        var progress = new UpdateActiveBookEvent(request.ActiveBookId, fraction - book.ReadingFraction,
-            request.UserId, book.BookId);
+        var progress = new UpdateActiveBookEvent(activeBookId, fraction - book.ReadingFraction, userId, book.BookId);
         ReadingEvent entry = null;
         if (fraction > book.ReadingFraction)
         {
+            var pageCount = book.PaperPageCount ?? await db.ReaderFiles
+                .Where(file => file.ActiveBookId == activeBookId)
+                .Select(file => file.PageCount)
+                .SingleOrDefaultAsync(ct);
             entry = new ReadingEvent(progress)
             {
                 ReadingNumber = book.ReadingNumber,
-                Pages = request.CurrentPage - (int)Math.Round(book.ReadingFraction * total)
+                // A null page count in the event makes the diary infer pages from a later upload.
+                Pages = pageCount is int count
+                    ? (paperPage ?? count) - (int)Math.Round(book.ReadingFraction * count)
+                    : 0
             };
             db.ReadingEvents.Add(entry);
         }
@@ -81,13 +112,13 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
             }
 
             DateTime? finished = fraction == 1 ? updateTime : null;
-            await db.BookReadings.Where(r => r.ActiveBookId == request.ActiveBookId && r.Number == book.ReadingNumber)
+            await db.BookReadings.Where(r => r.ActiveBookId == activeBookId && r.Number == book.ReadingNumber)
                 .ExecuteUpdateAsync(set => set.SetProperty(r => r.FinishedAt, finished), ct);
         }
 
-        if (request.CurrentPage == total)
+        if (fraction == 1)
         {
-            await AchievementAwards.SaveActivityAsync(db, request.UserId, AchievementCatalog.Finished, ct);
+            await AchievementAwards.SaveActivityAsync(db, userId, AchievementCatalog.Finished, ct);
         }
         else
         {
@@ -99,11 +130,13 @@ internal sealed class UpdatePaperPageHandler(IDbContext db, IMediatorHandler med
             await ReadingDays.CheckAwardAsync(db, entry, ct);
         }
 
-        db.InvalidateAfterCommit(CatalogPart.LibraryPage, request.UserId);
-        db.InvalidateAfterCommit(CatalogPart.Diary, request.UserId);
-        db.InvalidateAfterCommit(CatalogPart.ReadingStatistics, request.UserId);
+        db.InvalidateAfterCommit(CatalogPart.LibraryPage, userId);
+        db.InvalidateAfterCommit(CatalogPart.Diary, userId);
+        db.InvalidateAfterCommit(CatalogPart.ReadingStatistics, userId);
         if (transaction != null)
+        {
             await transaction.CommitAsync(ct);
+        }
 
         await mediator.PublishEventsAsync(new[] { progress }, CancellationToken.None);
 
