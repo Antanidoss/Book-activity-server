@@ -30,6 +30,7 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
             TimeOfCreation = b.TimeOfCreation,
             TimeOfUpdate = b.TimeOfUpdate,
             GoogleCoverIsbn = b.GoogleCoverIsbn,
+            CoverPreview = b.CoverPreview,
             OpenLibraryCoverId = b.OpenLibraryCoverId,
             BookAuthors = b.BookAuthors.Select(a => new BookAuthor(a.Author)
             {

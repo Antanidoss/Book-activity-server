@@ -1,4 +1,3 @@
-using BookActivity.Domain.Models;
 using Microsoft.Extensions.Caching.Memory;
 using System;
 using System.Collections.Generic;
@@ -7,6 +6,14 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace BookActivity.Domain.Cache;
+
+public interface ICachedImages
+{
+    int ImageBytes
+    {
+        get;
+    }
+}
 
 public enum CatalogPart
 {
@@ -113,11 +120,10 @@ public sealed class CatalogCache : IDisposable
                                 if (_loading.GetValueOrDefault(key) == batch &&
                                     (part != CatalogPart.Thumbnail || value != null))
                                 {
-                                    // Charge one cache slot per 8 KiB to bound thumbnail data to 32 MiB.
+                                    // Include inline previews in the same 32 MiB image budget as thumbnails.
                                     const int slotBytes = 8 * 1024;
-                                    var size = value is BookCover cover
-                                        ? (cover.Data.Length + slotBytes - 1) / slotBytes
-                                        : 1;
+                                    var bytes = (value as ICachedImages)?.ImageBytes ?? 0;
+                                    var size = Math.Max(1, (bytes + slotBytes - 1) / slotBytes);
                                     _entries.Set(key, value, new MemoryCacheEntryOptions()
                                         .SetSize(size).SetAbsoluteExpiration(ttl));
                                 }

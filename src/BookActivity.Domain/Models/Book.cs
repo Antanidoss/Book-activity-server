@@ -31,6 +31,12 @@ namespace BookActivity.Domain.Models
         {
             get; set;
         }
+
+        public string CoverPreview
+        {
+            get; set;
+        }
+
         public int? OpenLibraryCoverId
         {
             get; set;

@@ -116,6 +116,7 @@ namespace BookActivity.Api
             using var scope = services.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<BookActivityContext>();
             await context.Database.MigrateAsync();
+            await CatalogPreviews.BackfillAsync(context);
             BackgroundJobs.InstallSchema(services.GetRequiredService<IConfiguration>());
         }
 
