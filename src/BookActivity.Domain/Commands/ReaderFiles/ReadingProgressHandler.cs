@@ -31,7 +31,11 @@ internal sealed class ReadingProgressHandler(IDbContext db, IMediatorHandler med
         var book = await ownedBook
             .Select(book => new
             {
-                book.BookId, book.ReadingNumber, book.PaperPageCount, book.ReadingFraction, book.TimeOfUpdate
+                book.BookId,
+                book.ReadingNumber,
+                book.PaperPageCount,
+                book.ReadingFraction,
+                book.TimeOfUpdate
             })
             .SingleOrDefaultAsync(ct);
         if (book == null)
