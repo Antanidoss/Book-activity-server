@@ -13,6 +13,25 @@ namespace BookActivity.Domain.Test;
 public partial class SessionTests
 {
     [Test]
+    public async Task PublicThumbnailReadsTheOriginalOnceAcrossRequests()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            var book = await DbDataCreator.CreateBookAsync(db, imageData: await CoverFixture("progressive.jpg"));
+            var version = BookCover.VersionOf(book.TimeOfCreation, book.TimeOfUpdate);
+            var path = $"/api/books/{book.Id}/cover-300-{version}.webp";
+
+            using var sql = new SqlCapture(db.Database.GetDbConnection().Database);
+            var images = await Task.WhenAll(client.GetByteArrayAsync(path), client.GetByteArrayAsync(path));
+            Assert.That(images[1], Is.EqualTo(images[0]));
+            Assert.That(await client.GetByteArrayAsync(path), Is.EqualTo(images[0]));
+            Assert.That(sql.Commands, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
     public async Task PublicThumbnailIsVersionedProportionalAndIndependentOfTheOriginal()
     {
         await WithApi(async (client, services) =>

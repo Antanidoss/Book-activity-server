@@ -1,3 +1,4 @@
+using BookActivity.Domain.Models;
 using Microsoft.Extensions.Caching.Memory;
 using System;
 using System.Collections.Generic;
@@ -12,6 +13,7 @@ public enum CatalogPart
     Categories,
     Authors,
     Details,
+    Thumbnail,
     Tags,
     TagSuggestions,
     BookCount,
@@ -108,10 +110,16 @@ public sealed class CatalogCache : IDisposable
                             if (values.TryGetValue(id, out var value))
                             {
                                 result[id] = value;
-                                if (_loading.GetValueOrDefault(key) == batch)
+                                if (_loading.GetValueOrDefault(key) == batch &&
+                                    (part != CatalogPart.Thumbnail || value != null))
                                 {
+                                    // Charge one cache slot per 8 KiB to bound thumbnail data to 32 MiB.
+                                    const int slotBytes = 8 * 1024;
+                                    var size = value is BookCover cover
+                                        ? (cover.Data.Length + slotBytes - 1) / slotBytes
+                                        : 1;
                                     _entries.Set(key, value, new MemoryCacheEntryOptions()
-                                        .SetSize(1).SetAbsoluteExpiration(ttl));
+                                        .SetSize(size).SetAbsoluteExpiration(ttl));
                                 }
                             }
                         }

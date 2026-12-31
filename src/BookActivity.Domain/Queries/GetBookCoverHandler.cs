@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BookActivity.Domain.Cache;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using MediatR;
@@ -11,12 +12,18 @@ using SkiaSharp;
 
 namespace BookActivity.Domain.Queries;
 
-internal sealed class GetBookCoverHandler(IDbContext db) : IRequestHandler<GetBookCover, BookCover>
+internal sealed class GetBookCoverHandler(IDbContext db, CatalogCache cache) : IRequestHandler<GetBookCover, BookCover>
 {
     private const int ThumbnailWidth = 300;
     private const int MaxDecodedPixels = 12_000_000;
 
-    public async Task<BookCover> Handle(GetBookCover request, CancellationToken ct)
+    public Task<BookCover> Handle(GetBookCover request, CancellationToken ct) =>
+        request.ThumbnailVersion == null
+            ? LoadAsync(request, ct)
+            : cache.GetForUserAsync(CatalogPart.Thumbnail, request.Id, request.ThumbnailVersion,
+                TimeSpan.FromMinutes(30), () => LoadAsync(request, ct), ct);
+
+    private async Task<BookCover> LoadAsync(GetBookCover request, CancellationToken ct)
     {
         var book = await db.Books.Where(b => b.Id == request.Id)
             .Select(b => new { b.ImageData, b.TimeOfCreation, b.TimeOfUpdate })
