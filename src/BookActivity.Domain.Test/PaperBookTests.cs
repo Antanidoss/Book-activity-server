@@ -36,6 +36,9 @@ public class PaperBookTests : BaseTest
             Assert.That(await controller.Update(active.Id, 201, default), Is.TypeOf<BadRequestObjectResult>());
             var foreign = new PaperBooksController(sender, new CurrentUser { Id = Guid.NewGuid() });
             Assert.That(await foreign.Update(active.Id, 100, default), Is.TypeOf<NotFoundObjectResult>());
+            var unauthorized = await sender.Send(
+                new CompleteReading(active.Id, Guid.NewGuid(), DateTimeOffset.MinValue));
+            Assert.That(unauthorized.Status, Is.EqualTo(ReaderFileStatus.NotFound));
 
             Assert.That(await controller.Update(active.Id, 200, default), Is.TypeOf<NoContentResult>());
             Assert.That(await db.ActiveBooks.AsNoTracking().Select(row => row.ReadingFraction).SingleAsync(),

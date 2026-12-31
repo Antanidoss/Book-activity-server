@@ -137,7 +137,8 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<UpdateReaderNote, ReaderNoteResult>, ReaderNoteHandler>();
             services.AddScoped<IRequestHandler<DeleteReaderNote, ReaderNoteResult>, ReaderNoteHandler>();
             services.AddScoped<IRequestHandler<GetReaderPosition, ReaderPositionResult>, ReaderPositionHandler>();
-            services.AddScoped<IRequestHandler<UpdatePaperPage, ReaderFileResult>, UpdatePaperPageHandler>();
+            services.AddScoped<IRequestHandler<UpdatePaperPage, ReaderFileResult>, ReadingProgressHandler>();
+            services.AddScoped<IRequestHandler<CompleteReading, ReaderFileResult>, ReadingProgressHandler>();
             services.AddScoped<IRequestHandler<UpdateReaderPosition, ReaderPositionResult>, ReaderPositionHandler>();
             services.AddScoped<IRequestHandler<AddActiveBookCommand, ValidationResult>, AddActiveBookCommandHandler>();
             services.AddScoped<IRequestHandler<RemoveActiveBookCommand, ValidationResult>,

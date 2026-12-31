@@ -37,6 +37,21 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
         }) : Error(result);
     }
 
+    [HttpPut("/api/reader/{activeBookId:guid}/complete")]
+    public async Task<IActionResult> Complete(
+        Guid activeBookId, [FromBody] DateTimeOffset expectedUpdate, CancellationToken ct)
+    {
+        var result = await mediator.Send(new CompleteReading(activeBookId, currentUser.Id, expectedUpdate), ct);
+
+        return result.Status switch
+        {
+            ReaderFileStatus.Ok => NoContent(),
+            ReaderFileStatus.NotFound => NotFound(new { errorCode = (int)ApiErrorCode.PaperBookNotFound }),
+            ReaderFileStatus.Conflict => Conflict(new { errorCode = (int)ApiErrorCode.ReadingProgressConflict }),
+            _ => throw new InvalidOperationException("Unexpected reading progress result.")
+        };
+    }
+
     [HttpPost]
     [RequestSizeLimit(ReaderFileValidation.MaxBytes + 65536)]
     public async Task<IActionResult> Upload(
