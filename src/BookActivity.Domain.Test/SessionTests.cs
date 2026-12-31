@@ -835,6 +835,42 @@ public partial class SessionTests : BaseTest
     }
 
     [Test]
+    public async Task Fb2PreservesSourceAndTextPosition()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<BookActivity.Infrastructure.Data.EF.BookActivityContext>();
+            var book = await DbDataCreator.CreateBookAsync(db);
+            await Login(client);
+            var bytes = "<FictionBook><body><section><p>Текст</p></section></body></FictionBook>"u8.ToArray();
+            using var form = new MultipartFormDataContent();
+            form.Add(new StringContent(book.Id.ToString()), "bookId");
+            form.Add(new ByteArrayContent(bytes), "file", "book.fb2");
+            var created = await client.PostAsync("/api/reader", form);
+            created.EnsureSuccessStatusCode();
+            var json = await created.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            var path = "/api/reader/" + json.GetProperty("activeBookId").GetGuid();
+            var state = await client.GetFromJsonAsync<System.Text.Json.JsonElement>(path + "/position");
+            Assert.That(state.GetProperty("fileName").GetString(), Is.EqualTo("book.fb2"));
+            var fileVersion = state.GetProperty("version").GetGuid();
+            Assert.That(await client.GetByteArrayAsync(path + "/file?version=" + fileVersion), Is.EqualTo(bytes));
+            const string position = "epubcfi(/6/2!/4/2/1:2)";
+            var saved = await client.PutAsJsonAsync(path + "/position", new
+            {
+                fileVersion,
+                positionVersion = state.GetProperty("positionVersion").GetGuid(),
+                position,
+                fraction = 0.4
+            });
+            saved.EnsureSuccessStatusCode();
+            var restored = await client.GetFromJsonAsync<System.Text.Json.JsonElement>(path + "/position");
+            Assert.That(restored.GetProperty("position").GetString(), Is.EqualTo(position));
+            Assert.That(await db.ActiveBooks.Select(b => b.ReadingFraction).SingleAsync(), Is.EqualTo(0.4));
+        });
+    }
+
+    [Test]
     public async Task AddingBookRequiresFileAndCommitsItWithTheBook()
     {
         await WithApi(async (client, services) =>
