@@ -7,11 +7,20 @@ using System.Threading.Tasks;
 
 namespace BookActivity.Domain.Cache;
 
+public interface ICachedImages
+{
+    int ImageBytes
+    {
+        get;
+    }
+}
+
 public enum CatalogPart
 {
     Categories,
     Authors,
     Details,
+    Thumbnail,
     Tags,
     TagSuggestions,
     BookCount,
@@ -108,10 +117,15 @@ public sealed class CatalogCache : IDisposable
                             if (values.TryGetValue(id, out var value))
                             {
                                 result[id] = value;
-                                if (_loading.GetValueOrDefault(key) == batch)
+                                if (_loading.GetValueOrDefault(key) == batch &&
+                                    (part != CatalogPart.Thumbnail || value != null))
                                 {
+                                    // Include inline previews in the same 32 MiB image budget as thumbnails.
+                                    const int slotBytes = 8 * 1024;
+                                    var bytes = (value as ICachedImages)?.ImageBytes ?? 0;
+                                    var size = Math.Max(1, (bytes + slotBytes - 1) / slotBytes);
                                     _entries.Set(key, value, new MemoryCacheEntryOptions()
-                                        .SetSize(1).SetAbsoluteExpiration(ttl));
+                                        .SetSize(size).SetAbsoluteExpiration(ttl));
                                 }
                             }
                         }

@@ -543,6 +543,12 @@ namespace BookActivity.Infrastructure.Data.EF
             var now = DateTime.UtcNow;
             foreach (var entry in ChangeTracker.Entries<BaseEntity>().ToArray())
             {
+                if (entry.Entity is Book catalogBook &&
+                    (entry.State == EntityState.Added || entry.Property(nameof(Book.ImageData)).IsModified))
+                {
+                    catalogBook.CoverPreview = CatalogPreviews.Create(catalogBook.ImageData);
+                }
+
                 if (entry.State == EntityState.Added && entry.Entity.TimeOfCreation == default)
                     entry.Entity.TimeOfCreation = now;
                 if (entry.State == EntityState.Added && entry.Entity is ActiveBook book)

@@ -1,10 +1,13 @@
 using System;
 using System.Globalization;
+using BookActivity.Domain.Cache;
 
 namespace BookActivity.Domain.Models;
 
-public sealed record BookCover(byte[] Data, string ContentType, string Version)
+public sealed record BookCover(byte[] Data, string ContentType, string Version) : ICachedImages
 {
+    int ICachedImages.ImageBytes => Data.Length;
+
     private const string BooksPath = "/api/books";
     public const string Route = BooksPath + "/{id:guid}/cover";
     public const string ThumbnailRoute = Route + "-300-{version:long}.webp";

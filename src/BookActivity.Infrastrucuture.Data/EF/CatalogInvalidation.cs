@@ -138,6 +138,7 @@ internal sealed class CatalogInvalidation(CatalogCache cache) : DbTransactionInt
                     }
 
                     InvalidateBook(book.Id);
+                    _changes.Add((CatalogPart.Thumbnail, book.Id));
                     if (entry.State != EntityState.Added)
                     {
                         _changes.Add((CatalogPart.LibraryPage, null));

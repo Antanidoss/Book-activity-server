@@ -57,7 +57,8 @@ internal sealed class LibraryPageHandler(BookActivityContext db, ISender sender,
                     b.Book.OpenLibraryCoverId,
                     b.Book.BookOpinions.Any(o => o.UserId == user),
                     db.LibraryPlans.Any(p => p.UserId == user && p.BookId == b.Book.Id) ||
-                    db.Users.Any(u => u.Id == user && u.WantedBooks.Any(w => w.Id == b.Book.Id)))))
+                    db.Users.Any(u => u.Id == user && u.WantedBooks.Any(w => w.Id == b.Book.Id)),
+                    b.Book.CoverPreview)))
             .ToArrayAsync(ct);
         return new(count, items);
     }
