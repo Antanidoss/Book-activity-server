@@ -1,6 +1,8 @@
 # Reader implementation notes
 
-The reader stores one owner-only PDF or EPUB (maximum 50 MiB) per active book in SQL. The client creates the active book and uploads its file using `POST /api/reader` in one transaction; the legacy manual-page endpoints return HTTP 410. PDF uploads validate the actual page count on the server. Existing file replacement remains versioned and rejects a PDF shorter than previously recorded page progress. Private notes remain when a file is deleted or replaced, while deleting an active book removes its file and private notes.
+The reader stores one owner-only PDF, EPUB or FB2 (maximum 50 MiB) per active book in SQL. The client creates the active book and uploads its file using `POST /api/reader` in one transaction; the legacy manual-page endpoints return HTTP 410. PDF uploads validate the actual page count on the server. Existing file replacement remains versioned and rejects a PDF shorter than previously recorded page progress. Private notes remain when a file is deleted or replaced, while deleting an active book removes its file and private notes.
+
+Both upload endpoints accept uncompressed `.fb2` files. The server checks FictionBook XML for a body with readable section text, prohibits DTDs and stores the original bytes. The browser prepares the book for the EPUB reader when opening it. FB2 uses the same text positions and progress fractions as EPUB.
 
 Reading position is stored per file and the farthest reading fraction per active book. PDF uses page/total; EPUB uses a text-location fraction independent of layout. Reading events are stored in PostgreSQL in the same transaction as progress. Recreate the local database when switching to this version; old MongoDB events are not migrated.
 
