@@ -49,7 +49,7 @@ internal sealed class ShelfHandler(IDbContext db, CatalogCache cache) :
         var shelves = await Handle(new ListShelves(request.UserId, null), ct);
         var saved = await db.Users.Where(u => u.Id == request.UserId).Select(u => u.ShelfOrder).SingleAsync(ct);
         var order = ShelfLayout.ResolveOrder(saved, shelves.Select(s => s.Id));
-        return new ShelfLayout(shelves, order);
+        return new ShelfLayout(shelves, order, ShelfLayout.ResolveAllIndex(saved, order));
     }
 
     public async Task<ShelfStatus> Handle(SaveShelfOrder request, CancellationToken ct)
@@ -58,11 +58,25 @@ internal sealed class ShelfHandler(IDbContext db, CatalogCache cache) :
         await db.AcquireLockAsync($"shelves:{request.UserId}", ct);
         var ids = await Owned(request.UserId).Select(s => s.Id).ToArrayAsync(ct);
         var keys = ShelfLayout.ResolveOrder(null, ids).ToHashSet();
+        var includesAll = request.Order?.Contains(ShelfLayout.All) == true;
+        if (includesAll)
+        {
+            keys.Add(ShelfLayout.All);
+        }
+
         if (request.Order?.Length != keys.Count || !keys.SetEquals(request.Order))
+        {
             return ShelfStatus.InvalidOrder;
+        }
 
         var user = await db.Users.SingleAsync(u => u.Id == request.UserId, ct);
-        user.ShelfOrder = request.Order;
+        var order = request.Order.ToList();
+        if (!includesAll)
+        {
+            order.Insert(ShelfLayout.ResolveAllIndex(user.ShelfOrder, keys), ShelfLayout.All);
+        }
+
+        user.ShelfOrder = order.ToArray();
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return ShelfStatus.Ok;
