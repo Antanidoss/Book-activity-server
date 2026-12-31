@@ -146,7 +146,10 @@ public partial class SessionTests
             var layout = await client.GetFromJsonAsync<JsonElement>(layoutUrl);
             Assert.That(layout.GetProperty(index).GetInt32(), Is.Zero);
 
-            var response = await client.PostAsJsonAsync(ShelvesUrl, new { name = "Summer" });
+            var response = await client.PostAsJsonAsync(ShelvesUrl, new
+            {
+                name = "Summer"
+            });
             response.EnsureSuccessStatusCode();
             var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
             var order = new[] { id, "Finished", "All", "Reading", "Want to read" };
