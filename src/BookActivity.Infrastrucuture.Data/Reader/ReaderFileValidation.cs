@@ -25,11 +25,19 @@ public static class ReaderFileValidation
         var extension = Path.GetExtension(name);
         if (extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
             return bytes.AsSpan().StartsWith("%PDF-"u8);
-        if (!extension.Equals(".epub", StringComparison.OrdinalIgnoreCase))
-            return false;
         try
         {
             using var stream = new MemoryStream(bytes);
+            if (extension.Equals(".fb2", StringComparison.OrdinalIgnoreCase))
+            {
+                return IsFictionBook(stream);
+            }
+
+            if (!extension.Equals(".epub", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
             using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
             if (zip.Entries.Count > 10000 || zip.Entries.Sum(e => e.Length) > 200L * 1024 * 1024)
                 return false;
@@ -123,5 +131,54 @@ public static class ReaderFileValidation
         {
             return false;
         }
+    }
+
+    private static bool IsFictionBook(Stream stream)
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        using var xml = XmlReader.Create(stream, new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            MaxCharactersInDocument = MaxBytes
+        });
+        if (xml.MoveToContent() != XmlNodeType.Element || xml.LocalName != "FictionBook"
+            || xml.NamespaceURI is not ("" or "http://www.gribuser.ru/xml/fictionbook/2.0"))
+        {
+            return false;
+        }
+
+        var ns = xml.NamespaceURI;
+        var inBody = false;
+        var inSection = false;
+        var hasText = false;
+        var elements = 0;
+        while (xml.Read())
+        {
+            if (xml.NodeType == XmlNodeType.Element)
+            {
+                if (xml.Depth > 64 || ++elements > 500_000)
+                {
+                    return false;
+                }
+
+                if (xml.Depth == 1)
+                {
+                    inBody = xml.LocalName == "body" && xml.NamespaceURI == ns;
+                }
+
+                if (xml.Depth == 2)
+                {
+                    inSection = inBody && xml.LocalName == "section" && xml.NamespaceURI == ns;
+                }
+            }
+            else if (inSection && xml.Depth > 2 && xml.NodeType is XmlNodeType.Text or XmlNodeType.CDATA
+                && !string.IsNullOrWhiteSpace(xml.Value))
+            {
+                hasText = true;
+            }
+        }
+
+        return hasText;
     }
 }

@@ -6,6 +6,32 @@ namespace BookActivity.Domain.Test;
 
 public class ReaderFileValidationTests
 {
+    [Test]
+    public void Fb2AcceptsRussianTextInWindows1251()
+    {
+        const string book = """
+            <?xml version="1.0" encoding="windows-1251"?>
+            <FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+              <body><section><p>Глава первая</p></section></body>
+            </FictionBook>
+            """;
+        var bytes = CodePagesEncodingProvider.Instance.GetEncoding(1251)!.GetBytes(book);
+        Assert.That(ReaderFileValidation.IsSupported("book.FB2", bytes), Is.True);
+        Assert.That(ReaderFileValidation.IsSupported("book.epub", bytes), Is.False);
+        Assert.That(ReaderFileValidation.IsSupported("book.fb2.zip", bytes), Is.False);
+    }
+
+    [TestCase("%PDF-1.7")]
+    [TestCase("<html><body><section><p>Text</p></section></body></html>")]
+    [TestCase("<FictionBook><description>Metadata only</description></FictionBook>")]
+    [TestCase("<FictionBook><body><section><p> </p></section></body></FictionBook>")]
+    [TestCase("<FictionBook><body><section><p>Text</p></section></body>")]
+    [TestCase("<!DOCTYPE FictionBook><FictionBook><body><section><p>Text</p></section></body></FictionBook>")]
+    public void Fb2RejectsInvalidUnsafeOrEmptyBooks(string content)
+    {
+        Assert.That(ReaderFileValidation.IsSupported("book.fb2", Encoding.UTF8.GetBytes(content)), Is.False);
+    }
+
     [Test, Category("ImportReaderAudit")]
     public void EpubResolvesChaptersRelativeToAPackageInADirectoryContainingAHash()
     {

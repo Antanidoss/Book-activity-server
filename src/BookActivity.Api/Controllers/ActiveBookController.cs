@@ -15,7 +15,7 @@ public sealed class ActiveBookController(IMediatorHandler mediator,
 {
     [HttpPost(ApiConstants.AddActiveBookMethod)]
     public IActionResult AddActiveBookAsync() => StatusCode(410,
-        "Add a book with a PDF or EPUB file using /api/reader.");
+        "Add a book with a PDF, EPUB or FB2 file using /api/reader.");
 
     [HttpPut(ApiConstants.UpdateNumberPagesReadMethod)]
     public IActionResult UpdateNumberPagesReadAsync() => StatusCode(410, "Reading progress is updated by the reader.");
