@@ -27,7 +27,9 @@ public class DiaryTests : BaseTest
             var second = await DbDataCreator.CreateBookAsync(db, "Second", authorIds: [], categoryIds: []);
             var book = new ActiveBook(first.Id, user)
             {
-                TimeOfCreation = start, ReadingFraction = 1, PaperPageCount = 100
+                TimeOfCreation = start,
+                ReadingFraction = 1,
+                PaperPageCount = 100
             };
             var other = new ActiveBook(second.Id, user);
             db.ActiveBooks.AddRange(book, other);
@@ -41,7 +43,10 @@ public class DiaryTests : BaseTest
             });
             db.BookReadings.Add(new BookReading
             {
-                ActiveBookId = book.Id, Number = 2, StartedAt = start, FinishedAt = start.AddDays(28)
+                ActiveBookId = book.Id,
+                Number = 2,
+                StartedAt = start,
+                FinishedAt = start.AddDays(28)
             });
 
             ReadingEvent Entry(ActiveBook active, int day, int? pages = null, double delta = .1) => new()
@@ -66,11 +71,17 @@ public class DiaryTests : BaseTest
             Assert.That(month.Days, Is.EqualTo(3));
             Assert.That(month.Streak, Is.EqualTo(2));
             Assert.That(month.Titles, Is.EquivalentTo(new[] { first.Title, second.Title }));
-            var empty = await api.Send(query with { UserId = Guid.NewGuid() });
+            var empty = await api.Send(query with
+            {
+                UserId = Guid.NewGuid()
+            });
             Assert.That(empty.Titles, Is.Empty);
             Assert.That(empty.Books, Is.Zero);
             Assert.That(empty.Days, Is.Zero);
-            var march = await api.Send(query with { Month = query.Month.AddMonths(1) });
+            var march = await api.Send(query with
+            {
+                Month = query.Month.AddMonths(1)
+            });
             Assert.That(march.Pages, Is.EqualTo(10));
             Assert.That(march.IncompletePages, Is.False);
             Assert.That(march.Books, Is.Zero);
@@ -82,7 +93,10 @@ public class DiaryTests : BaseTest
                 ReadingFraction = 1
             });
             await db.SaveChangesAsync();
-            var april = await api.Send(query with { Month = query.Month.AddMonths(2) });
+            var april = await api.Send(query with
+            {
+                Month = query.Month.AddMonths(2)
+            });
             Assert.That(april.Books, Is.EqualTo(1));
             Assert.That(april.Days, Is.Zero);
             Assert.That(april.IncompletePages, Is.True);
