@@ -58,7 +58,7 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
                 Relevant = hasInterests && relevantPosts.Contains(p.Id)
             });
 
-        var reviews = db.BookOpinions.AsNoTracking()
+        var reviews = FeedPresentation.Reviews(db).AsNoTracking()
             .Where(p => p.UserId != request.UserId &&
                 (!request.Before.HasValue || p.TimeOfCreation <= request.Before) && !excludedReviews.Contains(p.Id) &&
                 (!request.SessionId.HasValue || !db.FeedDeliveries.Any(d => d.UserId == request.UserId &&
@@ -162,7 +162,7 @@ internal sealed class FeedHandler(IDbContext db) : IRequestHandler<GetFeed, IRea
 
         await Record(FeedItemTypes.Post, posts, db.Posts.Where(p => p.UserId != request.UserId).Select(p => p.Id));
         await Record(FeedItemTypes.Review, reviews,
-            db.BookOpinions.Where(p => p.UserId != request.UserId).Select(p => p.Id));
+            FeedPresentation.Reviews(db).Where(p => p.UserId != request.UserId).Select(p => p.Id));
         await Record(FeedItemTypes.Quote, quotes,
             db.BookNotes.Where(p => p.IsQuote && p.ActiveBook.UserId != request.UserId).Select(p => p.Id));
         await db.SaveChangesAsync(ct);

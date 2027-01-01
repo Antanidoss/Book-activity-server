@@ -12,6 +12,28 @@ namespace BookActivity.Domain.Test;
 
 public class FeedTests : BaseTest
 {
+    [Test]
+    public async Task GuestAndPersonalFeedsOnlyShowReviewsWithText()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            foreach (var text in new[] { "", " \t\n", "Review" })
+            {
+                var author = new AppUser($"Writer{text.Length}", $"writer{text.Length}@example.org");
+                db.Users.Add(author);
+                db.BookOpinions.Add(new BookOpinion(5, text, author.Id, book.Id));
+            }
+
+            await db.SaveChangesAsync();
+            var sender = services.GetRequiredService<ISender>();
+            var guest = await sender.Send(new GetGuestFeed(null, null, null));
+            var personal = await sender.Send(new GetFeed(_currentUser.Id, false, []));
+            Assert.That(guest.Select(i => i.Content), Is.EqualTo(new[] { "Review" }));
+            Assert.That(personal.Select(i => i.Content), Is.EqualTo(new[] { "Review" }));
+        });
+    }
+
     [Test, Category("FeedTranslationAudit")]
     public async Task ReviewKeepsItsOwnBookWhenAPostHasTheSameId()
     {
