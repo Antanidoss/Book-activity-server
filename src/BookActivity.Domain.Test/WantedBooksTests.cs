@@ -96,6 +96,7 @@ public class WantedBooksTests : BaseTest
     }
 
     [Test]
+    [Category("FreshDatabase")]
     public async Task LibraryMigrationKeepsLargeCollectionsPrivateAndSkipsStartedBooks()
     {
         await WithServicesAsync(async (services, db) =>

@@ -269,18 +269,27 @@ public partial class SessionTests : BaseTest
             Assert.That(body.GetProperty("errorCode").GetInt32(), Is.EqualTo(4004));
         });
     }
-    [TestCase("?day=9999-12-31", HttpStatusCode.BadRequest)]
-    [TestCase("?day=not-a-date", HttpStatusCode.BadRequest)]
-    [TestCase("", HttpStatusCode.BadRequest)]
-    [TestCase("?day=0001-01-01", HttpStatusCode.OK)]
-    [TestCase("?day=9999-12-30", HttpStatusCode.OK)]
-    public async Task StatisticByDayValidatesDate(string query, HttpStatusCode expected)
+
+    [Test]
+    public async Task StatisticByDayValidatesDate()
     {
         await WithApi(async (client, _) =>
         {
-            var separator = query.Length == 0 ? "?" : "&";
-            var response = await client.GetAsync($"/activeBookStatistic/getActiveBooksStatisticByDay{query}{separator}userId={_currentUser.Id}");
-            Assert.That(response.StatusCode, Is.EqualTo(expected), await response.Content.ReadAsStringAsync());
+            using var assertions = Assert.EnterMultipleScope();
+            foreach (var (query, expected) in new[]
+            {
+                ("?day=9999-12-31", HttpStatusCode.BadRequest),
+                ("?day=not-a-date", HttpStatusCode.BadRequest),
+                ("", HttpStatusCode.BadRequest),
+                ("?day=0001-01-01", HttpStatusCode.OK),
+                ("?day=9999-12-30", HttpStatusCode.OK)
+            })
+            {
+                var separator = query.Length == 0 ? "?" : "&";
+                using var response = await client.GetAsync(
+                    $"/activeBookStatistic/getActiveBooksStatisticByDay{query}{separator}userId={_currentUser.Id}");
+                Assert.That(response.StatusCode, Is.EqualTo(expected), query + " " + await response.Content.ReadAsStringAsync());
+            }
         });
     }
 
@@ -475,11 +484,8 @@ public partial class SessionTests : BaseTest
         });
     }
 
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    [TestCase("oversized")]
-    public async Task InvalidBookNoteReturnsStableErrorCode(string value)
+    [Test]
+    public async Task InvalidBookNoteReturnsStableErrorCode()
     {
         await WithApi(async (client, services) =>
         {
@@ -490,16 +496,21 @@ public partial class SessionTests : BaseTest
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
             await Login(client);
-            var response = await client.PostAsJsonAsync("/bookNote/add", new
+
+            using var assertions = Assert.EnterMultipleScope();
+            foreach (var value in new[] { null, "", "   ", "oversized" })
             {
-                activeBookId = active.Id,
-                note = value == "oversized" ? new string('x', 3001) : value,
-                isQuote = true
-            });
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-            var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-            Assert.That(body.GetProperty("errorCode").GetInt32(), Is.EqualTo(4002));
-            Assert.That(await db.BookNotes.CountAsync(), Is.Zero);
+                using var response = await client.PostAsJsonAsync("/bookNote/add", new
+                {
+                    activeBookId = active.Id,
+                    note = value == "oversized" ? new string('x', 3001) : value,
+                    isQuote = true
+                });
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+                var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                Assert.That(body.GetProperty("errorCode").GetInt32(), Is.EqualTo(4002), value);
+                Assert.That(await db.BookNotes.CountAsync(), Is.Zero);
+            }
         });
     }
 
@@ -625,18 +636,20 @@ public partial class SessionTests : BaseTest
         });
     }
 
-    [TestCase("{ notifications { items { id } } }")]
-    [TestCase("{ activeBooks { items { id } } }")]
-    [TestCase("{ bookNotes { items { id } } }")]
-    public async Task PrivateGraphqlQueriesReportExpiredSession(string query)
+    [Test]
+    public async Task PrivateGraphqlQueriesReportExpiredSession()
     {
         await WithApi(async (client, services) =>
         {
-            var response = await client.PostAsJsonAsync("/graphql", new
+            using var assertions = Assert.EnterMultipleScope();
+            foreach (var field in new[] { "notifications", "activeBooks", "bookNotes" })
             {
-                query
-            });
-            Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("UNAUTHENTICATED"));
+                using var response = await client.PostAsJsonAsync("/graphql", new
+                {
+                    query = $"{{ {field} {{ items {{ id }} }} }}"
+                });
+                Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("UNAUTHENTICATED"), field);
+            }
         });
     }
 

@@ -17,6 +17,7 @@ using Moq;
 
 namespace BookActivity.Domain.Test;
 
+[Category("FreshDatabase")]
 public class ReliabilityTests : BaseTest
 {
     private Mock<INotificationsHub> _hub;

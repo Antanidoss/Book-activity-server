@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace BookActivity.Domain.Test;
 
+[NonParallelizable]
 public class MonitoringTests
 {
     [TestCase(true)]

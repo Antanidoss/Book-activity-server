@@ -84,6 +84,7 @@ public class NicknameTests : BaseTest
     }
 
     [Test]
+    [Category("FreshDatabase")]
     public async Task MigrationPreservesOldNamesAndGeneratesUniqueNicknames()
     {
         await WithServicesAsync(async (services, database) =>
