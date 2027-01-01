@@ -132,9 +132,10 @@ public sealed class TelegramBot(IHttpClientFactory clients, IConfiguration confi
     private async Task<bool> SendAsync(object chat, string text, string target, bool welcome, CancellationToken ct)
     {
         var app = $"https://t.me/{bot}?startapp=";
+        var label = chat is string ? "Открыть книгу" : "Открыть приложение";
         var buttons = new List<object[]>
         {
-            new[] { new { text = "Открыть приложение", url = app + target } }
+            new[] { new { text = label, url = app + target } }
         };
         if (welcome && channel != null)
         {
