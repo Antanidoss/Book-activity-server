@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 namespace BookActivity.Domain.Commands.AppUserCommands;
 
 public sealed record TelegramLogin(string InitData, Guid? LinkUserId = null, DateTimeOffset? SignedInAt = null,
-    Guid? ExpectedUserId = null)
+    Guid? ExpectedUserId = null, bool CreateAccount = false)
     : IRequest<TelegramLoginResult>;
 public sealed record TelegramLoginResult(bool Linked, ApiErrorCode? Error = null,
     string Telegram = null, string BrowserRequest = null);
@@ -30,7 +30,7 @@ internal sealed class TelegramAccountHandler(IDbContext db, UserManager<AppUser>
     IRequestHandler<GetTelegramSettings, TelegramSettings>,
     IRequestHandler<SaveTelegramSettings, ApiErrorCode?>
 {
-    private const string Provider = "Telegram";
+    internal const string Provider = "Telegram";
 
     public async Task<TelegramLoginResult> Handle(TelegramLogin request, CancellationToken ct)
     {
@@ -54,7 +54,8 @@ internal sealed class TelegramAccountHandler(IDbContext db, UserManager<AppUser>
                 return new(false, ApiErrorCode.RecentLoginRequired);
             }
         }
-        else if (!await db.UserLogins.AnyAsync(l => l.LoginProvider == Provider && l.ProviderKey == key, ct))
+        else if (!request.CreateAccount &&
+            !await db.UserLogins.AnyAsync(l => l.LoginProvider == Provider && l.ProviderKey == key, ct))
         {
             // The same WebView can be reused after switching Telegram accounts.
             await signIn.SignOutAsync();
@@ -64,7 +65,7 @@ internal sealed class TelegramAccountHandler(IDbContext db, UserManager<AppUser>
         }
 
         var error = await sender.Send(new ExternalLogin(Provider, key, null, request.LinkUserId,
-            RememberMe: false, RejectAdmin: true), ct);
+            RememberMe: false, RejectAdmin: true, CreateTelegramAccount: request.CreateAccount), ct);
         return new(error == null, error);
     }
 
