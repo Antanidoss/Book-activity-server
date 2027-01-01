@@ -42,6 +42,32 @@ public sealed class TelegramController(ISender mediator, IConfiguration configur
         });
     }
 
+    [AllowAnonymous]
+    [HttpPost("register")]
+    [EnableRateLimiting(ApiConstants.AccountRateLimit)]
+    public async Task<IActionResult> Register([FromBody] TelegramRegistration input, CancellationToken ct)
+    {
+        if (!FromReaderApp())
+        {
+            return Forbid();
+        }
+
+        var pending = await HttpContext.AuthenticateAsync(IdentityConstants.ExternalScheme);
+        var key = pending.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (User.Identity?.IsAuthenticated == true || key == null || string.IsNullOrEmpty(input?.Nonce) ||
+            !pending.Properties.Items.TryGetValue(ExternalAuthentication.TelegramSignup, out var nonce) ||
+            input.Nonce != nonce)
+        {
+            return ResponseFor(ApiErrorCode.ExternalLoginFailed);
+        }
+
+        var command = new ExternalLogin(ExternalAuthentication.Telegram, key, null, null,
+            pending.Properties.Items.ContainsKey(ExternalAuthentication.Remember), CreateTelegramAccount: true);
+        var error = await mediator.Send(command, ct);
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        return ResponseFor(error);
+    }
+
     public sealed record BrowserInput(string Nonce, bool Confirm);
 
     [AllowAnonymous]

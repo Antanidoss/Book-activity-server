@@ -43,19 +43,13 @@ internal sealed class TelegramAccountHandler(IDbContext db, SignInManager<AppUse
         }
 
         var key = launch.Key;
-        if (request.LinkUserId.HasValue)
+        if (request.LinkUserId.HasValue && request.ExpectedUserId.HasValue &&
+            request.ExpectedUserId != request.LinkUserId)
         {
-            if (request.ExpectedUserId.HasValue && request.ExpectedUserId != request.LinkUserId)
-            {
-                return new(false, ApiErrorCode.ExternalLoginFailed);
-            }
-
-            if (!request.SignedInAt.HasValue || request.SignedInAt < now.AddMinutes(-5))
-            {
-                return new(false, ApiErrorCode.RecentLoginRequired);
-            }
+            return new(false, ApiErrorCode.ExternalLoginFailed);
         }
-        else if (!request.CreateAccount &&
+
+        if (!request.LinkUserId.HasValue && !request.CreateAccount &&
             !await db.UserLogins.AnyAsync(l => l.LoginProvider == Provider && l.ProviderKey == key, ct))
         {
             // The same WebView can be reused after switching Telegram accounts.
@@ -66,7 +60,8 @@ internal sealed class TelegramAccountHandler(IDbContext db, SignInManager<AppUse
         }
 
         var error = await sender.Send(new ExternalLogin(Provider, key, null, request.LinkUserId,
-            RememberMe: false, RejectAdmin: true, CreateTelegramAccount: request.CreateAccount), ct);
+            RememberMe: false, RejectAdmin: true, CreateTelegramAccount: request.CreateAccount,
+            MiniApp: true, SignedInAt: request.SignedInAt), ct);
         if (error == null && request.LinkUserId.HasValue)
         {
             await signIn.Context.SignInAsync(IdentityConstants.ApplicationScheme, signIn.Context.User,
