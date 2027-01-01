@@ -29,6 +29,10 @@ namespace BookActivity.Infrastructure.Data.EF
             get; set;
         }
 
+        public DbSet<Story> Stories => Set<Story>();
+
+        public DbSet<StoryRead> StoryReads => Set<StoryRead>();
+
         public DbSet<TelegramPreferences> TelegramPreferences => Set<TelegramPreferences>();
         public DbSet<BookAnalysis> BookAnalyses => Set<BookAnalysis>();
         public DbSet<BookTag> BookTags => Set<BookTag>();
@@ -280,6 +284,17 @@ namespace BookActivity.Infrastructure.Data.EF
             ) ranked WHERE ordinal <= {maxThreshold}
             """).ToListAsync(ct);
 
+        public Task<int> RecordStoryReadAsync(Guid storyId, Guid userId, StoryProgress progress, DateTime now,
+            CancellationToken ct) =>
+            Database.ExecuteSqlAsync($"""
+                INSERT INTO story_reads ("StoryId", "UserId", "Progress")
+                SELECT "Id", {userId}, {(int)progress} FROM stories
+                WHERE "Id" = {storyId} AND "StartsAt" <= {now}
+                    AND ({progress != StoryProgress.Clicked} OR "Target" <> 0)
+                ON CONFLICT ("StoryId", "UserId") DO UPDATE
+                SET "Progress" = GREATEST(story_reads."Progress", EXCLUDED."Progress")
+                """, ct);
+
         public Task<int> DeleteLoginAsync(Guid userId, string provider, string key, CancellationToken ct) =>
             provider == "Telegram"
                 ? Database.ExecuteSqlAsync(
@@ -374,6 +389,16 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<DnaUsage>().HasKey(u => u.Day);
 
             builder.Entity<EmailChallenge>().HasIndex(x => x.SentAt);
+
+            var stories = builder.Entity<Story>();
+            stories.Property(s => s.Title).HasMaxLength(Story.MaxTitleLength).IsRequired();
+            stories.Property(s => s.SlidesJson).IsRequired();
+            stories.HasIndex(s => s.StartsAt);
+
+            var reads = builder.Entity<StoryRead>();
+            reads.HasKey(r => new { r.StoryId, r.UserId });
+            reads.HasOne<Story>().WithMany().HasForeignKey(r => r.StoryId);
+            reads.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId);
 
             var requests = builder.Entity<BookRequest>();
             requests.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);

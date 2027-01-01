@@ -1449,6 +1449,64 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.ToTable("reading_sessions");
                 });
 
+            modelBuilder.Entity("BookActivity.Domain.Models.Story", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SlideCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SlidesJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Target")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Theme")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(22)
+                        .HasColumnType("character varying(22)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartsAt");
+
+                    b.ToTable("stories");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.StoryRead", b =>
+                {
+                    b.Property<Guid>("StoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Progress")
+                        .HasColumnType("integer");
+
+                    b.HasKey("StoryId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("story_reads");
+                });
+
             modelBuilder.Entity("BookActivity.Domain.Models.Subscription", b =>
                 {
                     b.Property<Guid>("SubscribedUserId")
@@ -2079,6 +2137,21 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.HasOne("BookActivity.Domain.Models.ActiveBook", null)
                         .WithMany()
                         .HasForeignKey("ActiveBookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.StoryRead", b =>
+                {
+                    b.HasOne("BookActivity.Domain.Models.Story", null)
+                        .WithMany()
+                        .HasForeignKey("StoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BookActivity.Domain.Models.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
