@@ -213,7 +213,7 @@ namespace BookActivity.Domain.Interfaces
         void InvalidateAfterCommit(CatalogPart part, Guid userId);
 
         Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default);
-        Task<int> DeleteTelegramLoginAsync(Guid userId, string key, CancellationToken ct);
+        Task<int> DeleteLoginAsync(Guid userId, string provider, string key, CancellationToken ct);
         Task<IDbContextTransaction> BeginReadSnapshotAsync(CancellationToken cancellationToken);
         Task SaveCommandChangesAsync(CancellationToken cancellationToken = default);
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

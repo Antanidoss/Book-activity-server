@@ -18,7 +18,7 @@ namespace BookActivity.Api.Controllers;
 [RequestSizeLimit(32 * 1024)]
 public sealed class TelegramController(ISender mediator, IConfiguration configuration) : ControllerBase
 {
-    public sealed record Launch(string InitData);
+    public sealed record Launch(string InitData, Guid? UserId = null);
     public sealed record Preferences(bool? Notifications, bool? Reminders, bool? Weekly);
 
     [AllowAnonymous]
@@ -34,7 +34,30 @@ public sealed class TelegramController(ISender mediator, IConfiguration configur
         var result = await mediator.Send(new TelegramLogin(input?.InitData), ct);
         return result.Error.HasValue ? ResponseFor(result.Error) : Ok(new
         {
-            result.Linked
+            result.Linked,
+            result.Telegram,
+            result.BrowserRequest
+        });
+    }
+
+    public sealed record BrowserInput(string Nonce, bool Confirm);
+
+    [AllowAnonymous]
+    [HttpPost("browser")]
+    [EnableRateLimiting(ApiConstants.AccountRateLimit)]
+    public async Task<IActionResult> Browser([FromBody] BrowserInput input, CancellationToken ct)
+    {
+        if (!FromReaderApp())
+        {
+            return Forbid();
+        }
+
+        var result = await mediator.Send(new ConfirmTelegramBrowser(input?.Nonce, input?.Confirm == true), ct);
+        return result.Error.HasValue || input.Confirm ? ResponseFor(result.Error) : Ok(new
+        {
+            result.UserName,
+            result.Telegram,
+            result.Start
         });
     }
 
@@ -48,7 +71,8 @@ public sealed class TelegramController(ISender mediator, IConfiguration configur
         }
 
         var session = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
-        var result = await mediator.Send(new TelegramLogin(input?.InitData, UserId(), session.Properties?.IssuedUtc), ct);
+        var result = await mediator.Send(new TelegramLogin(input?.InitData, UserId(),
+            session.Properties?.IssuedUtc, input?.UserId), ct);
         return ResponseFor(result.Error);
     }
 
@@ -69,7 +93,7 @@ public sealed class TelegramController(ISender mediator, IConfiguration configur
 
     [HttpPost("unlink")]
     public async Task<IActionResult> Unlink(CancellationToken ct) =>
-        ResponseFor(await mediator.Send(new UnlinkTelegram(UserId()), ct));
+        ResponseFor(await mediator.Send(new UnlinkLogin(UserId(), "Telegram"), ct));
 
     private bool FromReaderApp() => string.Equals(Request.Headers.Origin, TrustedOriginMiddleware.GetOrigin(configuration),
         StringComparison.OrdinalIgnoreCase);

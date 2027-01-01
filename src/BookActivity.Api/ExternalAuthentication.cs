@@ -14,6 +14,8 @@ namespace BookActivity.Api;
 
 internal static class ExternalAuthentication
 {
+    internal const string TelegramRequest = "telegramRequest";
+    private const string TelegramPage = "/telegram";
     internal const string PendingYandex = "pendingYandex";
     internal const string LinkUserId = "linkUserId";
     internal const string Remember = "remember";
@@ -21,6 +23,11 @@ internal static class ExternalAuthentication
 
     private static string Destination(string client, AuthenticationProperties properties, ApiErrorCode? error)
     {
+        if (properties?.Items.ContainsKey(TelegramRequest) == true)
+        {
+            return QueryHelpers.AddQueryString(client + TelegramPage, "errorCode", ((int)error.Value).ToString());
+        }
+
         var link = properties?.Items.ContainsKey(LinkUserId) == true;
         var url = client + (link ? "/settings" : "/login");
         url = error.HasValue
@@ -124,6 +131,19 @@ internal static class ExternalAuthentication
     private static async Task Complete(TicketReceivedContext context, string client, bool rejectAdmin)
     {
         var properties = context.Properties.Items;
+        if (properties.TryGetValue(TelegramRequest, out var request))
+        {
+            var result = await context.HttpContext.RequestServices.GetRequiredService<ISender>()
+                .Send(new TelegramBrowserLogin(context.Scheme.Name,
+                    context.Principal.FindFirstValue(ClaimTypes.NameIdentifier), request),
+                    context.HttpContext.RequestAborted);
+            context.Response.Redirect(result.Error.HasValue
+                ? Destination(client, context.Properties, result.Error)
+                : QueryHelpers.AddQueryString(client + TelegramPage, "confirm", result.Nonce));
+            context.HandleResponse();
+            return;
+        }
+
         properties.TryGetValue(LinkUserId, out var expected);
         var session = await context.HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
         var current = session.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);

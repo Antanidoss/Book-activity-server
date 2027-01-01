@@ -280,9 +280,14 @@ namespace BookActivity.Infrastructure.Data.EF
             ) ranked WHERE ordinal <= {maxThreshold}
             """).ToListAsync(ct);
 
-        public Task<int> DeleteTelegramLoginAsync(Guid userId, string key, CancellationToken ct) =>
-            Database.ExecuteSqlAsync(
-                $"DELETE FROM public.telegram_logins WHERE \"UserId\" = {userId} AND \"ProviderKey\" = {key}", ct);
+        public Task<int> DeleteLoginAsync(Guid userId, string provider, string key, CancellationToken ct) =>
+            provider == "Telegram"
+                ? Database.ExecuteSqlAsync(
+                    $"DELETE FROM public.telegram_logins WHERE \"UserId\" = {userId} AND \"ProviderKey\" = {key}", ct)
+                : Database.ExecuteSqlAsync($"""
+                    DELETE FROM public.oauth_logins WHERE "UserId" = {userId}
+                    AND "LoginProvider" = {provider} AND "ProviderKey" = {key}
+                    """, ct);
 
         public Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default) =>
             DatabaseLock.AcquireAsync(this, resource, cancellationToken);

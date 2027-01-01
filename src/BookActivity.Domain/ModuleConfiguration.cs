@@ -81,10 +81,12 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<ReadingTimer, TimerResult>, ReadingTimerHandler>();
             services.AddScoped<IRequestHandler<RecordReaderActivity, TimerResult>, ReadingTimerHandler>();
             services.AddScoped<EmailCodes>();
+            services.AddScoped<IRequestHandler<TelegramBrowserLogin, TelegramBrowserResult>, TelegramBrowserHandler>();
+            services.AddScoped<IRequestHandler<ConfirmTelegramBrowser, TelegramBrowserResult>, TelegramBrowserHandler>();
             services.AddScoped<IRequestHandler<TelegramLogin, TelegramLoginResult>, TelegramAccountHandler>();
             services.AddScoped<IRequestHandler<GetTelegramSettings, TelegramSettings>, TelegramAccountHandler>();
             services.AddScoped<IRequestHandler<SaveTelegramSettings, ApiErrorCode?>, TelegramAccountHandler>();
-            services.AddScoped<IRequestHandler<UnlinkTelegram, ApiErrorCode?>, TelegramAccountHandler>();
+            services.AddScoped<IRequestHandler<UnlinkLogin, ApiErrorCode?>, UnlinkLoginHandler>();
             services.AddScoped<IRequestHandler<RequestEmailCode, ValidationResult>, EmailCommandHandler>();
             services.AddScoped<IRequestHandler<ConfirmEmailChange, ValidationResult>, EmailCommandHandler>();
             RegisterValidation<RequestEmailCode, RequestEmailCodeValidator>(services);
