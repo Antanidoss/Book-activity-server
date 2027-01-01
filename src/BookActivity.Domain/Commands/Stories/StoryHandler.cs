@@ -26,7 +26,7 @@ internal sealed class StoryHandler(IDbContext db, TimeProvider clock) :
         return db.Stories.Where(s => s.StartsAt <= now && (request.Archive || s.EndsAt > now))
             .OrderByDescending(s => s.StartsAt).ThenBy(s => s.Id)
             .Select(s => new StorySummary(s.Id, s.Title, s.Theme, s.StartsAt.Value, s.EndsAt.Value,
-                db.StoryReads.Any(r => r.StoryId == s.Id && r.UserId == request.UserId &&
+                request.UserId.HasValue && db.StoryReads.Any(r => r.StoryId == s.Id && r.UserId == request.UserId &&
                     r.Progress >= StoryProgress.Completed)))
             .ToArrayAsync(ct);
     }
@@ -43,8 +43,8 @@ internal sealed class StoryHandler(IDbContext db, TimeProvider clock) :
     public async Task<StoryDetails> Handle(GetStory request, CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        var story = await db.Stories.AsNoTracking().SingleOrDefaultAsync(
-            s => s.Id == request.Id && (request.Admin || s.StartsAt <= now), ct);
+        var story = await db.Stories.AsNoTracking().SingleOrDefaultAsync(s => s.Id == request.Id &&
+            (request.Admin || (s.StartsAt <= now && (request.IncludeExpired || s.EndsAt > now))), ct);
 
         return story == null ? null : new StoryDetails(story.Id, story.Title, story.Theme, story.Target,
             story.StartsAt, story.EndsAt, JsonSerializer.Deserialize<StorySlide[]>(story.SlidesJson),

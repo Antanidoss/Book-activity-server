@@ -10,12 +10,15 @@ namespace BookActivity.Api.Controllers;
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/stories")]
-public sealed class StoriesController(ISender sender, CurrentUser user) : ControllerBase
+public sealed class StoriesController(ISender sender) : ControllerBase
 {
     private const string AdminRoute = "~/api/admin/stories";
     private const string AdminItemRoute = AdminRoute + "/{id:guid}";
 
+    private Guid? ViewerId => (HttpContext.Items["User"] as CurrentUser)?.Id;
+
     [HttpGet]
+    [AllowAnonymous]
     public async Task<IActionResult> List([FromQuery] bool archive, CancellationToken ct)
     {
         if (!ModelState.IsValid)
@@ -23,15 +26,22 @@ public sealed class StoriesController(ISender sender, CurrentUser user) : Contro
             return InvalidStory();
         }
 
-        return Ok(await sender.Send(new GetStories(user.Id, archive), ct));
+        if (archive && ViewerId == null)
+        {
+            return Unauthorized();
+        }
+
+        return Ok(await sender.Send(new GetStories(ViewerId, archive), ct));
     }
 
     [HttpGet("{id:guid}")]
+    [AllowAnonymous]
     public Task<IActionResult> Details(Guid id, CancellationToken ct) => Get(id, false, ct);
 
     [HttpPost("{id:guid}/events")]
     [RequestSizeLimit(1024)]
-    public async Task<IActionResult> Record(Guid id, [FromBody] StoryEventInput input, CancellationToken ct)
+    public async Task<IActionResult> Record(Guid id, [FromBody] StoryEventInput input, [FromServices] CurrentUser user,
+        CancellationToken ct)
     {
         if (input == null || !ModelState.IsValid)
         {
@@ -85,7 +95,7 @@ public sealed class StoriesController(ISender sender, CurrentUser user) : Contro
 
     private async Task<IActionResult> Get(Guid id, bool admin, CancellationToken ct)
     {
-        var story = await sender.Send(new GetStory(id, admin), ct);
+        var story = await sender.Send(new GetStory(id, admin, ViewerId.HasValue), ct);
 
         return story == null ? MissingStory() : Ok(story);
     }

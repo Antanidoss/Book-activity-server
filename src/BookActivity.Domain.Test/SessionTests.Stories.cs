@@ -62,8 +62,11 @@ public partial class SessionTests
                 slides = new[] { new { title = (string)null, text = "" } },
                 version = 0
             };
-            Assert.That((await reader.GetAsync(Stories)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-            Assert.That((await reader.GetAsync(detail)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            using var guest = new HttpClient { BaseAddress = reader.BaseAddress };
+            guest.DefaultRequestHeaders.Add("Origin", "http://localhost:3000");
+            Assert.That(await guest.GetFromJsonAsync<JsonElement[]>(Stories), Is.Empty);
+            Assert.That((await guest.GetAsync(AdminStories)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That((await guest.PutAsJsonAsync(path, draft)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             await Login(reader);
             Assert.That((await reader.GetAsync(AdminStories)).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
             Assert.That((await reader.GetAsync(path)).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
@@ -79,6 +82,7 @@ public partial class SessionTests
             }
 
             await Save(id, draft, 1);
+            await AssertStoryError(await guest.GetAsync(detail), HttpStatusCode.NotFound, 4302);
             var saved = await admin.GetFromJsonAsync<JsonElement>(path);
             Assert.That(saved.GetProperty("version").GetInt32(), Is.EqualTo(1));
             Assert.That(saved.GetProperty("slides")[0].GetProperty("title").GetString(), Is.EqualTo(""));
@@ -118,6 +122,19 @@ public partial class SessionTests
                 version = 0
             }, 1);
             await Save(Guid.NewGuid(), draft, 1);
+            var visible = (await guest.GetFromJsonAsync<JsonElement[]>(Stories)).Single();
+            Assert.That(visible.GetProperty("id").GetGuid(), Is.EqualTo(id));
+            Assert.That(visible.GetProperty("seen").GetBoolean(), Is.False);
+            var published = await guest.GetFromJsonAsync<JsonElement>(detail);
+            Assert.That(published.GetProperty("slides")[0].GetProperty("text").GetString(), Is.EqualTo("Body"));
+            Assert.That(published.TryGetProperty("version", out _), Is.False);
+            await AssertStoryError(await guest.GetAsync($"{Stories}/{expired}"), HttpStatusCode.NotFound, 4302);
+            await AssertStoryError(await guest.GetAsync($"{Stories}/{future}"), HttpStatusCode.NotFound, 4302);
+            Assert.That((await guest.GetAsync($"{Stories}?archive=true")).StatusCode,
+                Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That((await guest.PostAsJsonAsync($"{detail}/events", view)).StatusCode,
+                Is.EqualTo(HttpStatusCode.Unauthorized));
+
             var list = await reader.GetFromJsonAsync<JsonElement[]>(Stories);
             Assert.That(list.Single().GetProperty("id").GetGuid(), Is.EqualTo(id));
             Assert.That(list.Single().TryGetProperty("slides", out _), Is.False);
@@ -142,6 +159,8 @@ public partial class SessionTests
             {
                 version = 2
             }, 3);
+            await AssertStoryError(await guest.GetAsync(detail), HttpStatusCode.NotFound, 4302);
+            Assert.That(await guest.GetFromJsonAsync<JsonElement[]>(Stories), Is.Empty);
             await AssertStoryError(await reader.GetAsync(detail), HttpStatusCode.NotFound, 4302);
             Assert.That(await reader.GetFromJsonAsync<JsonElement[]>(Stories), Is.Empty);
             var dashboard = await admin.GetFromJsonAsync<JsonElement[]>(AdminStories);
