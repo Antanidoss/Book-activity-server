@@ -102,7 +102,11 @@ internal sealed class EmailCommandHandler(IDbContext db, UserManager<AppUser> us
 
         await transaction.CommitAsync(ct);
         await signIn.SignOutAsync();
-        await mail.NotifyChangedAsync(previous, CancellationToken.None);
+        if (!string.IsNullOrEmpty(previous))
+        {
+            await mail.NotifyChangedAsync(previous, CancellationToken.None);
+        }
+
         return new ValidationResult();
     }
 }

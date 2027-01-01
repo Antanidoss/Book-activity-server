@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
+using BookActivity.Initialization;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 
@@ -194,6 +195,8 @@ public sealed class TelegramWorker(IDbContext db, TelegramBot bot, JobStorage st
         }
     }
 
+    private readonly record struct Publication(DateOnly Date, Guid BookId, Guid[] Genres);
+
     [AutomaticRetry(Attempts = 0)]
     public async Task ChannelAsync(CancellationToken ct)
     {
@@ -204,39 +207,109 @@ public sealed class TelegramWorker(IDbContext db, TelegramBot bot, JobStorage st
 
         const string key = "telegram-book-of-day";
         const string published = "published";
+        const string historyKey = "history";
         using var connection = storage.GetConnection();
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var date = today.ToString("O", CultureInfo.InvariantCulture);
-        if (connection.GetAllEntriesFromHash(key)?.GetValueOrDefault(published) == date)
+        var state = connection.GetAllEntriesFromHash(key);
+        if (state?.GetValueOrDefault(published) == date)
         {
             return;
         }
 
-        var count = await db.Books.CountAsync(ct);
-        if (count == 0)
-        {
-            return;
-        }
+        var history = JsonSerializer.Deserialize<List<Publication>>(state?.GetValueOrDefault(historyKey) ?? "[]");
+        history.RemoveAll(p => p.Date < today.AddDays(-30));
+        var recentBooks = history.Select(p => p.BookId).ToArray();
+        var recentGenres = history.Where(p => p.Date >= today.AddDays(-3))
+            .SelectMany(p => p.Genres).Distinct().ToArray();
 
-        var book = await db.Books.OrderBy(b => b.Id).Skip(today.DayNumber % count)
+        var ratings = db.BookOpinions.GroupBy(o => o.BookId)
+            .Select(g => new { BookId = g.Key, Average = g.Average(o => o.Grade) });
+        var readers = db.ActiveBooks.GroupBy(a => a.BookId)
+            .Select(g => new { BookId = g.Key, Count = g.Select(a => a.UserId).Distinct().Count() });
+        var book = await db.Books
+            .LeftJoin(ratings, b => b.Id, r => r.BookId, (b, r) => new { Book = b, Rating = (float?)r.Average })
+            .LeftJoin(readers, b => b.Book.Id, r => r.BookId,
+                (b, r) => new { b.Book, b.Rating, Readers = (int?)r.Count ?? 0 })
+            // Unpublished books come first (-1), followed by the least recently published.
+            .OrderBy(b => Array.IndexOf(recentBooks, b.Book.Id))
+            .ThenByDescending(b => b.Rating ?? -1)
+            .ThenByDescending(b => b.Readers)
+            .ThenByDescending(b => b.Book.Description.Trim().Length >= 80)
+            .ThenByDescending(b => b.Book.BookCategories.Any() &&
+                !b.Book.BookCategories.Any(c => recentGenres.Contains(c.CategoryId)))
+            .ThenBy(b => b.Book.Title)
+            .ThenBy(b => b.Book.Id)
             .Select(b => new
             {
-                b.Id,
-                b.Title,
-                Authors = b.BookAuthors.OrderBy(a => a.AuthorId)
-                    .Select(a => a.Author.FirstName + " " + a.Author.Surname).Take(3).ToArray()
+                b.Book.Id,
+                b.Book.Title,
+                b.Book.Description,
+                b.Rating,
+                Authors = b.Book.BookAuthors.OrderBy(a => a.AuthorId)
+                    .Select(a => (a.Author.FirstName + " " + a.Author.Surname).Trim()).Take(3).ToArray(),
+                Genres = b.Book.BookCategories.OrderBy(c => c.Category.Title)
+                    .Select(c => new { c.CategoryId, c.Category.Title }).ToArray()
             }).FirstOrDefaultAsync(ct);
         if (book == null)
         {
             return;
         }
 
-        var text = $"Книга дня — «{book.Title}»\n{string.Join(", ", book.Authors)}";
+        var lines = new List<string> { "📚 Книга дня", "", $"«{book.Title}»" };
+        if (book.Authors.Length > 0)
+        {
+            lines.Add(string.Join(", ", book.Authors));
+        }
+
+        if (book.Genres.Length > 0)
+        {
+            lines.Add(string.Join(" · ", book.Genres.Take(3).Select(g => g.Title)));
+        }
+
+        if (book.Rating is float rating)
+        {
+            lines.Add($"⭐ {rating.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU"))} / 5");
+        }
+
+        var description = book.Description.Trim();
+        if (description.Length > 0 && !OpenLibraryCatalogImporter.IsMissingDescription(description))
+        {
+            lines.Add("");
+            lines.Add(Excerpt(description));
+        }
+
+        var text = string.Join('\n', lines);
         if (!await bot.PublishAsync(text, book.Id, ct))
         {
             throw new InvalidOperationException("Telegram channel delivery failed.");
         }
 
-        connection.SetRangeInHash(key, new Dictionary<string, string> { [published] = date });
+        history.RemoveAll(p => p.BookId == book.Id);
+        history.Add(new Publication(today, book.Id, book.Genres.Select(g => g.CategoryId).ToArray()));
+        connection.SetRangeInHash(key, new Dictionary<string, string>
+        {
+            [published] = date,
+            [historyKey] = JsonSerializer.Serialize(history)
+        });
+    }
+
+    private static string Excerpt(string description)
+    {
+        const int limit = 360;
+        var text = string.Join(' ', description.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+        if (text.Length <= limit)
+        {
+            return text;
+        }
+
+        const int cut = limit - 1;
+        var end = text.LastIndexOf(' ', cut);
+        if (end < 0)
+        {
+            end = char.IsLowSurrogate(text[cut]) ? cut - 1 : cut;
+        }
+
+        return text[..end] + "…";
     }
 }

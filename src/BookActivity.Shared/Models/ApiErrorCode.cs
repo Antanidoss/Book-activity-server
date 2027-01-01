@@ -36,5 +36,8 @@ public enum ApiErrorCode
     RequestedBookMissing = 4022,
     InvalidRequestedBook = 4023,
     RequestedTitleAlreadyExists = 4024,
-    InvalidCatalogRatingRange = 4030
+    InvalidCatalogRatingRange = 4030,
+    InvalidStory = 4301,
+    StoryNotFound = 4302,
+    StoryConflict = 4303
 }

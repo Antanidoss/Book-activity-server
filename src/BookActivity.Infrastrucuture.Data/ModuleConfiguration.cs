@@ -75,6 +75,7 @@ namespace BookActivity.Infrastructure.Data
                 options.Name = PasswordRecoveryTokenProvider.ProviderName;
                 options.TokenLifespan = TimeSpan.FromMinutes(30);
             });
+            services.AddScoped<IUserValidator<AppUser>, ReaderIdentityValidator>();
             services.AddIdentity<AppUser, AppRole>(option =>
             {
                 option.User.RequireUniqueEmail = true;

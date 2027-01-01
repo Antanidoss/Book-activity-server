@@ -5,7 +5,7 @@ GRANT SELECT ON public."__EFMigrationsHistory", public.achievement_activity,
 GRANT SELECT, INSERT ON public.data_protection_keys, public.goal_completions, public.roles, public.user_roles,
     public.user_logins, public.book_tags TO book_activity_api;
 GRANT SELECT, INSERT, UPDATE ON public.users, public.book_analyses,
-    public.book_impressions, public.dna_usage TO book_activity_api;
+    public.book_impressions, public.dna_usage, public.stories, public.story_reads TO book_activity_api;
 GRANT SELECT, INSERT, DELETE ON public.personal_book_covers TO book_activity_api;
 GRANT SELECT, DELETE ON public.telegram_logins, public.oauth_logins TO book_activity_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON

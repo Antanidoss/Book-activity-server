@@ -28,7 +28,7 @@ internal sealed class GuestFeedHandler(IDbContext db) : IRequestHandler<GetGuest
                 p.TimeOfCreation, null, null, false, false, null))
             .ToListAsync(ct);
 
-        var reviews = await db.BookOpinions.AsNoTracking()
+        var reviews = await FeedPresentation.Reviews(db).AsNoTracking()
             .Where(p => !request.Before.HasValue || p.TimeOfCreation < request.Before ||
                 (p.TimeOfCreation == request.Before &&
                     (p.Id.CompareTo(request.AfterId.Value) > 0 || (p.Id == request.AfterId && reviewTie))))

@@ -103,6 +103,10 @@ public class StartupDatabaseTests
                 INSERT INTO book_tags ("Key", "Name") VALUES ('test', 'Test');
                 SELECT "Name" FROM book_tags LIMIT 0;
                 SELECT "ActiveBookId", "StyleRatings" FROM book_impressions LIMIT 0;
+                INSERT INTO stories SELECT * FROM stories WHERE false;
+                UPDATE stories SET "Version" = 1 WHERE false;
+                INSERT INTO story_reads SELECT * FROM story_reads WHERE false;
+                UPDATE story_reads SET "Progress" = 1 WHERE false;
                 SELECT "UserId" FROM telegram_preferences LIMIT 0;
                 UPDATE telegram_preferences SET "Weekly" = false WHERE false;
                 DELETE FROM telegram_preferences WHERE false;
@@ -122,6 +126,8 @@ public class StartupDatabaseTests
                 "DELETE FROM public.data_protection_keys WHERE false", "DELETE FROM public.users WHERE false",
                 "DELETE FROM public.user_logins WHERE false",
                 "DELETE FROM public.book_tags WHERE false",
+                "DELETE FROM public.stories WHERE false",
+                "DELETE FROM public.story_reads WHERE false",
                 "DELETE FROM public.goal_completions WHERE false",
                 "UPDATE public.goal_completions SET \"Target\" = 1 WHERE false",
                 "UPDATE public.user_logins SET \"UserId\" = \"UserId\" WHERE false"
