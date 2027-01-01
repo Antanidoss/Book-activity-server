@@ -27,7 +27,11 @@ public partial class SessionTests
 
         var client = new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = reader.BaseAddress };
         client.DefaultRequestHeaders.Add("Origin", "http://localhost:3000");
-        var response = await client.PostAsJsonAsync("/user/authentication", new { email = admin.Email, password });
+        var response = await client.PostAsJsonAsync("/user/authentication", new
+        {
+            email = admin.Email,
+            password
+        });
         client.DefaultRequestHeaders.Add("Cookie", response.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
 
         return client;
@@ -80,7 +84,10 @@ public partial class SessionTests
             Assert.That(saved.GetProperty("slides")[0].GetProperty("title").GetString(), Is.EqualTo(""));
             Assert.That(saved.GetProperty("startsAt").ValueKind, Is.EqualTo(JsonValueKind.Null));
             await AssertStoryError(await reader.GetAsync(detail), HttpStatusCode.NotFound, 4302);
-            var view = new { @event = "view" };
+            var view = new
+            {
+                @event = "view"
+            };
             await AssertStoryError(await reader.PostAsJsonAsync($"{detail}/events", view),
                 HttpStatusCode.NotFound, 4302);
 
@@ -99,8 +106,17 @@ public partial class SessionTests
             await AssertStoryError(await admin.PutAsJsonAsync(path, draft), HttpStatusCode.Conflict, 4303);
             var expired = Guid.NewGuid();
             var future = Guid.NewGuid();
-            await Save(expired, active with { startsAt = now.AddDays(-2), endsAt = now.AddDays(-1), version = 0 }, 1);
-            await Save(future, active with { startsAt = now.AddHours(1), version = 0 }, 1);
+            await Save(expired, active with
+            {
+                startsAt = now.AddDays(-2),
+                endsAt = now.AddDays(-1),
+                version = 0
+            }, 1);
+            await Save(future, active with
+            {
+                startsAt = now.AddHours(1),
+                version = 0
+            }, 1);
             await Save(Guid.NewGuid(), draft, 1);
             var list = await reader.GetFromJsonAsync<JsonElement[]>(Stories);
             Assert.That(list.Single().GetProperty("id").GetGuid(), Is.EqualTo(id));
@@ -113,13 +129,19 @@ public partial class SessionTests
             await AssertStoryError(await reader.GetAsync($"{Stories}/{future}"), HttpStatusCode.NotFound, 4302);
             await AssertStoryError(await reader.PostAsJsonAsync($"{Stories}/{future}/events", view),
                 HttpStatusCode.NotFound, 4302);
-            var click = new { @event = "click" };
+            var click = new
+            {
+                @event = "click"
+            };
             await AssertStoryError(await reader.PostAsJsonAsync($"{detail}/events", click),
                 HttpStatusCode.BadRequest, 4301);
             Assert.That((await reader.PostAsJsonAsync($"{Stories}/{expired}/events", view)).StatusCode,
                 Is.EqualTo(HttpStatusCode.NoContent));
 
-            await Save(id, draft with { version = 2 }, 3);
+            await Save(id, draft with
+            {
+                version = 2
+            }, 3);
             await AssertStoryError(await reader.GetAsync(detail), HttpStatusCode.NotFound, 4302);
             Assert.That(await reader.GetFromJsonAsync<JsonElement[]>(Stories), Is.Empty);
             var dashboard = await admin.GetFromJsonAsync<JsonElement[]>(AdminStories);
@@ -156,7 +178,10 @@ public partial class SessionTests
             async Task<bool> Seen(HttpClient client) =>
                 (await client.GetFromJsonAsync<JsonElement[]>(Stories)).Single().GetProperty("seen").GetBoolean();
 
-            Task<HttpResponseMessage> Track(string name) => reader.PostAsJsonAsync(events, new { @event = name });
+            Task<HttpResponseMessage> Track(string name) => reader.PostAsJsonAsync(events, new
+            {
+                @event = name
+            });
             await AssertStoryError(await Track("share"), HttpStatusCode.BadRequest, 4301);
             (await Track("view")).EnsureSuccessStatusCode();
             Assert.That(await Seen(reader), Is.False);
@@ -166,7 +191,10 @@ public partial class SessionTests
             await Login(reader);
             Assert.That(await Seen(reader), Is.True);
             Assert.That(await Seen(admin), Is.False);
-            (await admin.PostAsJsonAsync(events, new { @event = "complete" })).EnsureSuccessStatusCode();
+            (await admin.PostAsJsonAsync(events, new
+            {
+                @event = "complete"
+            })).EnsureSuccessStatusCode();
             (await Track("complete")).EnsureSuccessStatusCode();
             var summary = (await admin.GetFromJsonAsync<JsonElement[]>(AdminStories)).Single();
             Assert.That(summary.GetProperty("views").GetInt32(), Is.EqualTo(2));
@@ -184,7 +212,12 @@ public partial class SessionTests
         {
             using var admin = await StoryAdmin(reader, services);
             var url = $"{AdminStories}/{Guid.NewGuid()}";
-            var slide = new { title = "Slide", text = "Body", image = (string)null };
+            var slide = new
+            {
+                title = "Slide",
+                text = "Body",
+                image = (string)null
+            };
             var now = DateTime.UtcNow;
             var story = new
             {
@@ -225,10 +258,18 @@ public partial class SessionTests
 
             var image = Image(350 * 1024);
             var oversized = Image(350 * 1024 + 1);
-            var draft = story with { startsAt = null, endsAt = null, slides = [slide with { image = oversized }] };
+            var draft = story with
+            {
+                startsAt = null,
+                endsAt = null,
+                slides = [slide with { image = oversized }]
+            };
             await AssertStoryError(await admin.PutAsJsonAsync(url, draft), HttpStatusCode.BadRequest, 4301);
             Assert.That(await admin.GetFromJsonAsync<JsonElement[]>(AdminStories), Is.Empty);
-            var valid = story with { slides = [slide with { image = image }] };
+            var valid = story with
+            {
+                slides = [slide with { image = image }]
+            };
             (await admin.PutAsJsonAsync(url, valid)).EnsureSuccessStatusCode();
             var saved = await admin.GetFromJsonAsync<JsonElement>(url);
             Assert.That(saved.GetProperty("slides")[0].GetProperty("image").GetString(), Is.EqualTo(image));

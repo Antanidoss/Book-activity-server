@@ -70,11 +70,17 @@ public sealed class StoriesController(ISender sender, CurrentUser user) : Contro
         var result = await sender.Send(new SaveStory(id, input), ct);
         if (result.IsValid)
         {
-            return Ok(new { version = input.Version + 1 });
+            return Ok(new
+            {
+                version = input.Version + 1
+            });
         }
 
         return result.Errors.Any(e => e.ErrorCode == nameof(ApiErrorCode.StoryConflict))
-            ? Conflict(new { errorCode = (int)ApiErrorCode.StoryConflict }) : InvalidStory();
+            ? Conflict(new
+            {
+                errorCode = (int)ApiErrorCode.StoryConflict
+            }) : InvalidStory();
     }
 
     private async Task<IActionResult> Get(Guid id, bool admin, CancellationToken ct)

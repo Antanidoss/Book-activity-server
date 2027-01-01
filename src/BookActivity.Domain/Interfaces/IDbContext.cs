@@ -16,9 +16,15 @@ namespace BookActivity.Domain.Interfaces
 {
     public interface IDbContext
     {
-        DbSet<Story> Stories { get; }
+        DbSet<Story> Stories
+        {
+            get;
+        }
 
-        DbSet<StoryRead> StoryReads { get; }
+        DbSet<StoryRead> StoryReads
+        {
+            get;
+        }
 
         Task<int> RecordStoryReadAsync(Guid storyId, Guid userId, StoryProgress progress, DateTime now,
             CancellationToken ct);

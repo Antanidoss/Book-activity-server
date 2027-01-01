@@ -9,7 +9,10 @@ public sealed class RecordStoryEvent(Guid id, Guid userId, string name) : Comman
 
     public Guid UserId { get; } = userId;
 
-    public StoryProgress? Progress { get; } = name switch
+    public StoryProgress? Progress
+    {
+        get;
+    } = name switch
     {
         "view" => StoryProgress.Viewed,
         "complete" => StoryProgress.Completed,
