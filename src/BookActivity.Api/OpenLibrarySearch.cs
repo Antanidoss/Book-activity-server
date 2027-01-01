@@ -9,7 +9,7 @@ using BookActivity.Initialization;
 
 namespace BookActivity.Api;
 
-internal sealed class OpenLibrarySearch(HttpClient http)
+internal sealed class OpenLibrarySearch(HttpClient http, TimeProvider clock)
 {
     internal const int PageSize = 100;
     private const string QueryUrl = "https://openlibrary.org/query.json?query=";
@@ -340,18 +340,28 @@ internal sealed class OpenLibrarySearch(HttpClient http)
         return names;
     }
 
+    internal DateTime UtcNow => clock.GetUtcNow().UtcDateTime;
+
+    internal async Task WaitUntilAsync(DateTime at, CancellationToken ct)
+    {
+        var delay = at - UtcNow;
+        while (delay > TimeSpan.Zero)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(Math.Ceiling(delay.TotalMilliseconds)), clock, ct);
+            delay = at - UtcNow;
+        }
+    }
+
     private async Task<T> GetAsync<T>(string url, CancellationToken ct) where T : class
     {
-        var delay = nextRequest - DateTime.UtcNow;
-        if (delay > TimeSpan.Zero)
-            await Task.Delay(delay, ct);
-        nextRequest = DateTime.UtcNow + RequestSpacing;
+        await WaitUntilAsync(nextRequest, ct);
+        nextRequest = UtcNow + RequestSpacing;
 
         using var response = await http.GetAsync(url, ct);
         if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable &&
             response.Headers.RetryAfter is { } retry)
         {
-            var retryAt = retry.Date?.UtcDateTime ?? DateTime.UtcNow + retry.Delta.GetValueOrDefault();
+            var retryAt = retry.Date?.UtcDateTime ?? UtcNow + retry.Delta.GetValueOrDefault();
             throw new OpenLibraryRetryException(retryAt, response.StatusCode);
         }
 
