@@ -159,6 +159,7 @@ public class ReaderPageCountTests : BaseTest
 
     [TestCase(.75, "page:2", 6)]
     [TestCase(.25, "page:6", 6)]
+    [Category("FreshDatabase")]
     public async Task MigrationPreservesLegacyPdfProgress(double fraction, string position, int expected)
     {
         await WithServicesAsync(async (_, context) =>

@@ -12,6 +12,7 @@ using Npgsql;
 
 namespace BookActivity.Domain.Test;
 
+[NonParallelizable]
 public class StartupDatabaseTests
 {
     [Test]

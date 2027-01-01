@@ -34,6 +34,7 @@ public class BookOpinionValidationTests
         }));
     }
 
+    [TestCase(float.NaN, false)]
     [TestCase(float.NegativeInfinity, false)]
     [TestCase(float.PositiveInfinity, false)]
     [TestCase(-0.1f, false)]

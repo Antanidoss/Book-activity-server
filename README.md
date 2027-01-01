@@ -90,7 +90,7 @@ Post image validation and lossless compression use `pngcheck`, libjpeg-turbo (`d
 
 Run `dotnet test BookActivity.sln` with an isolated PostgreSQL instance. The defaults are in `src/BookActivity.Common.Test/appsettings.json`. Override them with `ConnectionStrings__PostgresSQL` when needed. The test user needs `CREATEDB` and `CREATEROLE` to create and remove temporary databases and the test API login.
 
-Each integration test creates a uniquely named `BookActivityTest_<id>` PostgreSQL database and deletes it afterward. A forcibly interrupted run may leave databases behind; check their names and contents before deleting them.
+NUnit runs up to four fixtures concurrently. Each integration test gets a separate `BookActivityTest_<id>` database cloned from a template migrated once per run. Tests delete their copies and the suite drops `BookActivityTemplate_<id>` at teardown. Migration and reliability tests (`FreshDatabase`) apply migrations from scratch on the regular PostgreSQL instance. CI uses `ConnectionStrings__FastPostgres` for disposable clones on a second PostgreSQL instance backed by tmpfs with durability disabled. Leave this override unset to run everything on the regular instance. A forcibly interrupted run may leave databases behind; check their names and contents before deleting them.
 
 # How to start a project with docker
 

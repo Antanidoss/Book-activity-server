@@ -9,6 +9,7 @@ namespace BookActivity.Domain.Test;
 public class PostCoverMigrationTests : BaseTest
 {
     [Test]
+    [Category("FreshDatabase")]
     public async Task MovesTheSelectedCoverAndAppendsLegacyImagesInOrder()
     {
         await WithServicesAsync(async (_, database) =>

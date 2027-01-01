@@ -8,6 +8,7 @@ namespace BookActivity.Domain.Test;
 public class DescriptionTranslationMigrationTests : BaseTest
 {
     [Test]
+    [Category("FreshDatabase")]
     public async Task MigratesKnownTranslationsAndKeepsEditorialText()
     {
         const string translation = "Русская аннотация";

@@ -44,4 +44,15 @@ jobs:
     - name: Build
       run: dotnet build --no-restore
     - name: Test
-      run: dotnet test --no-build --verbosity normal
+      env:
+        ConnectionStrings__FastPostgres: Host=127.0.0.1;Port=5433;Username=postgres;Password=postgres
+      run: |
+        db=$(docker run --rm -d -p 127.0.0.1:5433:5432 -e POSTGRES_PASSWORD=postgres \
+          --tmpfs /var/lib/postgresql/data:rw,size=2g postgres:17 \
+          -c fsync=off -c synchronous_commit=off -c full_page_writes=off)
+        trap 'docker stop "$db"' EXIT
+        until docker exec "$db" pg_isready -h 127.0.0.1 -U postgres; do
+          if (( SECONDS > 60 )); then docker logs "$db"; exit 1; fi
+          sleep 1
+        done
+        dotnet test --no-build --verbosity normal

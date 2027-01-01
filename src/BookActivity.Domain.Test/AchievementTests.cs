@@ -113,6 +113,7 @@ public class AchievementTests : BaseTest
     }
 
     [Test]
+    [Category("FreshDatabase")]
     public async Task BackfillCountsDistinctCompletedBooksAndGenreAliasesForTheirOwner()
     {
         await WithServicesAsync(async (services, db) =>

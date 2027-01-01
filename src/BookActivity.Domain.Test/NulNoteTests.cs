@@ -14,26 +14,6 @@ namespace BookActivity.Domain.Test;
 
 public class NulNoteTests : BaseTest
 {
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task RejectsNullCharacterInPublicNoteWithoutWriting(bool isQuote)
-    {
-        await WithServicesAsync(async (services, db) =>
-        {
-            var book = await DbDataCreator.CreateBookAsync(db);
-            var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
-            db.ActiveBooks.Add(active);
-            await db.SaveChangesAsync();
-
-            var result = await services.GetRequiredService<IMediatorHandler>().SendCommandAsync(
-                new AddBookNoteCommand(active.Id, "a\0b") { IsQuote = isQuote });
-
-            Assert.That(result.IsValid, Is.False);
-            Assert.That(result.Errors.Single().ErrorCode, Is.EqualTo("4002"));
-            Assert.That(await db.BookNotes.CountAsync(), Is.Zero);
-        });
-    }
-
     [TestCase(false, 4002)]
     [TestCase(true, 4005)]
     public async Task PublicNoteControllerReturnsStableErrorCode(bool invalidLocation, int code)

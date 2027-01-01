@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BookActivity.Api;
 
 public sealed class AuthorNameBackfill(BookActivityContext db, IHttpClientFactory clients,
-    IConfiguration configuration, JobStorage storage, IBackgroundJobClient jobs, ILogger<AuthorNameBackfill> logger)
+    IConfiguration configuration, JobStorage storage, IBackgroundJobClient jobs, ILogger<AuthorNameBackfill> logger, TimeProvider clock)
 {
     private const string JobKey = "author-names-ru-v1";
     private const string Cursor = "cursor";
@@ -60,7 +60,7 @@ public sealed class AuthorNameBackfill(BookActivityContext db, IHttpClientFactor
     private async Task RunAsync(IStorageConnection connection, DateTime before, string cursor, CancellationToken ct)
     {
         using var http = OpenLibrarySearch.CreateClient(clients, configuration);
-        var search = new OpenLibrarySearch(http);
+        var search = new OpenLibrarySearch(http, clock);
         var last = cursor == null ? Guid.Empty : Guid.Parse(cursor);
         while (true)
         {
