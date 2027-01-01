@@ -18,7 +18,7 @@ namespace BookActivity.Api.Controllers;
 [RequestSizeLimit(32 * 1024)]
 public sealed class TelegramController(ISender mediator, IConfiguration configuration) : ControllerBase
 {
-    public sealed record Launch(string InitData, Guid? UserId = null);
+    public sealed record Launch(string InitData, Guid? UserId = null, bool CreateAccount = false);
     public sealed record Preferences(bool? Notifications, bool? Reminders, bool? Weekly);
 
     [AllowAnonymous]
@@ -31,7 +31,8 @@ public sealed class TelegramController(ISender mediator, IConfiguration configur
             return Forbid();
         }
 
-        var result = await mediator.Send(new TelegramLogin(input?.InitData), ct);
+        var command = new TelegramLogin(input?.InitData, CreateAccount: input?.CreateAccount == true);
+        var result = await mediator.Send(command, ct);
         return result.Error.HasValue ? ResponseFor(result.Error) : Ok(new
         {
             result.Linked,

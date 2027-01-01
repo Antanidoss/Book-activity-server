@@ -37,7 +37,8 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
             }
 
             if (user == null || await users.IsLockedOutAsync(user) || (owner != null && owner.Id != id) ||
-                (request.Provider == "Telegram" && (user.IsDemo || await users.IsInRoleAsync(user, "Admin"))))
+                (request.Provider == TelegramAccountHandler.Provider &&
+                    (user.IsDemo || await users.IsInRoleAsync(user, "Admin"))))
             {
                 return ApiErrorCode.ExternalLoginFailed;
             }
@@ -56,7 +57,8 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
         }
 
         var registering = owner == null;
-        if (registering)
+        var telegramSignup = request.Provider == TelegramAccountHandler.Provider && request.CreateTelegramAccount;
+        if (registering && !telegramSignup)
         {
             if (string.IsNullOrWhiteSpace(request.Email))
                 return ApiErrorCode.ExternalLoginFailed;
@@ -79,9 +81,14 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
                     return ApiErrorCode.InvalidEmailCode;
                 }
             }
+        }
 
+        if (registering)
+        {
             var suffix = Guid.NewGuid().ToString("N");
-            owner = new AppUser($"user_{suffix}", request.Email) { EmailConfirmed = true };
+            owner = telegramSignup
+                ? new AppUser($"reader_{suffix[..12]}", null)
+                : new AppUser($"user_{suffix}", request.Email) { EmailConfirmed = true };
             if (!(await users.CreateAsync(owner)).Succeeded || !(await users.AddLoginAsync(owner, login)).Succeeded)
                 return ApiErrorCode.ExternalLoginFailed;
         }
