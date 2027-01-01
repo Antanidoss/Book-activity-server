@@ -15,6 +15,95 @@ namespace BookActivity.Domain.Test;
 public class DiaryTests : BaseTest
 {
     [Test]
+    public async Task MonthlyCardCountsLocalDaysKnownPagesAndDistinctFinishedBooks()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var api = services.GetRequiredService<ISender>();
+            var user = _currentUser.Id;
+            db.ReadingGoals.Add(new ReadingGoal { UserId = user, TimeZone = "Pacific/Kiritimati" });
+            var start = new DateTime(2024, 1, 31, 10, 0, 0, DateTimeKind.Utc);
+            var first = await DbDataCreator.CreateBookAsync(db);
+            var second = await DbDataCreator.CreateBookAsync(db, "Second", authorIds: [], categoryIds: []);
+            var book = new ActiveBook(first.Id, user)
+            {
+                TimeOfCreation = start,
+                ReadingFraction = 1,
+                PaperPageCount = 100
+            };
+            var other = new ActiveBook(second.Id, user);
+            db.ActiveBooks.AddRange(book, other);
+            db.ReaderFiles.Add(new ReaderFile
+            {
+                ActiveBookId = other.Id,
+                FileName = "replacement.pdf",
+                Content = [1],
+                PageCount = 400,
+                Version = Guid.NewGuid()
+            });
+            db.BookReadings.Add(new BookReading
+            {
+                ActiveBookId = book.Id,
+                Number = 2,
+                StartedAt = start,
+                FinishedAt = start.AddDays(28)
+            });
+
+            ReadingEvent Entry(ActiveBook active, int day, int? pages = null, double delta = .1) => new()
+            {
+                UserId = user,
+                ActiveBookId = active.Id,
+                BookId = active.BookId,
+                Timestamp = start.AddDays(day),
+                ProgressDelta = delta,
+                Pages = pages
+            };
+
+            db.ReadingEvents.AddRange(Entry(book, -1), Entry(book, 0), Entry(book, 0, 7),
+                Entry(other, 1), Entry(book, 2, 10, -.1), Entry(book, 28), Entry(book, 29));
+            await db.SaveChangesAsync();
+
+            var query = new GetReadingMonth(user, new DateOnly(2024, 2, 1));
+            var month = await api.Send(query);
+            Assert.That(month.Books, Is.EqualTo(1));
+            Assert.That(month.Pages, Is.EqualTo(27));
+            Assert.That(month.IncompletePages, Is.True);
+            Assert.That(month.Days, Is.EqualTo(3));
+            Assert.That(month.Streak, Is.EqualTo(2));
+            Assert.That(month.Titles, Is.EquivalentTo(new[] { first.Title, second.Title }));
+            var empty = await api.Send(query with
+            {
+                UserId = Guid.NewGuid()
+            });
+            Assert.That(empty.Titles, Is.Empty);
+            Assert.That(empty.Books, Is.Zero);
+            Assert.That(empty.Days, Is.Zero);
+            var march = await api.Send(query with
+            {
+                Month = query.Month.AddMonths(1)
+            });
+            Assert.That(march.Pages, Is.EqualTo(10));
+            Assert.That(march.IncompletePages, Is.False);
+            Assert.That(march.Books, Is.Zero);
+
+            var added = await DbDataCreator.CreateBookAsync(db, "Finished", authorIds: [], categoryIds: []);
+            db.ActiveBooks.Add(new ActiveBook(added.Id, user)
+            {
+                TimeOfCreation = start.AddMonths(2),
+                ReadingFraction = 1
+            });
+            await db.SaveChangesAsync();
+            var april = await api.Send(query with
+            {
+                Month = query.Month.AddMonths(2)
+            });
+            Assert.That(april.Books, Is.EqualTo(1));
+            Assert.That(april.Days, Is.Zero);
+            Assert.That(april.IncompletePages, Is.True);
+        });
+    }
+
+    [Test]
     public async Task DiaryPageIncludesOnlyRequestedOwnedBooksAndKeepsLifetimeTotals()
     {
         await WithServicesAsync(async (services, db) =>

@@ -100,6 +100,7 @@ namespace BookActivity.Domain
             services.AddScoped<IRequestHandler<SaveDnaFeedback, ValidationResult>, DnaFeedbackHandler>();
             RegisterValidation<SaveDnaFeedback, DnaFeedbackValidator>(services);
             services.AddScoped<IRequestHandler<GetDiary, DiarySummary>, DiaryQuery>();
+            services.AddScoped<IRequestHandler<GetReadingMonth, ReadingMonth>, ReadingMonthQuery>();
             services.AddScoped<IRequestHandler<SaveGoals, bool>, DiaryCommands>();
             services.AddScoped<IRequestHandler<SaveReadingTimeZone, bool>, DiaryCommands>();
             services.AddScoped<IRequestHandler<Reread, bool>, DiaryCommands>();
