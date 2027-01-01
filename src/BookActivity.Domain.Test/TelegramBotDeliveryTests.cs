@@ -48,7 +48,10 @@ public class TelegramBotDeliveryTests : BaseTest
                 },
                 new Notification("system", settings.UserId) { TimeOfCreation = Monday.AddMinutes(3) },
                 new Notification($$"""social:{"kind":"reply","postId":"{{post}}","text":"private comment"}""",
-                    settings.UserId, actor.Id) { TimeOfCreation = Monday.AddMinutes(1) });
+                    settings.UserId, actor.Id)
+                {
+                    TimeOfCreation = Monday.AddMinutes(1)
+                });
             await db.SaveChangesAsync();
             await jobs.NotificationsAsync(default);
             Assert.That(api.Messages, Is.Empty);

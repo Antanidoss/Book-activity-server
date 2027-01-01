@@ -13,7 +13,10 @@ namespace BookActivity.Domain.Test;
 
 internal sealed class TelegramBackchannel : HttpMessageHandler
 {
-    public IConfiguration Config { get; } = new ConfigurationBuilder().AddInMemoryCollection(
+    public IConfiguration Config
+    {
+        get;
+    } = new ConfigurationBuilder().AddInMemoryCollection(
         new Dictionary<string, string>
         {
             ["Telegram:BotToken"] = "123:test",
@@ -21,7 +24,10 @@ internal sealed class TelegramBackchannel : HttpMessageHandler
             ["Telegram:ChannelUsername"] = "@book_activity"
         }).Build();
 
-    public JobStorage Storage { get; }
+    public JobStorage Storage
+    {
+        get;
+    }
 
     public List<JsonElement> Messages { get; } = [];
 

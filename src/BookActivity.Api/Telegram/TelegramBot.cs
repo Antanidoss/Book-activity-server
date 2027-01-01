@@ -152,8 +152,14 @@ public sealed class TelegramBot(IHttpClientFactory clients, IConfiguration confi
             {
                 chat_id = chat,
                 text,
-                link_preview_options = new { is_disabled = true },
-                reply_markup = new { inline_keyboard = buttons }
+                link_preview_options = new
+                {
+                    is_disabled = true
+                },
+                reply_markup = new
+                {
+                    inline_keyboard = buttons
+                }
             }, ct);
             return true;
         }

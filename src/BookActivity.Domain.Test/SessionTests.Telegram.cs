@@ -31,7 +31,11 @@ public partial class SessionTests
 
     private static string SignedLaunch(long id, int minutes = 0)
     {
-        var user = JsonSerializer.Serialize(new { id, first_name = "A+B & C" });
+        var user = JsonSerializer.Serialize(new
+        {
+            id,
+            first_name = "A+B & C"
+        });
         var date = DateTimeOffset.UtcNow.AddMinutes(minutes).ToUnixTimeSeconds();
         var key = HMACSHA256.HashData("WebAppData"u8, Encoding.UTF8.GetBytes(TelegramToken));
         var data = $"auth_date={date}\nquery_id=ABC\nuser={user}";
@@ -48,16 +52,25 @@ public partial class SessionTests
             foreach (var invalid in new[] { launch.Replace("ABC", "ABC2"), launch + "&user=42",
                 SignedLaunch(42, -16), SignedLaunch(42, 2), SignedLaunch(-1), "hash=xyz" })
             {
-                using var rejected = await client.PostAsJsonAsync(TelegramPath + "login", new { initData = invalid });
+                using var rejected = await client.PostAsJsonAsync(TelegramPath + "login", new
+                {
+                    initData = invalid
+                });
                 Assert.That(rejected.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
                 Assert.That((await rejected.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errorCode").GetInt32(),
                     Is.EqualTo(1003));
             }
 
-            using var guest = await client.PostAsJsonAsync(TelegramPath + "link", new { initData = launch });
+            using var guest = await client.PostAsJsonAsync(TelegramPath + "link", new
+            {
+                initData = launch
+            });
             Assert.That(guest.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             await Login(client);
-            using var unknown = await client.PostAsJsonAsync(TelegramPath + "login", new { initData = launch });
+            using var unknown = await client.PostAsJsonAsync(TelegramPath + "login", new
+            {
+                initData = launch
+            });
             Assert.That((await unknown.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("linked").GetBoolean(), Is.False);
             Assert.That(unknown.Headers.GetValues("Set-Cookie"), Has.Some.StartsWith("__Host-BookActivity.Session=;"));
         }, TelegramHost);
@@ -80,7 +93,10 @@ public partial class SessionTests
             Assert.That((await users.CreateAsync(other)).Succeeded, Is.True);
             Assert.That((await users.AddLoginAsync(other, new UserLoginInfo("Telegram", "42", "Telegram"))).Succeeded,
                 Is.True);
-            var response = await client.PostAsJsonAsync(TelegramPath + "link", new { initData = SignedLaunch(42) });
+            var response = await client.PostAsJsonAsync(TelegramPath + "link", new
+            {
+                initData = SignedLaunch(42)
+            });
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That((await users.FindByLoginAsync("Telegram", "42")).Id, Is.EqualTo(other.Id));
             var settings = await client.GetFromJsonAsync<JsonElement>(TelegramPath + "settings");
@@ -93,7 +109,10 @@ public partial class SessionTests
     {
         await WithApi(async (client, services) =>
         {
-            var launch = new { initData = SignedLaunch(50) };
+            var launch = new
+            {
+                initData = SignedLaunch(50)
+            };
             await Login(client);
             (await client.PostAsJsonAsync(TelegramPath + "link", launch)).EnsureSuccessStatusCode();
             client.DefaultRequestHeaders.Remove("Cookie");
@@ -130,8 +149,16 @@ public partial class SessionTests
         await WithApi(async (client, _) =>
         {
             const string settings = TelegramPath + "settings";
-            var launch = new { initData = SignedLaunch(5000000001) };
-            var prefs = new { notifications = true, reminders = false, weekly = true };
+            var launch = new
+            {
+                initData = SignedLaunch(5000000001)
+            };
+            var prefs = new
+            {
+                notifications = true,
+                reminders = false,
+                weekly = true
+            };
             await Login(client);
             Assert.That((await client.PutAsJsonAsync(settings, prefs)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             (await client.PostAsJsonAsync(TelegramPath + "link", launch)).EnsureSuccessStatusCode();
@@ -139,7 +166,10 @@ public partial class SessionTests
             Assert.That(defaults.GetProperty("linked").GetBoolean(), Is.True);
             Assert.That(defaults.GetProperty("notifications").GetBoolean(), Is.False);
             (await client.PutAsJsonAsync(settings, prefs)).EnsureSuccessStatusCode();
-            var other = await client.PostAsJsonAsync(TelegramPath + "link", new { initData = SignedLaunch(55) });
+            var other = await client.PostAsJsonAsync(TelegramPath + "link", new
+            {
+                initData = SignedLaunch(55)
+            });
             Assert.That(other.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             client.DefaultRequestHeaders.Remove("Cookie");
 

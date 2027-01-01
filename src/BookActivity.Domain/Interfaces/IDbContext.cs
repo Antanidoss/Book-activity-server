@@ -38,7 +38,10 @@ namespace BookActivity.Domain.Interfaces
             get;
         }
 
-        DbSet<TelegramPreferences> TelegramPreferences { get; }
+        DbSet<TelegramPreferences> TelegramPreferences
+        {
+            get;
+        }
 
         DbSet<IdentityUserLogin<Guid>> UserLogins
         {

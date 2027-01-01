@@ -32,7 +32,10 @@ public sealed class TelegramController(ISender mediator, IConfiguration configur
         }
 
         var result = await mediator.Send(new TelegramLogin(input?.InitData), ct);
-        return result.Error.HasValue ? ResponseFor(result.Error) : Ok(new { result.Linked });
+        return result.Error.HasValue ? ResponseFor(result.Error) : Ok(new
+        {
+            result.Linked
+        });
     }
 
     [HttpPost("link")]
@@ -74,5 +77,8 @@ public sealed class TelegramController(ISender mediator, IConfiguration configur
     private Guid UserId() => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     private IActionResult ResponseFor(ApiErrorCode? error) =>
-        error.HasValue ? BadRequest(new { errorCode = (int)error.Value }) : NoContent();
+        error.HasValue ? BadRequest(new
+        {
+            errorCode = (int)error.Value
+        }) : NoContent();
 }
