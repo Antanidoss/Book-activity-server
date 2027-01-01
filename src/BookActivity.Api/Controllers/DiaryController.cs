@@ -25,6 +25,18 @@ public sealed class DiaryController(ISender mediator, CurrentUser user) : Contro
         return await mediator.Send(request, ct);
     }
 
+    [HttpGet("month")]
+    public async Task<ActionResult<ReadingMonth>> Month([FromQuery] DateOnly month, CancellationToken ct)
+    {
+        var request = new GetReadingMonth(user.Id, month);
+        if (!(await new GetReadingMonthValidation().ValidateAsync(request, ct)).IsValid)
+        {
+            return BadRequest();
+        }
+
+        return await mediator.Send(request, ct);
+    }
+
     [HttpPut("time-zone")]
     public async Task<IActionResult> TimeZone([FromBody] string timeZone, CancellationToken ct) =>
         await mediator.Send(new SaveReadingTimeZone(user.Id, timeZone), ct)

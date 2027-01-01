@@ -8,6 +8,26 @@ namespace BookActivity.Domain.Test;
 public partial class SessionTests
 {
     [Test]
+    public async Task MonthlyCardRequiresLoginAndAValidMonthStart()
+    {
+        const string url = "/api/diary/month?month=";
+        const string valid = url + "2026-12-01";
+        await WithApi(async (client, _) =>
+        {
+            Assert.That((await client.GetAsync(valid)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            await Login(client);
+            foreach (var date in new[] { "", "2026-12-02", "9999-12-01", "0001-01-01" })
+            {
+                Assert.That((await client.GetAsync(url + date)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            }
+
+            var summary = await client.GetFromJsonAsync<JsonElement>(valid);
+            Assert.That(summary.GetProperty("titles").GetArrayLength(), Is.Zero);
+            Assert.That(summary.GetProperty("incompletePages").GetBoolean(), Is.False);
+        });
+    }
+
+    [Test]
     public async Task DeviceZoneAndGoalSavesPreserveEachOther()
     {
         const string diary = "/api/diary";
