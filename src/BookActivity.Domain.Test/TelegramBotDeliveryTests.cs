@@ -3,6 +3,7 @@ using BookActivity.Api.Telegram;
 using BookActivity.Common.Test;
 using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
+using BookActivity.Initialization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -155,6 +156,96 @@ public class TelegramBotDeliveryTests : BaseTest
             await db.SaveChangesAsync();
             await new TelegramWorker(db, bot, api.Storage, Clock).RemindersAsync(default);
             Assert.That(api.Messages, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task ChannelRanksByAverageThenReadersAndOnlyRemembersSuccessfulPosts()
+    {
+        await WithServicesAsync(async (_, db) =>
+        {
+            using var api = new TelegramBackchannel();
+            api.Config["Telegram:PublishToChannel"] = "true";
+            using var bot = api.CreateBot();
+            var day = Monday;
+            var clock = new Mock<TimeProvider>();
+            clock.Setup(c => c.GetUtcNow()).Returns(() => new DateTimeOffset(day));
+            Task Publish() => new TelegramWorker(db, bot, api.Storage, clock.Object).ChannelAsync(default);
+
+            await Publish();
+            Assert.That(api.Messages, Is.Empty);
+
+            var leader = new Book("Лидер", OpenLibraryCatalogImporter.MissingDescription, [], []);
+            var popular = new Book("Читают", "Краткое описание", [], []);
+            var other = new Book("Другой роман", new string('я', 358) + "📖конец", [], []);
+            db.Books.AddRange(leader, popular, other);
+            db.BookOpinions.AddRange(new BookOpinion(5, "private", _currentUser.Id, leader.Id),
+                new BookOpinion(4, "private", _currentUser.Id, popular.Id),
+                new BookOpinion(4, "private", _currentUser.Id, other.Id));
+            db.ActiveBooks.Add(new ActiveBook(popular.Id, _currentUser.Id));
+            await db.SaveChangesAsync();
+
+            api.Status = HttpStatusCode.BadGateway;
+            Assert.ThrowsAsync<InvalidOperationException>(() => Publish());
+            api.Status = HttpStatusCode.OK;
+            api.Messages.Clear();
+            foreach (var expected in new[] { leader, popular, other, leader, popular })
+            {
+                await Publish();
+                await Publish();
+                Assert.That(api.Link((day - Monday).Days), Does.EndWith($"book_{expected.Id}"));
+                day = day.AddDays(1);
+            }
+
+            Assert.That(api.Messages, Has.Count.EqualTo(5));
+            Assert.That(api.Messages[0].GetProperty("text").GetString(),
+                Does.Not.Contain(OpenLibraryCatalogImporter.MissingDescription).And.Not.Contain("private"));
+            Assert.That(api.Messages[2].GetProperty("text").GetString(), Does.EndWith(new string('я', 358) + "…"));
+        });
+    }
+
+    [Test]
+    public async Task ChannelBreaksTiesByDescriptionThenGenreAndExpiresHistoryAfterThirtyDays()
+    {
+        await WithServicesAsync(async (_, db) =>
+        {
+            using var api = new TelegramBackchannel();
+            api.Config["Telegram:PublishToChannel"] = "true";
+            using var bot = api.CreateBot();
+            Task Publish(int day) => new TelegramWorker(db, bot, api.Storage, Mock.Of<TimeProvider>(
+                c => c.GetUtcNow() == new DateTimeOffset(Monday.AddDays(day)))).ChannelAsync(default);
+
+            var genre = await DbDataCreator.CreateCategoryAsync(db, "Детективы");
+            var author = await DbDataCreator.CreateAuthorAsync(db, "Анна", "Лесная");
+            const string intro = "Утром в закрытой библиотеке находят письмо без подписи. ";
+            var leader = await DbDataCreator.CreateBookAsync(db, "Письмо", string.Concat(Enumerable.Repeat(intro, 20)),
+                [author.Id], [genre.Id]);
+            var reader = new AppUser("reader", "reader@example.com");
+            db.Users.Add(reader);
+            db.BookOpinions.AddRange(new BookOpinion(4, "private", _currentUser.Id, leader.Id),
+                new BookOpinion(5, "private", reader.Id, leader.Id));
+            var same = await DbDataCreator.CreateBookAsync(db, "Архив", intro + intro, categoryIds: [genre.Id]);
+            var fresh = await DbDataCreator.CreateBookAsync(db, "Море", intro + intro);
+            await DbDataCreator.CreateBookAsync(db, "Без описания", OpenLibraryCatalogImporter.LegacyMissingDescription,
+                categoryIds: [genre.Id]);
+
+            await Publish(0);
+            var message = api.Messages.Single();
+            var text = message.GetProperty("text").GetString();
+            Assert.That(text, Does.Contain("Книга дня").And.Contain("«Письмо»").And.Contain("Анна Лесная")
+                .And.Contain("Детективы").And.Contain("4,5").And.Contain(intro.Trim()).And.EndWith("…"));
+            Assert.That(text.Length, Is.LessThan(600));
+            var button = message.GetProperty("reply_markup").GetProperty("inline_keyboard")[0][0];
+            Assert.That(button.GetProperty("text").GetString(), Is.EqualTo("Открыть книгу"));
+            Assert.That(api.Link(0), Does.EndWith($"book_{leader.Id}"));
+
+            await Publish(1);
+            Assert.That(api.Link(1), Does.EndWith($"book_{fresh.Id}"));
+            Assert.That(api.Messages[1].GetProperty("text").GetString(), Does.Not.Contain("⭐"));
+            await Publish(30);
+            Assert.That(api.Link(2), Does.EndWith($"book_{same.Id}"));
+            await Publish(31);
+            Assert.That(api.Link(3), Does.EndWith($"book_{leader.Id}"));
         });
     }
 
