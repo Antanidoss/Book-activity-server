@@ -14,11 +14,32 @@ internal sealed class TelegramOidcBackchannel : HttpMessageHandler
     public const string ClientId = "123456";
     public const string Callback = "https://frontend.example/api/signin-telegram";
     private readonly RSA _key = RSA.Create(2048);
-    public string Nonce { get; set; }
-    public string Challenge { get; set; }
-    public string Failure { get; set; }
+
+    public string Nonce
+    {
+        get;
+        set;
+    }
+
+    public string Challenge
+    {
+        get;
+        set;
+    }
+
+    public string Failure
+    {
+        get;
+        set;
+    }
+
     public long Id { get; set; } = 5000000001;
-    public int Exchanges { get; private set; }
+
+    public int Exchanges
+    {
+        get;
+        private set;
+    }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -37,8 +58,11 @@ internal sealed class TelegramOidcBackchannel : HttpMessageHandler
         var key = new RsaSecurityKey(_key) { KeyId = "telegram" };
         if (url == Issuer + "/.well-known/jwks.json")
         {
-            return Json(new { keys = new[] { JsonWebKeyConverter.ConvertFromRSASecurityKey(
-                new RsaSecurityKey(_key.ExportParameters(false)) { KeyId = key.KeyId }) } });
+            var publicKey = new RsaSecurityKey(_key.ExportParameters(false)) { KeyId = key.KeyId };
+            return Json(new
+            {
+                keys = new[] { JsonWebKeyConverter.ConvertFromRSASecurityKey(publicKey) }
+            });
         }
 
         Assert.That(url, Is.EqualTo(Issuer + "/token"));
@@ -73,11 +97,19 @@ internal sealed class TelegramOidcBackchannel : HttpMessageHandler
             SigningCredentials = new SigningCredentials(other == null ? key :
                 new RsaSecurityKey(other) { KeyId = key.KeyId }, SecurityAlgorithms.RsaSha256)
         });
-        return Json(new { access_token = "test", token_type = "Bearer", id_token = jwt });
+        return Json(new
+        {
+            access_token = "test",
+            token_type = "Bearer",
+            id_token = jwt
+        });
     }
 
     private static HttpResponseMessage Json(object content) =>
-        new(HttpStatusCode.OK) { Content = JsonContent.Create(content) };
+        new(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(content)
+        };
 
     protected override void Dispose(bool disposing)
     {

@@ -125,7 +125,10 @@ public sealed class ExternalLoginController(IAuthenticationSchemeProvider scheme
             await HttpContext.ChallengeAsync(scheme.Name, properties);
             var url = Response.Headers.Location.ToString();
             Response.Headers.Remove("Location");
-            return Ok(new { url });
+            return Ok(new
+            {
+                url
+            });
         }
 
         return scheme?.HandlerType == typeof(PublicOAuthHandler) ? Challenge(properties, scheme.Name) : NotFound();
