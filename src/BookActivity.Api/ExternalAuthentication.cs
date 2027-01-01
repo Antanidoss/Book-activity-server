@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
 using BookActivity.Api.Middleware;
+using BookActivity.Domain.Models;
 using BookActivity.Domain.Commands.AppUserCommands;
 using BookActivity.Shared.Models;
 using MediatR;
@@ -14,6 +15,8 @@ namespace BookActivity.Api;
 
 internal static class ExternalAuthentication
 {
+    internal const string Telegram = "Telegram";
+    internal const string TelegramSignup = "telegramSignup";
     internal const string TelegramRequest = "telegramRequest";
     private const string TelegramPage = "/telegram";
     internal const string PendingYandex = "pendingYandex";
@@ -21,7 +24,8 @@ internal static class ExternalAuthentication
     internal const string Remember = "remember";
     internal const string ReturnTo = "returnTo";
 
-    private static string Destination(string client, AuthenticationProperties properties, ApiErrorCode? error)
+    internal static string Destination(string client, AuthenticationProperties properties, ApiErrorCode? error,
+        string signup = null)
     {
         if (properties?.Items.ContainsKey(TelegramRequest) == true)
         {
@@ -30,9 +34,13 @@ internal static class ExternalAuthentication
 
         var link = properties?.Items.ContainsKey(LinkUserId) == true;
         var url = client + (link ? "/settings" : "/login");
-        url = error.HasValue
-            ? QueryHelpers.AddQueryString(url, "errorCode", ((int)error.Value).ToString())
-            : QueryHelpers.AddQueryString(url, "external", "success");
+        url = (signup, error) switch
+        {
+            (not null, _) => QueryHelpers.AddQueryString(url, TelegramSignup, signup),
+            (_, ApiErrorCode code) => QueryHelpers.AddQueryString(url, "errorCode", ((int)code).ToString()),
+            _ => QueryHelpers.AddQueryString(url, "external", "success")
+        };
+
         if (!link && properties?.Items.TryGetValue(ReturnTo, out var returnTo) == true)
             url = QueryHelpers.AddQueryString(url, ReturnTo, returnTo);
         return url;
@@ -49,7 +57,7 @@ internal static class ExternalAuthentication
             options.SlidingExpiration = false;
         });
         var authentication = services.AddAuthentication();
-        foreach (var provider in new[] { "Google", "Yandex" })
+        foreach (var provider in new[] { "Google", "Yandex", Telegram })
         {
             var section = configuration.GetSection($"Authentication:{provider}");
             var id = section["ClientId"];
@@ -69,6 +77,12 @@ internal static class ExternalAuthentication
             if (apiUrl != null && (!Uri.TryCreate(apiUrl, UriKind.Absolute, out api)
                 || api.Scheme != "https" || api.UserInfo.Length != 0 || api.Query.Length != 0 || api.Fragment.Length != 0))
                 throw new InvalidOperationException("The public OAuth callback must use an HTTPS API base URL.");
+
+            if (provider == Telegram)
+            {
+                TelegramAuthentication.Configure(authentication, id, secret, client, api);
+                continue;
+            }
 
             var google = provider == "Google";
             authentication.AddOAuth<PublicOAuthOptions, PublicOAuthHandler>(provider, provider, options =>
@@ -128,7 +142,7 @@ internal static class ExternalAuthentication
             context.Identity.AddClaim(new Claim(ClaimTypes.Email, email.GetString()));
     }
 
-    private static async Task Complete(TicketReceivedContext context, string client, bool rejectAdmin)
+    internal static async Task Complete(TicketReceivedContext context, string client, bool rejectAdmin)
     {
         var properties = context.Properties.Items;
         if (properties.TryGetValue(TelegramRequest, out var request))
@@ -150,21 +164,29 @@ internal static class ExternalAuthentication
         ApiErrorCode? error = ApiErrorCode.ExternalLoginFailed;
         if (current == expected)
         {
-            var command = new ExternalLogin(context.Scheme.Name, context.Principal.FindFirstValue(ClaimTypes.NameIdentifier),
-                context.Principal.FindFirstValue(ClaimTypes.Email), expected == null ? null : Guid.Parse(expected),
-                properties.ContainsKey(Remember), rejectAdmin);
+            var command = new ExternalLogin(context.Scheme.Name,
+                context.Principal.FindFirstValue(ClaimTypes.NameIdentifier),
+                context.Principal.FindFirstValue(ClaimTypes.Email),
+                expected == null ? null : Guid.Parse(expected), properties.ContainsKey(Remember), rejectAdmin,
+                SignedInAt: LoginSession.SignedInAt(session.Properties));
             error = await context.HttpContext.RequestServices.GetRequiredService<ISender>()
                 .Send(command, context.HttpContext.RequestAborted);
         }
 
-        if (error == ApiErrorCode.ExternalEmailRequired)
+        string signup = null;
+        if (context.Scheme.Name == Telegram && error == ApiErrorCode.ExternalAccountNeedsLink)
+        {
+            signup = Guid.NewGuid().ToString("N");
+        }
+
+        if (signup != null || error == ApiErrorCode.ExternalEmailRequired)
         {
             var pending = new AuthenticationProperties
             {
-                ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(20),
+                ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(signup == null ? 20 : 5),
                 AllowRefresh = false
             };
-            pending.Items[PendingYandex] = "true";
+            pending.Items[signup == null ? PendingYandex : TelegramSignup] = signup ?? "true";
             if (properties.ContainsKey(Remember))
             {
                 pending.Items[Remember] = "true";
@@ -173,7 +195,7 @@ internal static class ExternalAuthentication
             await context.HttpContext.SignInAsync(IdentityConstants.ExternalScheme, context.Principal, pending);
         }
 
-        context.Response.Redirect(Destination(client, context.Properties, error));
+        context.Response.Redirect(Destination(client, context.Properties, error, signup));
         context.HandleResponse();
     }
 }

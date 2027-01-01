@@ -9,6 +9,7 @@ namespace BookActivity.Domain.Models;
 public static class LoginSession
 {
     public static readonly object ReaderActivity = new();
+    private const string TelegramWeb = "book-activity:telegram-web";
     private const string TelegramStart = "book-activity:telegram-start";
     private static readonly TimeSpan TelegramIdle = TimeSpan.FromHours(24);
 
@@ -18,6 +19,13 @@ public static class LoginSession
         ExpiresUtc = DateTimeOffset.UtcNow.Add(rememberMe ? TimeSpan.FromDays(7) : TimeSpan.FromMinutes(30)),
         AllowRefresh = false
     };
+
+    internal static AuthenticationProperties TelegramBrowser(bool rememberMe)
+    {
+        var properties = Properties(rememberMe);
+        properties.SetString(TelegramWeb, bool.TrueString);
+        return properties;
+    }
 
     internal static AuthenticationProperties Telegram(DateTimeOffset signedInAt, DateTimeOffset now)
     {
@@ -40,14 +48,22 @@ public static class LoginSession
     public static void ValidateTelegram(CookieValidatePrincipalContext context)
     {
         var properties = context.Properties;
-        if (!properties.Items.ContainsKey(TelegramStart))
+        var miniApp = properties.Items.ContainsKey(TelegramStart);
+        if ((miniApp || properties.Items.ContainsKey(TelegramWeb)) &&
+            context.Principal.IsInRole(RoleNamesConstants.Admin))
+        {
+            context.RejectPrincipal();
+            return;
+        }
+
+        if (!miniApp)
         {
             return;
         }
 
         var now = context.Options.TimeProvider.GetUtcNow();
         var limit = SignedInAt(properties).Value.AddDays(7);
-        if (now >= limit || now >= properties.ExpiresUtc || context.Principal.IsInRole(RoleNamesConstants.Admin))
+        if (now >= limit || now >= properties.ExpiresUtc)
         {
             context.RejectPrincipal();
             return;
