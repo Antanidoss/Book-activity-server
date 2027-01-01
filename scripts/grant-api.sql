@@ -7,6 +7,7 @@ GRANT SELECT, INSERT ON public.data_protection_keys, public.goal_completions, pu
 GRANT SELECT, INSERT, UPDATE ON public.users, public.book_analyses,
     public.book_impressions, public.dna_usage TO book_activity_api;
 GRANT SELECT, INSERT, DELETE ON public.personal_book_covers TO book_activity_api;
+GRANT SELECT, DELETE ON public.telegram_logins TO book_activity_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON
     public.achievement_profiles, public.active_books, public.authors, public.book_author,
     public.book_category, public.book_note_likes, public.book_notes, public.book_opinion_dislikes,
@@ -17,7 +18,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
     public.open_library_skipped_works, public.outbox_messages, public.post_books, public.post_comment_likes,
     public.post_comments, public.post_images, public.post_likes, public.posts, public.reader_files,
     public.reader_notes, public.reading_events, public.reading_goals, public.reading_sessions, public.subscriptions,
-    public.user_favorite_categories, public.wanted_books TO book_activity_api;
+    public.telegram_preferences, public.user_favorite_categories, public.wanted_books TO book_activity_api;
 GRANT USAGE ON SEQUENCE public."data_protection_keys_Id_seq", public."open_library_import_states_Id_seq",
     public."outbox_messages_Id_seq" TO book_activity_api;
 

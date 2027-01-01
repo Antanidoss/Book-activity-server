@@ -1,0 +1,164 @@
+using BookActivity.Domain.Commands.AppUserCommands;
+using BookActivity.Domain.Models;
+using BookActivity.Shared.Constants;
+using BookActivity.Shared.Models;
+using MediatR;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace BookActivity.Domain.Test;
+
+public partial class SessionTests
+{
+    private const string TelegramToken = "fake-bot-token";
+    private const string TelegramPath = "/user/telegram/";
+
+    private static void TelegramHost(IWebHostBuilder web)
+    {
+        web.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string>
+        {
+            ["Telegram:BotToken"] = TelegramToken,
+            ["Telegram:BotUsername"] = ""
+        }));
+    }
+
+    private static string SignedLaunch(long id, int minutes = 0)
+    {
+        var user = JsonSerializer.Serialize(new { id, first_name = "A+B & C" });
+        var date = DateTimeOffset.UtcNow.AddMinutes(minutes).ToUnixTimeSeconds();
+        var key = HMACSHA256.HashData("WebAppData"u8, Encoding.UTF8.GetBytes(TelegramToken));
+        var data = $"auth_date={date}\nquery_id=ABC\nuser={user}";
+        var hash = Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(data)));
+        return $"user={Uri.EscapeDataString(user)}&query_id=ABC&hash={hash}&auth_date={date}";
+    }
+
+    [Test]
+    public async Task TelegramRequiresValidRecentLaunchAndExplicitLink()
+    {
+        await WithApi(async (client, _) =>
+        {
+            var launch = SignedLaunch(42);
+            foreach (var invalid in new[] { launch.Replace("ABC", "ABC2"), launch + "&user=42",
+                SignedLaunch(42, -16), SignedLaunch(42, 2), SignedLaunch(-1), "hash=xyz" })
+            {
+                using var rejected = await client.PostAsJsonAsync(TelegramPath + "login", new { initData = invalid });
+                Assert.That(rejected.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+                Assert.That((await rejected.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errorCode").GetInt32(),
+                    Is.EqualTo(1003));
+            }
+
+            using var guest = await client.PostAsJsonAsync(TelegramPath + "link", new { initData = launch });
+            Assert.That(guest.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            await Login(client);
+            using var unknown = await client.PostAsJsonAsync(TelegramPath + "login", new { initData = launch });
+            Assert.That((await unknown.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("linked").GetBoolean(), Is.False);
+            Assert.That(unknown.Headers.GetValues("Set-Cookie"), Has.Some.StartsWith("__Host-BookActivity.Session=;"));
+        }, TelegramHost);
+    }
+
+    [Test]
+    public async Task TelegramRejectsStaleSessionAndForeignIdentity()
+    {
+        await WithApi(async (client, services) =>
+        {
+            await Login(client);
+            using var scope = services.CreateScope();
+            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+            var stale = await sender.Send(new TelegramLogin(SignedLaunch(41), _currentUser.Id,
+                DateTimeOffset.UtcNow.AddMinutes(-6)));
+            Assert.That(stale.Error, Is.EqualTo(ApiErrorCode.RecentLoginRequired));
+
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var other = new AppUser("other_reader", "other@example.net") { EmailConfirmed = true };
+            Assert.That((await users.CreateAsync(other)).Succeeded, Is.True);
+            Assert.That((await users.AddLoginAsync(other, new UserLoginInfo("Telegram", "42", "Telegram"))).Succeeded,
+                Is.True);
+            var response = await client.PostAsJsonAsync(TelegramPath + "link", new { initData = SignedLaunch(42) });
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await users.FindByLoginAsync("Telegram", "42")).Id, Is.EqualTo(other.Id));
+            var settings = await client.GetFromJsonAsync<JsonElement>(TelegramPath + "settings");
+            Assert.That(settings.GetProperty("linked").GetBoolean(), Is.False);
+        }, TelegramHost);
+    }
+
+    [Test]
+    public async Task TelegramRejectsAdminOriginAndDoesNotSignInAnElevatedReader()
+    {
+        await WithApi(async (client, services) =>
+        {
+            var launch = new { initData = SignedLaunch(50) };
+            await Login(client);
+            (await client.PostAsJsonAsync(TelegramPath + "link", launch)).EnsureSuccessStatusCode();
+            client.DefaultRequestHeaders.Remove("Cookie");
+            client.DefaultRequestHeaders.Remove("Origin");
+            client.DefaultRequestHeaders.Add("Origin", "http://localhost:3001");
+            using var forbidden = await client.PostAsJsonAsync(TelegramPath + "login", launch);
+            Assert.That(forbidden.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(forbidden.Headers.Contains("Set-Cookie"), Is.False);
+
+            using var scope = services.CreateScope();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
+            await roles.CreateAsync(new AppRole { Name = RoleNamesConstants.Admin });
+            var owner = await users.FindByLoginAsync("Telegram", "50");
+            await users.AddToRoleAsync(owner, RoleNamesConstants.Admin);
+            client.DefaultRequestHeaders.Remove("Origin");
+            client.DefaultRequestHeaders.Add("Origin", "http://localhost:3000");
+            using var denied = await client.PostAsJsonAsync(TelegramPath + "login", launch);
+            Assert.That(denied.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(denied.Headers.Contains("Set-Cookie"), Is.False);
+        }, web =>
+        {
+            TelegramHost(web);
+            web.ConfigureAppConfiguration(c => c.AddInMemoryCollection(new Dictionary<string, string>
+            {
+                ["AdminAddress"] = "http://localhost:3001"
+            }));
+        });
+    }
+
+    [Test]
+    public async Task TelegramLoginAndPreferencesAreBoundToTheLinkedReader()
+    {
+        await WithApi(async (client, _) =>
+        {
+            const string settings = TelegramPath + "settings";
+            var launch = new { initData = SignedLaunch(5000000001) };
+            var prefs = new { notifications = true, reminders = false, weekly = true };
+            await Login(client);
+            Assert.That((await client.PutAsJsonAsync(settings, prefs)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            (await client.PostAsJsonAsync(TelegramPath + "link", launch)).EnsureSuccessStatusCode();
+            var defaults = await client.GetFromJsonAsync<JsonElement>(settings);
+            Assert.That(defaults.GetProperty("linked").GetBoolean(), Is.True);
+            Assert.That(defaults.GetProperty("notifications").GetBoolean(), Is.False);
+            (await client.PutAsJsonAsync(settings, prefs)).EnsureSuccessStatusCode();
+            var other = await client.PostAsJsonAsync(TelegramPath + "link", new { initData = SignedLaunch(55) });
+            Assert.That(other.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            client.DefaultRequestHeaders.Remove("Cookie");
+
+            using var login = await client.PostAsJsonAsync(TelegramPath + "login", launch);
+            Assert.That((await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("linked").GetBoolean(), Is.True);
+            var cookie = login.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("__Host-BookActivity.Session="));
+            client.DefaultRequestHeaders.Add("Cookie", cookie.Split(';')[0]);
+            var current = await client.GetFromJsonAsync<JsonElement>("/user/getCurrentUser");
+            Assert.That(current.GetProperty("result").GetProperty("id").GetGuid(), Is.EqualTo(_currentUser.Id));
+            var saved = await client.GetFromJsonAsync<JsonElement>(settings);
+            Assert.That(saved.GetProperty("weekly").GetBoolean(), Is.True);
+            Assert.That(saved.GetProperty("reminders").GetBoolean(), Is.False);
+            (await client.PostAsync(TelegramPath + "unlink", null)).EnsureSuccessStatusCode();
+            Assert.That((await client.GetAsync(settings)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            client.DefaultRequestHeaders.Remove("Cookie");
+            using var unlinked = await client.PostAsJsonAsync(TelegramPath + "login", launch);
+            Assert.That((await unlinked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("linked").GetBoolean(), Is.False);
+            await Login(client);
+            Assert.That((await client.GetFromJsonAsync<JsonElement>(settings)).GetProperty("weekly").GetBoolean(), Is.False);
+        }, TelegramHost);
+    }
+}

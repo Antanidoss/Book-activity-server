@@ -28,8 +28,11 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
         {
             await db.AcquireLockAsync($"external-user:{id}:{request.Provider}", ct);
             var user = await users.FindByIdAsync(id.ToString());
-            if (user == null || await users.IsLockedOutAsync(user) || (owner != null && owner.Id != id))
+            if (user == null || await users.IsLockedOutAsync(user) || (owner != null && owner.Id != id) ||
+                (request.Provider == "Telegram" && (user.IsDemo || await users.IsInRoleAsync(user, "Admin"))))
+            {
                 return ApiErrorCode.ExternalLoginFailed;
+            }
 
             if (owner == null && ((await users.GetLoginsAsync(user)).Any(x => x.LoginProvider == request.Provider)
                 || !(await users.AddLoginAsync(user, login)).Succeeded))

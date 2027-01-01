@@ -1,4 +1,5 @@
 using BookActivity.Api.Dna;
+using BookActivity.Api.Telegram;
 using BookActivity.Shared.Extensions;
 using Hangfire;
 using Hangfire.PostgreSql;
@@ -17,6 +18,7 @@ internal sealed class BackgroundJobs(IConfiguration configuration)
     private readonly bool importEnabled = configuration.GetValue<bool>("OpenLibrary:Enabled");
     private readonly bool dnaEnabled = DnaWorker.DailyLimit(configuration) > 0;
     private readonly bool coversEnabled = GoogleCoverWorker.DailyLimit(configuration) > 0;
+    private readonly bool telegramEnabled = TelegramBot.Enabled(configuration);
 
     public void Add(IServiceCollection services)
     {
@@ -46,6 +48,20 @@ internal sealed class BackgroundJobs(IConfiguration configuration)
                 .RedactLoggedHeaders(["X-Goog-Api-Key"]);
         }
 
+        if (telegramEnabled)
+        {
+            queues.Add(TelegramWorker.QueueName);
+            services.AddHttpClient(nameof(TelegramBot), client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.MaxResponseContentBufferSize = 4 * 1024 * 1024;
+            }).RemoveAllLoggers()
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+            services.AddSingleton<TelegramBot>();
+            services.AddHostedService(provider => provider.GetRequiredService<TelegramBot>());
+            services.AddScoped<TelegramWorker>();
+        }
+
         if (queues.Count == 0)
         {
             return;
@@ -73,7 +89,7 @@ internal sealed class BackgroundJobs(IConfiguration configuration)
 
     public void Configure(IApplicationBuilder app)
     {
-        if (!importEnabled && !dnaEnabled && !coversEnabled)
+        if (!importEnabled && !dnaEnabled && !coversEnabled && !telegramEnabled)
         {
             return;
         }
@@ -104,6 +120,8 @@ internal sealed class BackgroundJobs(IConfiguration configuration)
         });
 
         var jobs = app.ApplicationServices.GetRequiredService<IRecurringJobManager>();
+        TelegramWorker.Schedule(jobs, app.ApplicationServices.GetService<TelegramBot>());
+
         if (coversEnabled)
         {
             jobs.AddOrUpdate<GoogleCoverWorker>(CoverJobId, worker => worker.ExecuteAsync(CancellationToken.None),

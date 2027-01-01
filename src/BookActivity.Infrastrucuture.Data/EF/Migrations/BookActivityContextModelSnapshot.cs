@@ -1470,6 +1470,37 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.ToTable("subscriptions");
                 });
 
+            modelBuilder.Entity("BookActivity.Domain.Models.TelegramPreferences", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LastNotificationUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastReminderUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastWeeklyUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Notifications")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("NotificationsSinceUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Reminders")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Weekly")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("telegram_preferences");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
@@ -2067,6 +2098,15 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Navigation("SubscribedUser");
 
                     b.Navigation("UserWhoSubscribed");
+                });
+
+            modelBuilder.Entity("BookActivity.Domain.Models.TelegramPreferences", b =>
+                {
+                    b.HasOne("BookActivity.Domain.Models.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("BookActivity.Domain.Models.TelegramPreferences", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

@@ -29,6 +29,7 @@ namespace BookActivity.Infrastructure.Data.EF
             get; set;
         }
 
+        public DbSet<TelegramPreferences> TelegramPreferences => Set<TelegramPreferences>();
         public DbSet<BookAnalysis> BookAnalyses => Set<BookAnalysis>();
         public DbSet<BookTag> BookTags => Set<BookTag>();
         public DbSet<BookImpression> BookImpressions => Set<BookImpression>();
@@ -279,6 +280,10 @@ namespace BookActivity.Infrastructure.Data.EF
             ) ranked WHERE ordinal <= {maxThreshold}
             """).ToListAsync(ct);
 
+        public Task<int> DeleteTelegramLoginAsync(Guid userId, string key, CancellationToken ct) =>
+            Database.ExecuteSqlAsync(
+                $"DELETE FROM public.telegram_logins WHERE \"UserId\" = {userId} AND \"ProviderKey\" = {key}", ct);
+
         public Task AcquireLockAsync(string resource, CancellationToken cancellationToken = default) =>
             DatabaseLock.AcquireAsync(this, resource, cancellationToken);
 
@@ -372,6 +377,9 @@ namespace BookActivity.Infrastructure.Data.EF
             requests.Property(r => r.Isbn).HasMaxLength(17);
             requests.HasIndex(r => new { r.SubmittedAt, r.Id });
 
+            builder.Entity<TelegramPreferences>().HasKey(p => p.UserId);
+            builder.Entity<TelegramPreferences>().HasOne<AppUser>().WithOne()
+                .HasForeignKey<TelegramPreferences>(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
             builder.Entity<AchievementProfile>().HasKey(p => p.UserId);
             builder.Entity<AchievementProfile>().HasOne<AppUser>().WithOne().HasForeignKey<AchievementProfile>(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade);

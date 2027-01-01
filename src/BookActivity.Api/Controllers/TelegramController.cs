@@ -1,0 +1,78 @@
+using System.Security.Claims;
+using BookActivity.Api.Common.Constants;
+using BookActivity.Api.Middleware;
+using BookActivity.Domain.Commands.AppUserCommands;
+using BookActivity.Shared.Models;
+using MediatR;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace BookActivity.Api.Controllers;
+
+[Route("user/telegram")]
+[Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[RequestSizeLimit(32 * 1024)]
+public sealed class TelegramController(ISender mediator, IConfiguration configuration) : ControllerBase
+{
+    public sealed record Launch(string InitData);
+    public sealed record Preferences(bool? Notifications, bool? Reminders, bool? Weekly);
+
+    [AllowAnonymous]
+    [HttpPost("login")]
+    [EnableRateLimiting(ApiConstants.AccountRateLimit)]
+    public async Task<IActionResult> Login([FromBody] Launch input, CancellationToken ct)
+    {
+        if (!FromReaderApp())
+        {
+            return Forbid();
+        }
+
+        var result = await mediator.Send(new TelegramLogin(input?.InitData), ct);
+        return result.Error.HasValue ? ResponseFor(result.Error) : Ok(new { result.Linked });
+    }
+
+    [HttpPost("link")]
+    [EnableRateLimiting(ApiConstants.AccountRateLimit)]
+    public async Task<IActionResult> Link([FromBody] Launch input, CancellationToken ct)
+    {
+        if (!FromReaderApp())
+        {
+            return Forbid();
+        }
+
+        var session = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+        var result = await mediator.Send(new TelegramLogin(input?.InitData, UserId(), session.Properties?.IssuedUtc), ct);
+        return ResponseFor(result.Error);
+    }
+
+    [HttpGet("settings")]
+    public async Task<IActionResult> Settings(CancellationToken ct) =>
+        Ok(await mediator.Send(new GetTelegramSettings(UserId()), ct));
+
+    [HttpPut("settings")]
+    public async Task<IActionResult> Save([FromBody] Preferences input, CancellationToken ct)
+    {
+        if (input is not { Notifications: bool notifications, Reminders: bool reminders, Weekly: bool weekly })
+        {
+            return BadRequest();
+        }
+
+        return ResponseFor(await mediator.Send(new SaveTelegramSettings(UserId(), notifications, reminders, weekly), ct));
+    }
+
+    [HttpPost("unlink")]
+    public async Task<IActionResult> Unlink(CancellationToken ct) =>
+        ResponseFor(await mediator.Send(new UnlinkTelegram(UserId()), ct));
+
+    private bool FromReaderApp() => string.Equals(Request.Headers.Origin, TrustedOriginMiddleware.GetOrigin(configuration),
+        StringComparison.OrdinalIgnoreCase);
+
+    private Guid UserId() => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    private IActionResult ResponseFor(ApiErrorCode? error) =>
+        error.HasValue ? BadRequest(new { errorCode = (int)error.Value }) : NoContent();
+}
