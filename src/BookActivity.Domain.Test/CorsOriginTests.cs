@@ -14,6 +14,7 @@ using System.Collections.Concurrent;
 
 namespace BookActivity.Domain.Test;
 
+[NonParallelizable]
 public class CorsOriginTests
 {
     [TestCase("http://localhost:3000/", "http://localhost:3000")]

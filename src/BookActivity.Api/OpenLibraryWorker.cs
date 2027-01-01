@@ -85,7 +85,7 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
 
             using var http = OpenLibrarySearch.CreateClient(clients, configuration);
             using var translationHttp = clients.CreateClient(nameof(OpenLibraryTranslation));
-            var search = new OpenLibrarySearch(http);
+            var search = new OpenLibrarySearch(http, clock);
             var endpoint = configuration["OpenLibrary:TranslationUrl"];
             translator = new OpenLibraryTranslation(translationHttp, translationPaused ? null : endpoint, logger, useMyMemory);
             if (!refreshOnly)
@@ -103,7 +103,7 @@ public sealed class OpenLibraryWorker(IServiceScopeFactory scopes, IConfiguratio
         catch (OperationCanceledException error) when (timeout.IsCancellationRequested &&
             !stoppingToken.IsCancellationRequested && !refreshOnly)
         {
-            if (attempt?.RetryAt > DateTime.UtcNow)
+            if (attempt?.RetryAt > clock.GetUtcNow().UtcDateTime)
             {
                 retryAt = attempt.RetryAt;
             }

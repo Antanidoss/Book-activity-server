@@ -117,17 +117,13 @@ internal sealed class OpenLibraryImportAttempt(BookActivityContext db, OpenLibra
 
     private bool CanResume(OpenLibraryRetryException error) =>
         !RetryAt.HasValue && error.StatusCode == HttpStatusCode.ServiceUnavailable &&
-        error.RetryAt <= DateTime.UtcNow.AddMinutes(1);
+        error.RetryAt <= search.UtcNow.AddMinutes(1);
 
     private async Task WaitForDiscoveryAsync(DateTime retryAt, CancellationToken ct)
     {
         RetryAt = retryAt;
         logger.LogWarning("Open Library returned 503. Resuming discovery at {RetryAt}", retryAt);
-        while (DateTime.UtcNow < retryAt)
-        {
-            var remaining = (retryAt - DateTime.UtcNow).TotalMilliseconds;
-            await Task.Delay(Math.Max(1, (int)remaining), ct);
-        }
+        await search.WaitUntilAsync(retryAt, ct);
     }
 
     private async Task<bool> ImportDiscoveryPageAsync(OpenLibraryImportState state, OpenLibrarySearchPage page,

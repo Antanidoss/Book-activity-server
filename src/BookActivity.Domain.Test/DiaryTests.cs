@@ -371,6 +371,7 @@ public class DiaryTests : BaseTest
     }
 
     [Test]
+    [Category("FreshDatabase")]
     public async Task MigrationKeepsTheOriginalProgressAndCompletionDate()
     {
         await WithServicesAsync(async (services, db) =>

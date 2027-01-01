@@ -6,6 +6,7 @@ using Swashbuckle.AspNetCore.Swagger;
 
 namespace BookActivity.Domain.Test;
 
+[NonParallelizable]
 public class SwaggerTests
 {
     [Test]

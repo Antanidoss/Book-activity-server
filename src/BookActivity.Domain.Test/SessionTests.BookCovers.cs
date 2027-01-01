@@ -29,6 +29,7 @@ public partial class SessionTests
     }
 
     [Test]
+    [Category("FreshDatabase")]
     public Task PreviewBackfillPreservesTheOriginalAndItsVersion() =>
         WithServicesAsync(async (services, database) =>
         {

@@ -26,7 +26,7 @@ public class QuoteTests : BaseTest
             var active = new ActiveBook(book.Id, _currentUser.Id) { ReadingFraction = 0.0 / 100 };
             db.ActiveBooks.Add(active);
             await db.SaveChangesAsync();
-            foreach (var text in new[] { null, "", "   ", new string('x', 3001) })
+            foreach (var text in new[] { null, "", "   ", "a\0b", new string('x', 3001) })
             {
                 using var scope = services.CreateScope();
                 var result = await scope.ServiceProvider.GetRequiredService<IMediatorHandler>().SendCommandAsync(new AddBookNoteCommand(active.Id, text) { IsQuote = isQuote });

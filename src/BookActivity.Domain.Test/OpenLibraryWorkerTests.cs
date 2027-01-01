@@ -247,7 +247,7 @@ public class OpenLibraryWorkerTests : BaseTest
             var storage = Mock.Of<JobStorage>(s => s.GetConnection() == connection);
             var jobs = new Mock<IBackgroundJobClient>();
             var worker = new AuthorNameBackfill(db, api, new ConfigurationBuilder().Build(), storage,
-                jobs.Object, NullLogger<AuthorNameBackfill>.Instance);
+                jobs.Object, NullLogger<AuthorNameBackfill>.Instance, new AttemptClock());
 
             await worker.ExecuteAsync(before, default);
 
@@ -332,7 +332,7 @@ public class OpenLibraryWorkerTests : BaseTest
                         """));
             var worker = new AuthorNameBackfill(db, api, new ConfigurationBuilder().Build(), storage,
                 Mock.Of<IBackgroundJobClient>(),
-                NullLogger<AuthorNameBackfill>.Instance);
+                NullLogger<AuthorNameBackfill>.Instance, new AttemptClock());
 
             Assert.ThrowsAsync<HttpRequestException>(() => worker.ExecuteAsync(before, default));
             Assert.That(progress.ContainsKey("cursor"), Is.False);
@@ -859,11 +859,13 @@ public class OpenLibraryWorkerTests : BaseTest
         {
             var skipped = OpenLibraryImportTests.Document(1, "Latin title");
             var book = OpenLibraryImportTests.Document(2, "Новая книга");
+            var clock = new AttemptClock();
             var api = new SearchHandler((_, offset) =>
                 Page(offset < 5_000 ? Enumerable.Repeat(skipped, 100) : [book], offset, 5_001));
 
-            await Worker(services, api).RunAsync(default);
+            await Worker(services, api, clock: clock).RunAsync(default);
 
+            Assert.That(clock.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(50)));
             var db = (BookActivityContext)database;
             Assert.That(await db.Books.AnyAsync(b => b.Title == "Новая книга"), Is.True);
             Assert.That((await db.OpenLibraryImportStates.SingleAsync()).SearchOffset, Is.Zero);
@@ -951,7 +953,7 @@ public class OpenLibraryWorkerTests : BaseTest
                 Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(30)) }
             });
 
-            var earliest = DateTime.UtcNow.AddSeconds(30);
+            var earliest = clock.GetUtcNow().UtcDateTime.AddSeconds(30);
             await Worker(services, api, jobs: jobs.Object, clock: clock).RunAsync(default);
 
             var state = await db.OpenLibraryImportStates.AsNoTracking().SingleAsync();
@@ -1192,22 +1194,23 @@ public class OpenLibraryWorkerTests : BaseTest
             await db.SaveChangesAsync();
 
             var retryAt = DateTime.MaxValue;
+            var clock = new AttemptClock();
             var api = new SearchHandler((query, offset) =>
             {
                 if (query.Contains("edition_key:"))
                 {
-                    retryAt = DateTime.UtcNow.AddSeconds(2);
+                    retryAt = clock.GetUtcNow().UtcDateTime.AddSeconds(2);
                     return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
                     {
                         Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(2)) }
                     };
                 }
 
-                Assert.That(DateTime.UtcNow, Is.GreaterThanOrEqualTo(retryAt));
+                Assert.That(clock.GetUtcNow().UtcDateTime, Is.GreaterThanOrEqualTo(retryAt));
                 return Page([OpenLibraryImportTests.Document(2, "Вторая")], offset, 2);
             });
 
-            await Worker(services, api).RunAsync(default);
+            await Worker(services, api, clock: clock).RunAsync(default);
 
             Assert.That(await db.Books.AnyAsync(b => b.Title == "Вторая"), Is.True);
             await db.Entry(record).ReloadAsync();
@@ -1417,7 +1420,7 @@ public class OpenLibraryWorkerTests : BaseTest
         }).Build();
         var host = Mock.Of<IHostEnvironment>(e => e.EnvironmentName == environment);
         return new(services.GetRequiredService<IServiceScopeFactory>(), config, NullLogger<OpenLibraryWorker>.Instance,
-            handler, host, jobs ?? Mock.Of<IBackgroundJobClient>(), clock ?? TimeProvider.System);
+            handler, host, jobs ?? Mock.Of<IBackgroundJobClient>(), clock ?? new AttemptClock());
     }
 
     private sealed class BackoffResponse(AttemptClock clock) : HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
@@ -1431,6 +1434,16 @@ public class OpenLibraryWorkerTests : BaseTest
 
     private sealed class AttemptClock : TimeProvider
     {
+        private readonly DateTimeOffset start =
+            DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+
+        public TimeSpan Elapsed
+        {
+            get; private set;
+        }
+
+        public override DateTimeOffset GetUtcNow() => start + Elapsed;
+
         public Action Expire
         {
             get; private set;
@@ -1438,8 +1451,17 @@ public class OpenLibraryWorkerTests : BaseTest
 
         public override ITimer CreateTimer(TimerCallback callback, object state, TimeSpan dueTime, TimeSpan period)
         {
-            Assert.That(dueTime, Is.EqualTo(TimeSpan.FromMinutes(10)));
-            Expire = () => callback(state);
+            if (dueTime == TimeSpan.FromMinutes(10))
+            {
+                Expire = () => callback(state);
+            }
+            else
+            {
+                Assert.That(dueTime, Is.InRange(TimeSpan.Zero, TimeSpan.FromMinutes(1)));
+                Elapsed += dueTime;
+                callback(state);
+            }
+
             return Mock.Of<ITimer>();
         }
     }

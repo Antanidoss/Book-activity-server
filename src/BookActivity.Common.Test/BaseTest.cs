@@ -14,7 +14,6 @@ public class BaseTest
 {
     protected CurrentUser _currentUser;
     private ServiceProvider _serviceProvider;
-    private string _databaseName;
     private bool _postgresCreated;
 
     [SetUp]
@@ -23,15 +22,17 @@ public class BaseTest
         _serviceProvider = null;
         _currentUser = null;
         _postgresCreated = false;
-        _databaseName = $"BookActivityTest_{Guid.NewGuid():N}";
+        var fresh = TestContext.CurrentContext.Test.AllCategories().Contains("FreshDatabase");
         var configuration = new ConfigurationBuilder()
             .AddJsonFile("appsettings.json")
             .AddEnvironmentVariables()
             .Build();
-        var postgres = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("PostgresSQL"))
+        var connection = fresh ? null : configuration.GetConnectionString("FastPostgres");
+        var postgres = new NpgsqlConnectionStringBuilder(connection ?? configuration.GetConnectionString("PostgresSQL"))
         {
-            Database = _databaseName,
-            Pooling = false
+            Database = $"BookActivityTest_{Guid.NewGuid():N}",
+            // Reuse connections within a clone to avoid exhausting local TCP ports on parallel runs.
+            Pooling = !fresh
         };
         configuration["ConnectionStrings:PostgresSQL"] = postgres.ConnectionString;
 
@@ -49,9 +50,18 @@ public class BaseTest
 
         using var scope = _serviceProvider.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<IDbContext>();
-        if (await dbContext.Database.CanConnectAsync())
-            throw new InvalidOperationException("The generated test database already exists.");
-        await dbContext.Database.MigrateAsync();
+        if (fresh)
+        {
+            if (await dbContext.Database.CanConnectAsync())
+                throw new InvalidOperationException("The generated test database already exists.");
+
+            await dbContext.Database.MigrateAsync();
+        }
+        else
+        {
+            await TestDatabase.CloneAsync(postgres, _serviceProvider);
+        }
+
         _postgresCreated = true;
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         var user = new AppUser("Test", "test@example.com");
