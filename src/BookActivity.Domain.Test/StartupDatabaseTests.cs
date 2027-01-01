@@ -102,6 +102,10 @@ public class StartupDatabaseTests
                 INSERT INTO book_tags ("Key", "Name") VALUES ('test', 'Test');
                 SELECT "Name" FROM book_tags LIMIT 0;
                 SELECT "ActiveBookId", "StyleRatings" FROM book_impressions LIMIT 0;
+                SELECT "UserId" FROM telegram_preferences LIMIT 0;
+                UPDATE telegram_preferences SET "Weekly" = false WHERE false;
+                DELETE FROM telegram_preferences WHERE false;
+                DELETE FROM telegram_logins WHERE false;
                 INSERT INTO dna_usage ("Day", "Requests") VALUES (CURRENT_DATE, 0)
                     ON CONFLICT ("Day") DO UPDATE SET "Requests" = dna_usage."Requests";
                 """, restricted))
