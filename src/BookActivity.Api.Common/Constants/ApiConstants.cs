@@ -4,6 +4,7 @@ namespace BookActivity.Api.Common.Constants
     {
         public const string EmailRateLimit = "email";
         public const string AccountRateLimit = "account";
+        public const string ReadingStoryRateLimit = "reading-story";
 
         //Services
         public const string ActiveBookService = "activeBook";

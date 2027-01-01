@@ -70,6 +70,7 @@ namespace BookActivity.Api
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 options.AddPolicy(ApiConstants.AccountRateLimit, AccountLimit);
                 options.AddPolicy(ApiConstants.EmailRateLimit, AccountLimit);
+                options.AddPolicy(ApiConstants.ReadingStoryRateLimit, AccountLimit);
 
                 static RateLimitPartition<string> AccountLimit(HttpContext context) =>
                     RateLimitPartition.GetFixedWindowLimiter(
