@@ -22,11 +22,25 @@ public class RequestValidationTests
         });
         var arguments = new Dictionary<string, object>();
         if (scenario != "missing")
-            arguments["dto"] = scenario == "null" ? null : new AddBookOpinionDto { BookId = Guid.NewGuid(), Grade = 100, Description = "review" };
+        {
+            arguments["dto"] = scenario == "null" ? null : new AddBookOpinionDto
+            {
+                BookId = Guid.NewGuid(),
+                Grade = scenario == "invalid" ? 100 : 4,
+                Description = "review"
+            };
+        }
+
         if (scenario == "malformed")
             action.ModelState.AddModelError("dto", "Invalid JSON.");
+
         var context = new ActionExecutingContext(action, new List<IFilterMetadata>(), arguments, new object());
         new DtoValidatorAttribute().OnActionExecuting(context);
         Assert.That(context.Result, Is.TypeOf<BadRequestObjectResult>());
+        if (scenario == "malformed")
+        {
+            var problem = (ValidationProblemDetails)((BadRequestObjectResult)context.Result).Value;
+            Assert.That(problem.Errors["dto"], Is.EqualTo(new[] { "Invalid JSON." }));
+        }
     }
 }

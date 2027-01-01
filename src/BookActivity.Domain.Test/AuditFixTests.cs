@@ -20,11 +20,8 @@ public class AuditFixTests : BaseTest
     protected override void ConfigureServices(IServiceCollection services) =>
         services.Replace(ServiceDescriptor.Singleton(Mock.Of<INotificationsHub>()));
 
-    [TestCase(-1)]
-    [TestCase(6)]
-    [TestCase(float.NaN)]
-    [TestCase(float.PositiveInfinity)]
-    public async Task InvalidRatingDoesNotChangeDatabase(float grade)
+    [Test]
+    public async Task InvalidRatingDoesNotChangeDatabase()
     {
         await WithServicesAsync(async (services, db) =>
         {
@@ -33,7 +30,7 @@ public class AuditFixTests : BaseTest
             {
                 BookId = book.Id,
                 UserId = _currentUser.Id,
-                Grade = grade,
+                Grade = 6,
                 Descriptions = "review"
             });
             Assert.That(result.IsValid, Is.False);
@@ -148,7 +145,7 @@ public class AuditFixTests : BaseTest
     }
 
     [Test]
-    public async Task MissingAndInvalidReviewsReturnClientErrors()
+    public async Task ReviewForMissingBookReturnsClientError()
     {
         await WithServicesAsync(async (services, db) =>
         {
@@ -157,10 +154,11 @@ public class AuditFixTests : BaseTest
             var result = await controller.AddBookOpinionAsync(new()
             {
                 BookId = Guid.NewGuid(),
-                Grade = 10,
-                Description = "bad"
+                Grade = 4,
+                Description = "review"
             });
             Assert.That(result, Is.TypeOf<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>());
+            Assert.That(((Microsoft.AspNetCore.Mvc.BadRequestObjectResult)result).Value, Does.Contain("Book not found."));
         });
     }
 

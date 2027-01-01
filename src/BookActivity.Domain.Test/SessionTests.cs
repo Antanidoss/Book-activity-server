@@ -589,6 +589,11 @@ public partial class SessionTests : BaseTest
                 email = "unknown@example.com",
                 password = "wrong"
             })).Content.ReadAsStringAsync();
+            using var json = System.Text.Json.JsonDocument.Parse(unknown);
+            Assert.That(json.RootElement.GetProperty("success").GetBoolean(), Is.False);
+            Assert.That(json.RootElement.GetProperty("errorCode").GetInt32(), Is.EqualTo(1002));
+            Assert.That(json.RootElement.GetProperty("errorMessage").GetString(), Is.Not.Null);
+
             for (var i = 0; i < 5; i++)
             {
                 var wrong = await (await client.PostAsJsonAsync("/user/authentication", new
