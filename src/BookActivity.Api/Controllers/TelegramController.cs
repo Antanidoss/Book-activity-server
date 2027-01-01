@@ -2,6 +2,7 @@ using System.Security.Claims;
 using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Middleware;
 using BookActivity.Domain.Commands.AppUserCommands;
+using BookActivity.Domain.Models;
 using BookActivity.Shared.Models;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
@@ -73,7 +74,7 @@ public sealed class TelegramController(ISender mediator, IConfiguration configur
 
         var session = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
         var result = await mediator.Send(new TelegramLogin(input?.InitData, UserId(),
-            session.Properties?.IssuedUtc, input?.UserId), ct);
+            LoginSession.SignedInAt(session.Properties), input?.UserId), ct);
         return ResponseFor(result.Error);
     }
 

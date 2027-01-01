@@ -113,16 +113,23 @@ namespace BookActivity.Infrastructure.Data
                 };
                 options.Events.OnValidatePrincipal = async context =>
                 {
+                    var issued = context.Properties.IssuedUtc;
                     await SecurityStampValidator.ValidatePrincipalAsync(context);
+                    context.Properties.IssuedUtc = issued;
+                    context.ShouldRenew = false;
+
                     if (context.Principal?.Identity?.IsAuthenticated == true)
                     {
                         var manager = context.HttpContext.RequestServices.GetRequiredService<UserManager<AppUser>>();
                         var user = await manager.GetUserAsync(context.Principal);
                         if (user == null || await manager.IsLockedOutAsync(user))
+                        {
                             context.RejectPrincipal();
+                            return;
+                        }
+
+                        LoginSession.ValidateTelegram(context);
                     }
-                    // Refresh claims without extending the explicitly bounded session lifetime.
-                    context.ShouldRenew = false;
                 };
             });
 

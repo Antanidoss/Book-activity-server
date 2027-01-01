@@ -3,6 +3,7 @@ using BookActivity.Api.Common.Constants;
 using BookActivity.Api.Common.Extansions;
 using BookActivity.Domain.Commands.AppUserCommands;
 using BookActivity.Domain.Commands.AppUserCommands.EmailVerification;
+using BookActivity.Domain.Models;
 using BookActivity.Shared.Models;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
@@ -29,7 +30,7 @@ public sealed class EmailController(ISender sender, IConfiguration configuration
     {
         var session = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
         return await Execute(new RequestEmailCode(input?.Email, UserId(), input?.Password,
-            session.Properties?.IssuedUtc), ct);
+            LoginSession.SignedInAt(session.Properties)), ct);
     }
 
     [Authorize]
