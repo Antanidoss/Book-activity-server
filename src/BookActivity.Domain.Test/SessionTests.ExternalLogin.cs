@@ -139,6 +139,11 @@ public partial class SessionTests
             current = await client.GetFromJsonAsync<JsonElement>("/user/getCurrentUser");
             Assert.That(current.GetProperty("result").GetProperty("registrationSession").GetBoolean(), Is.True);
             Assert.That(await client.GetFromJsonAsync<string[]>(linkablePath), Is.EqualTo(new[] { otherProvider }));
+            var unlink = $"/user/external/{provider}/unlink";
+            using var last = await client.PostAsync(unlink, null);
+            Assert.That(last.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await last.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errorCode").GetInt32(),
+                Is.EqualTo(1017));
             const string newEmail = "replacement@example.net";
             (await client.PostAsJsonAsync(ChangeCode, new
             {
@@ -166,8 +171,15 @@ public partial class SessionTests
             Assert.That(current.GetProperty("result").GetProperty("registrationSession").GetBoolean(), Is.False);
             Assert.That(await client.GetFromJsonAsync<string[]>(linkablePath), Is.Empty);
             Assert.That(await client.GetFromJsonAsync<string[]>("/user/external"), Is.EquivalentTo(providers));
+            using var removed = await client.PostAsync($"/user/external/{otherProvider}/unlink", null);
+            Assert.That(removed.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That((await client.GetAsync(linkablePath)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(await users.FindByLoginAsync(otherProvider, secondLogin.ProviderKey), Is.Null);
             client.DefaultRequestHeaders.Remove("Cookie");
-            await users.SetLockoutEndDateAsync(reader, DateTimeOffset.UtcNow.AddMinutes(10));
+            await scope.ServiceProvider.GetRequiredService<BookActivity.Domain.Interfaces.IDbContext>()
+                .Entry(reader).ReloadAsync();
+            var lockout = await users.SetLockoutEndDateAsync(reader, DateTimeOffset.UtcNow.AddMinutes(10));
+            Assert.That(lockout.Succeeded, Is.True);
             using var locked = await Complete("login");
             Assert.That(locked.Headers.Location.Query, Does.Contain("errorCode=1003"));
         }, web =>

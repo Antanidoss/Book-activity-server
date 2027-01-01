@@ -1,6 +1,6 @@
 # PostgreSQL и сессии при развёртывании
 
-Перед выпуском [интеграции Telegram](telegram.md) примените миграцию `AddTelegramPreferences` и повторно выполните [скрипт прав API](../scripts/grant-api.sql). Рабочая роль получает доступ к настройкам и может удалять привязку через представление `telegram_logins`. Право удаления из `user_logins` ей не требуется.
+Перед выпуском [интеграции Telegram](telegram.md) примените миграции `AddTelegramPreferences` и `AddOAuthLoginView` и повторно выполните [скрипт прав API](../scripts/grant-api.sql). Рабочая роль получает доступ к настройкам и может удалять привязку через представления `telegram_logins` (Telegram) и `oauth_logins` (Google, Яндекс ID). Право удаления из `user_logins` ей не требуется.
 
 ## Новая установка
 

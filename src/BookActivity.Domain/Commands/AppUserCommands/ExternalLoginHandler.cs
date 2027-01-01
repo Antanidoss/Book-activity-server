@@ -4,6 +4,7 @@ using BookActivity.Domain.Models;
 using BookActivity.Shared.Models;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
 using System.Threading;
@@ -20,14 +21,21 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
             return ApiErrorCode.ExternalLoginFailed;
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.AcquireLockAsync($"external:{request.Provider}:{request.Key}", ct);
+        await db.AcquireLockAsync(ExternalLogin.IdentityLock(request.Provider, request.Key), ct);
         var owner = await users.FindByLoginAsync(request.Provider, request.Key);
         var login = new UserLoginInfo(request.Provider, request.Key, request.Provider);
 
         if (request.LinkUserId is Guid id)
         {
-            await db.AcquireLockAsync($"external-user:{id}:{request.Provider}", ct);
+            await db.AcquireLockAsync(ExternalLogin.ProviderLock(id, request.Provider), ct);
             var user = await users.FindByIdAsync(id.ToString());
+            if (request.ExpectedStamp != null && (user == null ||
+                await db.Users.AsNoTracking().Where(u => u.Id == id).Select(u => u.SecurityStamp)
+                    .SingleOrDefaultAsync(ct) != request.ExpectedStamp))
+            {
+                return ApiErrorCode.ExternalLoginFailed;
+            }
+
             if (user == null || await users.IsLockedOutAsync(user) || (owner != null && owner.Id != id) ||
                 (request.Provider == "Telegram" && (user.IsDemo || await users.IsInRoleAsync(user, "Admin"))))
             {

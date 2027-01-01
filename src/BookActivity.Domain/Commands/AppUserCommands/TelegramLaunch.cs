@@ -9,10 +9,10 @@ using System.Text.Json;
 
 namespace BookActivity.Domain.Commands.AppUserCommands;
 
-internal static class TelegramLaunch
+internal sealed record TelegramLaunch(string Key, string Label, string Start, DateTimeOffset Expires)
 {
     // https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
-    public static string Verify(string data, string botToken, DateTimeOffset now)
+    public static TelegramLaunch Verify(string data, string botToken, DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(botToken) || string.IsNullOrEmpty(data) || data.Length > 16384)
         {
@@ -51,9 +51,20 @@ internal static class TelegramLaunch
         try
         {
             using var user = JsonDocument.Parse(json);
-            return user.RootElement.ValueKind == JsonValueKind.Object &&
-                user.RootElement.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number &&
-                id.TryGetInt64(out var key) && key > 0 ? key.ToString(CultureInfo.InvariantCulture) : null;
+            var root = user.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("id", out var id) ||
+                id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out var key) || key <= 0)
+            {
+                return null;
+            }
+
+            var number = key.ToString(CultureInfo.InvariantCulture);
+            var label = root.TryGetProperty("username", out var name) && name.ValueKind == JsonValueKind.String &&
+                name.GetString() is { Length: > 0 and <= 64 } username &&
+                username.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ? $"@{username} ({number})" : number;
+            fields.TryGetValue("start_param", out var start);
+            return new(number, label, start?.Length <= 64 ? start : null,
+                DateTimeOffset.FromUnixTimeSeconds(issued).AddMinutes(15));
         }
         catch (JsonException)
         {

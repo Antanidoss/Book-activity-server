@@ -106,6 +106,7 @@ public class StartupDatabaseTests
                 UPDATE telegram_preferences SET "Weekly" = false WHERE false;
                 DELETE FROM telegram_preferences WHERE false;
                 DELETE FROM telegram_logins WHERE false;
+                DELETE FROM oauth_logins WHERE false;
                 INSERT INTO dna_usage ("Day", "Requests") VALUES (CURRENT_DATE, 0)
                     ON CONFLICT ("Day") DO UPDATE SET "Requests" = dna_usage."Requests";
                 """, restricted))
