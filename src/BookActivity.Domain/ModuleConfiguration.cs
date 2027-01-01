@@ -109,6 +109,11 @@ namespace BookActivity.Domain
             RegisterValidation<SaveDnaFeedback, DnaFeedbackValidator>(services);
             services.AddScoped<IRequestHandler<GetDiary, DiarySummary>, DiaryQuery>();
             services.AddScoped<IRequestHandler<GetReadingMonth, ReadingMonth>, ReadingMonthQuery>();
+            services.AddSingleton<ReadingStoryCards>();
+            services.AddSingleton<IRequestHandler<PrepareReadingStory, (Guid, PostError)>>(
+                s => s.GetRequiredService<ReadingStoryCards>());
+            services.AddSingleton<IRequestHandler<GetReadingStory, byte[]>>(
+                s => s.GetRequiredService<ReadingStoryCards>());
             services.AddScoped<IRequestHandler<SaveGoals, bool>, DiaryCommands>();
             services.AddScoped<IRequestHandler<SaveReadingTimeZone, bool>, DiaryCommands>();
             services.AddScoped<IRequestHandler<Reread, bool>, DiaryCommands>();
