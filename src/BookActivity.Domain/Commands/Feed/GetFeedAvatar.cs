@@ -25,11 +25,12 @@ internal sealed class GetFeedAvatarHandler(IDbContext db) : IRequestHandler<GetF
             return null;
         }
 
+        var reviews = FeedPresentation.Reviews(db);
         var data = await db.Users
             .Where(u => u.Id == request.UserId && u.AvatarImage != null &&
-                u.AvatarImage.Length >= 1 && u.AvatarImage.Length <= AvatarThumbnail.MaxStoredBytes)
+                u.AvatarImage.Length >= 1 && u.AvatarImage.Length <= AppUserCommand.MaxAvatarBytes)
             .Where(u => db.Posts.Any(p => p.UserId == u.Id) ||
-                db.BookOpinions.Any(o => o.UserId == u.Id) ||
+                reviews.Any(o => o.UserId == u.Id) ||
                 db.PostComments.Any(c => c.UserId == u.Id) ||
                 db.BookNotes.Any(n => n.IsQuote && n.ActiveBook.UserId == u.Id))
             .Select(u => u.AvatarImage)
@@ -40,6 +41,14 @@ internal sealed class GetFeedAvatarHandler(IDbContext db) : IRequestHandler<GetF
         }
 
         using var codec = SKCodec.Create(new MemoryStream(data, writable: false));
+        if (data.Length > AvatarThumbnail.MaxStoredBytes)
+        {
+            return codec?.EncodedFormat is SKEncodedImageFormat.Png or SKEncodedImageFormat.Jpeg &&
+                AvatarThumbnail.TryCreate(codec, out var thumbnail)
+                ? new FeedAvatar(thumbnail, "image/png")
+                : null;
+        }
+
         return codec?.EncodedFormat switch
         {
             SKEncodedImageFormat.Png => new FeedAvatar(data, "image/png"),
