@@ -53,7 +53,10 @@ public partial class SessionTests
         var external = new ProviderBackchannel(provider, "https://localhost:5001");
         await WithApi(async (client, services) =>
         {
-            var launch = new { initData = SignedLaunch(5000000001) };
+            var launch = new
+            {
+                initData = SignedLaunch(5000000001)
+            };
             using var guest = await client.PostAsJsonAsync(TelegramPath + "login", launch);
             var data = await guest.Content.ReadFromJsonAsync<JsonElement>();
             var ticket = data.GetProperty("browserRequest").GetString();
@@ -96,14 +99,25 @@ public partial class SessionTests
             client.DefaultRequestHeaders.Add("Cookie", $"{browserSession}; {pending.Split(';')[0]}");
             var nonce = QueryHelpers.ParseQuery(response.Headers.Location.Query)["confirm"].Single();
             var path = TelegramPath + "browser";
-            using var preview = await client.PostAsJsonAsync(path, new { nonce });
+            using var preview = await client.PostAsJsonAsync(path, new
+            {
+                nonce
+            });
             var info = await preview.Content.ReadFromJsonAsync<JsonElement>();
             Assert.That(info.GetProperty("userName").GetString(), Is.EqualTo(reader.UserName));
             Assert.That(info.GetProperty("telegram").GetString(), Is.EqualTo("@reader (5000000001)"));
-            using var wrong = await client.PostAsJsonAsync(path, new { nonce = "wrong", confirm = true });
+            using var wrong = await client.PostAsJsonAsync(path, new
+            {
+                nonce = "wrong",
+                confirm = true
+            });
             Assert.That(wrong.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That(await users.FindByLoginAsync("Telegram", "5000000001"), Is.Null);
-            using var confirmed = await client.PostAsJsonAsync(path, new { nonce, confirm = true });
+            using var confirmed = await client.PostAsJsonAsync(path, new
+            {
+                nonce,
+                confirm = true
+            });
             Assert.That(confirmed.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That((await users.FindByLoginAsync("Telegram", "5000000001")).Id, Is.EqualTo(reader.Id));
             var current = await client.GetFromJsonAsync<JsonElement>("/user/getCurrentUser");

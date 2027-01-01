@@ -84,7 +84,10 @@ public sealed class ExternalLoginController(IAuthenticationSchemeProvider scheme
 
         var id = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var error = await mediator.Send(new UnlinkLogin(id, provider), ct);
-        return error.HasValue ? BadRequest(new { errorCode = (int)error.Value }) : NoContent();
+        return error.HasValue ? BadRequest(new
+        {
+            errorCode = (int)error.Value
+        }) : NoContent();
     }
 
     [Authorize]
