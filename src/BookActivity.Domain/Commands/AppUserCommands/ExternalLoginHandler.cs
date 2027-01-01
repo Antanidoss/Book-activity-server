@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 namespace BookActivity.Domain.Commands.AppUserCommands;
 
 internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInManager<AppUser> signIn,
-    IDbContext db, EmailCodes codes) : IRequestHandler<ExternalLogin, ApiErrorCode?>
+    IDbContext db, EmailCodes codes, TimeProvider clock) : IRequestHandler<ExternalLogin, ApiErrorCode?>
 {
     public async Task<ApiErrorCode?> Handle(ExternalLogin request, CancellationToken ct)
     {
@@ -99,7 +99,10 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
             return ApiErrorCode.ExternalLoginFailed;
 
         await transaction.CommitAsync(ct);
-        var properties = LoginSession.Properties(request.RememberMe);
+        var now = clock.GetUtcNow();
+        var properties = request.Provider == TelegramAccountHandler.Provider
+            ? LoginSession.Telegram(now, now)
+            : LoginSession.Properties(request.RememberMe);
         if (registering)
         {
             properties.Items[CurrentUser.RegistrationSessionKey] = bool.TrueString;

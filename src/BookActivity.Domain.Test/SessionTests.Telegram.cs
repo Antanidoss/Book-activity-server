@@ -242,37 +242,138 @@ public partial class SessionTests
         }, TelegramHost);
     }
 
-    [Test]
-    public async Task TelegramResumeUsesTheOriginalSessionWithoutExtendingItsLifetime()
+    [TestCase("signup", 49)]
+    [TestCase("link", 168)]
+    [TestCase("login", 168)]
+    public async Task TelegramSessionLastsOneDayFromActivityButAtMostOneWeek(string flow, int expiresAfterHours)
     {
+        const string origin = "https://reader.example";
         var clock = new Mock<TimeProvider>();
-        var now = DateTimeOffset.UtcNow;
+        var start = DateTimeOffset.UtcNow;
+        var now = start;
         clock.Setup(c => c.GetUtcNow()).Returns(() => now);
         await WithApi(async (client, _) =>
         {
-            using var signup = await client.PostAsJsonAsync(TelegramPath + "login", new
+            void AcceptSession(HttpResponseMessage response)
             {
-                initData = SignedLaunch(7353),
-                createAccount = true
+                response.EnsureSuccessStatusCode();
+                var cookie = response.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(SessionCookiePrefix));
+                Assert.That(cookie, Does.Not.Contain("expires=").IgnoreCase);
+                client.DefaultRequestHeaders.Remove("Cookie");
+                client.DefaultRequestHeaders.Add("Cookie", cookie.Split(';')[0]);
+            }
+
+            client.DefaultRequestHeaders.Remove("Origin");
+            client.DefaultRequestHeaders.Add("Origin", origin);
+            var initData = SignedLaunch(7353);
+            if (flow == "link")
+            {
+                await Login(client);
+                now = start.AddMinutes(4);
+            }
+            else if (flow == "login")
+            {
+                using var signup = await client.PostAsJsonAsync(TelegramPath + "login",
+                    new
+                    {
+                        initData,
+                        createAccount = true
+                    });
+                signup.EnsureSuccessStatusCode();
+            }
+
+            const string current = "/user/getCurrentUser";
+            var action = flow == "link" ? "link" : "login";
+            using var session = await client.PostAsJsonAsync(TelegramPath + action, new
+            {
+                initData,
+                createAccount = flow == "signup"
             });
-            signup.EnsureSuccessStatusCode();
-            var cookie = signup.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(SessionCookiePrefix));
-            client.DefaultRequestHeaders.Add("Cookie", cookie.Split(';')[0]);
+            AcceptSession(session);
 
-            now = DateTimeOffset.UtcNow.AddMinutes(29);
-            using var resumed = await client.GetAsync("/user/getCurrentUser");
-            Assert.That(resumed.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(resumed.Headers.Contains("Set-Cookie"), Is.False);
+            if (flow == "signup")
+            {
+                now = start.AddHours(1);
+                await CheckBackgroundRequests(client);
+            }
 
-            now = now.AddMinutes(2);
-            using var expired = await client.GetAsync("/user/getCurrentUser");
+            now = start.AddHours(2);
+            using var activity = await client.GetAsync(TelegramPath + "settings");
+            AcceptSession(activity);
+
+            now = start.AddHours(25);
+            using var sameOrigin = new HttpRequestMessage(HttpMethod.Get, current);
+            client.DefaultRequestHeaders.Remove("Origin");
+            sameOrigin.Headers.Add("Sec-Fetch-Site", "same-origin");
+            using var resumed = await client.SendAsync(sameOrigin);
+            AcceptSession(resumed);
+            client.DefaultRequestHeaders.Add("Origin", origin);
+
+            if (flow != "link")
+            {
+                using var change = await client.PostAsJsonAsync(ChangeCode, new
+                {
+                    email = "new@example.org"
+                });
+                await AssertRecoveryError(change, ApiErrorCode.RecentLoginRequired);
+            }
+
+            while (now.AddHours(24) < start.AddHours(expiresAfterHours))
+            {
+                now = now.AddHours(21);
+                using var next = await client.GetAsync(current);
+                AcceptSession(next);
+            }
+
+            now = start.AddHours(expiresAfterHours).AddSeconds(-2);
+            using var last = await client.GetAsync(current);
+            last.EnsureSuccessStatusCode();
+
+            // Replay the same cookie, ignoring any renewal from the previous request.
+            now = start.AddHours(expiresAfterHours).AddSeconds(1);
+            using var expired = await client.GetAsync(current);
             Assert.That(expired.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         }, web =>
         {
             TelegramHost(web);
-            web.ConfigureServices(services => services.PostConfigure<CookieAuthenticationOptions>(
-                IdentityConstants.ApplicationScheme, options => options.TimeProvider = clock.Object));
+            web.ConfigureAppConfiguration(c => c.AddInMemoryCollection(new Dictionary<string, string>
+            {
+                ["ClientAddress"] = origin + ":443/"
+            }));
+            web.ConfigureServices(services =>
+            {
+                services.AddSingleton(clock.Object);
+                services.PostConfigure<SecurityStampValidatorOptions>(options => options.TimeProvider = clock.Object);
+                services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme,
+                    options => options.TimeProvider = clock.Object);
+            });
         });
+    }
+
+    private static async Task CheckBackgroundRequests(HttpClient client)
+    {
+        static void Check(HttpResponseMessage response)
+        {
+            using (response)
+            {
+                response.EnsureSuccessStatusCode();
+                Assert.That(response.Headers.Contains("Set-Cookie"), Is.False,
+                    response.RequestMessage.RequestUri.ToString());
+            }
+        }
+
+        Check(await client.GetAsync("/api/stories"));
+        Check(await client.PostAsync("/notificationsHub/negotiate", null));
+        Check(await client.GetAsync("/api/feed/memory"));
+        Check(await client.PostAsJsonAsync("/api/feed/views", Array.Empty<object>()));
+        Check(await client.PostAsJsonAsync("/graphql", new
+        {
+            query = "{ notifications { totalCount } }"
+        }));
+
+        using var foreign = new HttpRequestMessage(HttpMethod.Get, "/user/getCurrentUser");
+        foreign.Headers.Add("Origin", "https://untrusted.example");
+        Check(await client.SendAsync(foreign));
     }
 
     [Test]
@@ -370,7 +471,9 @@ public partial class SessionTests
                 initData = SignedLaunch(50)
             };
             await Login(client);
-            (await client.PostAsJsonAsync(TelegramPath + "link", launch)).EnsureSuccessStatusCode();
+            using var linked = await client.PostAsJsonAsync(TelegramPath + "link", launch);
+            linked.EnsureSuccessStatusCode();
+            var session = linked.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(SessionCookiePrefix));
             client.DefaultRequestHeaders.Remove("Cookie");
             client.DefaultRequestHeaders.Remove("Origin");
             client.DefaultRequestHeaders.Add("Origin", "http://localhost:3001");
@@ -389,6 +492,10 @@ public partial class SessionTests
             using var denied = await client.PostAsJsonAsync(TelegramPath + "login", launch);
             Assert.That(denied.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That(denied.Headers.Contains("Set-Cookie"), Is.False);
+
+            client.DefaultRequestHeaders.Add("Cookie", session.Split(';')[0]);
+            using var elevated = await client.GetAsync("/user/getCurrentUser");
+            Assert.That(elevated.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         }, web =>
         {
             TelegramHost(web);
@@ -417,7 +524,11 @@ public partial class SessionTests
             };
             await Login(client);
             Assert.That((await client.PutAsJsonAsync(settings, prefs)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-            (await client.PostAsJsonAsync(TelegramPath + "link", launch)).EnsureSuccessStatusCode();
+            using var link = await client.PostAsJsonAsync(TelegramPath + "link", launch);
+            link.EnsureSuccessStatusCode();
+            var linked = link.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(SessionCookiePrefix));
+            client.DefaultRequestHeaders.Remove("Cookie");
+            client.DefaultRequestHeaders.Add("Cookie", linked.Split(';')[0]);
             var defaults = await client.GetFromJsonAsync<JsonElement>(settings);
             Assert.That(defaults.GetProperty("linked").GetBoolean(), Is.True);
             Assert.That(defaults.GetProperty("telegramId").GetString(), Is.EqualTo("5000000001"));
@@ -428,6 +539,10 @@ public partial class SessionTests
                 initData = SignedLaunch(55)
             });
             Assert.That(other.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            using var logout = await client.PostAsync("/user/logout", null);
+            logout.EnsureSuccessStatusCode();
+            using var signedOut = await client.GetAsync(settings);
+            Assert.That(signedOut.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             client.DefaultRequestHeaders.Remove("Cookie");
 
             using var login = await client.PostAsJsonAsync(TelegramPath + "login", launch);

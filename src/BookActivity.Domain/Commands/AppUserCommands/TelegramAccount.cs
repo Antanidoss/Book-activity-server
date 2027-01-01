@@ -2,6 +2,7 @@ using BookActivity.Domain.Interfaces;
 using BookActivity.Domain.Models;
 using BookActivity.Shared.Models;
 using MediatR;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using System.Text.Json;
@@ -24,7 +25,7 @@ public sealed record TelegramSettings(bool Linked, bool Notifications, bool Remi
 public sealed record SaveTelegramSettings(Guid UserId, bool Notifications, bool Reminders, bool Weekly)
     : IRequest<ApiErrorCode?>;
 
-internal sealed class TelegramAccountHandler(IDbContext db, UserManager<AppUser> users, SignInManager<AppUser> signIn,
+internal sealed class TelegramAccountHandler(IDbContext db, SignInManager<AppUser> signIn,
     ISender sender, IConfiguration configuration, TimeProvider clock, IDataProtectionProvider protection) :
     IRequestHandler<TelegramLogin, TelegramLoginResult>,
     IRequestHandler<GetTelegramSettings, TelegramSettings>,
@@ -66,6 +67,12 @@ internal sealed class TelegramAccountHandler(IDbContext db, UserManager<AppUser>
 
         var error = await sender.Send(new ExternalLogin(Provider, key, null, request.LinkUserId,
             RememberMe: false, RejectAdmin: true, CreateTelegramAccount: request.CreateAccount), ct);
+        if (error == null && request.LinkUserId.HasValue)
+        {
+            await signIn.Context.SignInAsync(IdentityConstants.ApplicationScheme, signIn.Context.User,
+                LoginSession.Telegram(request.SignedInAt.Value, now));
+        }
+
         return new(error == null, error);
     }
 

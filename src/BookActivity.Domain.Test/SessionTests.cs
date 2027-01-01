@@ -526,7 +526,9 @@ public partial class SessionTests : BaseTest
             var ticket = options.TicketDataFormat.Unprotect(cookie[(cookie.IndexOf('=') + 1)..]);
             Assert.That((ticket.Properties.ExpiresUtc - ticket.Properties.IssuedUtc)?.TotalMinutes,
                 Is.EqualTo(rememberMe ? 10080 : 30).Within(1));
-            Assert.That((await client.GetAsync("/user/getCurrentUser")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using var current = await client.GetAsync("/user/getCurrentUser");
+            Assert.That(current.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(current.Headers.Contains("Set-Cookie"), Is.False);
             Assert.That((await client.DeleteAsync("/book/remove?bookId=" + Guid.NewGuid())).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
             Assert.That((await client.PostAsync("/user/logout", null)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             // Replay the old cookie, rather than accepting the browser's deletion cookie.
