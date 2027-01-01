@@ -13,6 +13,9 @@ namespace BookActivity.Domain.Commands.Feed;
 
 internal static class FeedPresentation
 {
+    internal static IQueryable<BookOpinion> Reviews(IDbContext db) =>
+        db.BookOpinions.Where(o => !string.IsNullOrWhiteSpace(o.Description));
+
     public static async Task<IReadOnlyList<FeedItem>> PopulateAsync(
         IDbContext db, IReadOnlyList<FeedItem> items, Guid? viewerId, bool avatarUrls, CancellationToken ct)
     {
@@ -95,7 +98,7 @@ internal static class FeedPresentation
     }
 
     internal static Task<Dictionary<Guid, string>> AvatarUrlsAsync(IQueryable<AppUser> authors, CancellationToken ct) =>
-        authors.Where(u => u.AvatarImage.Length >= 1 && u.AvatarImage.Length <= AvatarThumbnail.MaxStoredBytes)
+        authors.Where(u => u.AvatarImage.Length >= 1 && u.AvatarImage.Length <= AppUserCommand.MaxAvatarBytes)
             .Select(u => new { u.Id, Version = SHA256.HashData(u.AvatarImage) })
             .ToDictionaryAsync(u => u.Id, u => $"/api/feed/avatars/{u.Id}?v={Convert.ToHexString(u.Version)}", ct);
 }

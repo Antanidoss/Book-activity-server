@@ -8,18 +8,44 @@ using BookActivity.Domain.Models;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
 
 namespace BookActivity.Domain.Test;
 
 public partial class SessionTests
 {
     [Test]
+    public async Task ReviewServesABoundedThumbnailForALargeLegacyAvatar()
+    {
+        await WithApi(async (client, services) =>
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IDbContext>();
+            using var image = new SKBitmap(512, 512, SKColorType.Rgba8888, SKAlphaType.Opaque);
+            new Random(42).NextBytes(image.GetPixelSpan());
+            using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+            Assert.That(png.Size, Is.GreaterThan(300 * 1024));
+            var author = new AppUser("Reader", png.ToArray(), "reader@example.org");
+            db.Users.Add(author);
+            var book = await DbDataCreator.CreateBookAsync(db);
+            db.BookOpinions.Add(new BookOpinion(5, "Review", author.Id, book.Id));
+            await db.SaveChangesAsync();
+
+            var feed = await client.GetFromJsonAsync<JsonElement>("/api/feed/guest?avatarUrls=true");
+            var url = feed[0].GetProperty("avatarUrl").GetString();
+            var thumbnail = await client.GetByteArrayAsync(url);
+            Assert.That(thumbnail.Length, Is.LessThanOrEqualTo(300 * 1024));
+            Assert.That(SKBitmap.DecodeBounds(thumbnail).Size, Is.EqualTo(new SKSizeI(256, 256)));
+        });
+    }
+
+    [Test]
     public async Task FeedProjectsOnlyAvatarVersionsAndBoundsLegacyUploads()
     {
         await WithServicesAsync(async (services, db) =>
         {
             var user = await db.Users.SingleAsync(u => u.Id == _currentUser.Id);
-            user.AvatarImage = new byte[1024 * 1024];
+            user.AvatarImage = new byte[5 * 1024 * 1024 + 1];
             var post = new Post { UserId = user.Id, Content = "[]" };
             db.Posts.Add(post);
             await db.SaveChangesAsync();
@@ -144,7 +170,12 @@ public partial class SessionTests
             await db.SaveChangesAsync();
             Assert.That((await client.GetAsync(url)).StatusCode, Is.EqualTo(HttpStatusCode.NotModified));
             note.IsQuote = false;
-            db.BookOpinions.Add(new BookOpinion(4, "Review", author.Id, book.Id));
+            var review = new BookOpinion(4, "", author.Id, book.Id);
+            db.BookOpinions.Add(review);
+            await db.SaveChangesAsync();
+            Assert.That((await client.GetAsync(url)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+            review.Description = "Review";
             await db.SaveChangesAsync();
             Assert.That((await client.GetAsync(url)).StatusCode, Is.EqualTo(HttpStatusCode.NotModified));
         });

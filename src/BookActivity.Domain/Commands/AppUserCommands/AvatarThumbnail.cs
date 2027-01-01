@@ -54,8 +54,14 @@ internal static class AvatarThumbnail
 
         stream.Position = 0;
         using var codec = SKCodec.Create(stream);
-        if (codec == null || codec.EncodedFormat != (png ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg) ||
-            codec.Info.Width is < 1 or > MaxSide || codec.Info.Height is < 1 or > MaxSide)
+        return codec?.EncodedFormat == (png ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg) &&
+            TryCreate(codec, out thumbnail);
+    }
+
+    internal static bool TryCreate(SKCodec codec, out byte[] thumbnail)
+    {
+        thumbnail = null;
+        if (codec.Info.Width is < 1 or > MaxSide || codec.Info.Height is < 1 or > MaxSide)
         {
             return false;
         }
