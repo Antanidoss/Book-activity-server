@@ -149,20 +149,32 @@ public partial class SessionTests
                 .Single(c => c.StartsWith("__Host-BookActivity.Pending="));
             Assert.That(pending, Does.Contain("httponly").IgnoreCase.And.Contain("secure").IgnoreCase);
             client.DefaultRequestHeaders.Add("Cookie", pending.Split(';')[0]);
-            using var wrong = await client.PostAsJsonAsync(RegisterTelegram, new { nonce = "other" });
+            using var wrong = await client.PostAsJsonAsync(RegisterTelegram, new
+            {
+                nonce = "other"
+            });
             Assert.That(wrong.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-            using var created = await client.PostAsJsonAsync(RegisterTelegram, new { nonce });
+            using var created = await client.PostAsJsonAsync(RegisterTelegram, new
+            {
+                nonce
+            });
             Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             var cookie = created.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(SessionCookiePrefix));
             Assert.That(cookie, Does.Contain("expires=").IgnoreCase);
             var reader = await users.FindByLoginAsync("Telegram", mock.Id.ToString());
             Assert.That(reader.Email, Is.Null);
             Assert.That(await users.FindByLoginAsync("Telegram", "9999999999999"), Is.Null);
-            using var reused = await client.PostAsJsonAsync(RegisterTelegram, new { nonce });
+            using var reused = await client.PostAsJsonAsync(RegisterTelegram, new
+            {
+                nonce
+            });
             Assert.That(reused.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
 
             client.DefaultRequestHeaders.Remove("Cookie");
-            var launch = new { initData = SignedLaunch(mock.Id) };
+            var launch = new
+            {
+                initData = SignedLaunch(mock.Id)
+            };
             using var mini = await client.PostAsJsonAsync(TelegramPath + "login", launch);
             var result = await mini.Content.ReadFromJsonAsync<JsonElement>();
             Assert.That(result.GetProperty("linked").GetBoolean(), Is.True);
