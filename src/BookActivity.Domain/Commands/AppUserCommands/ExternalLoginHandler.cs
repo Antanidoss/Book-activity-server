@@ -20,6 +20,13 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
         if (string.IsNullOrWhiteSpace(request.Key))
             return ApiErrorCode.ExternalLoginFailed;
 
+        var telegram = request.Provider == TelegramAccountHandler.Provider;
+        if (telegram && request.LinkUserId.HasValue && request.ExpectedStamp == null &&
+            (!request.SignedInAt.HasValue || request.SignedInAt < clock.GetUtcNow().AddMinutes(-5)))
+        {
+            return ApiErrorCode.RecentLoginRequired;
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.AcquireLockAsync(ExternalLogin.IdentityLock(request.Provider, request.Key), ct);
         var owner = await users.FindByLoginAsync(request.Provider, request.Key);
@@ -37,8 +44,7 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
             }
 
             if (user == null || await users.IsLockedOutAsync(user) || (owner != null && owner.Id != id) ||
-                (request.Provider == TelegramAccountHandler.Provider &&
-                    (user.IsDemo || await users.IsInRoleAsync(user, "Admin"))))
+                (telegram && (user.IsDemo || await users.IsInRoleAsync(user, "Admin"))))
             {
                 return ApiErrorCode.ExternalLoginFailed;
             }
@@ -57,7 +63,13 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
         }
 
         var registering = owner == null;
-        var telegramSignup = request.Provider == TelegramAccountHandler.Provider && request.CreateTelegramAccount;
+        var telegramSignup = telegram && request.CreateTelegramAccount;
+        if (telegram && !request.MiniApp && registering != telegramSignup)
+        {
+            // A signup confirmation must never sign in to an identity linked in the meantime.
+            return registering ? ApiErrorCode.ExternalAccountNeedsLink : ApiErrorCode.ExternalLoginFailed;
+        }
+
         if (registering && !telegramSignup)
         {
             if (string.IsNullOrWhiteSpace(request.Email))
@@ -93,16 +105,21 @@ internal sealed class ExternalLoginHandler(UserManager<AppUser> users, SignInMan
                 return ApiErrorCode.ExternalLoginFailed;
         }
 
-        if ((request.RejectAdmin && await users.IsInRoleAsync(owner, "Admin")) ||
+        if ((telegram && owner.IsDemo) ||
+            ((request.RejectAdmin || telegram) && await users.IsInRoleAsync(owner, "Admin")) ||
             !await signIn.CanSignInAsync(owner) || await users.IsLockedOutAsync(owner) ||
             await users.GetTwoFactorEnabledAsync(owner))
             return ApiErrorCode.ExternalLoginFailed;
 
         await transaction.CommitAsync(ct);
         var now = clock.GetUtcNow();
-        var properties = request.Provider == TelegramAccountHandler.Provider
-            ? LoginSession.Telegram(now, now)
-            : LoginSession.Properties(request.RememberMe);
+        var properties = (telegram, request.MiniApp) switch
+        {
+            (true, true) => LoginSession.Telegram(now, now),
+            (true, false) => LoginSession.TelegramBrowser(request.RememberMe),
+            _ => LoginSession.Properties(request.RememberMe)
+        };
+
         if (registering)
         {
             properties.Items[CurrentUser.RegistrationSessionKey] = bool.TrueString;

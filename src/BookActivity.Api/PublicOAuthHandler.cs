@@ -15,10 +15,14 @@ internal sealed class PublicOAuthHandler(IOptionsMonitor<PublicOAuthOptions> opt
     protected override Task<OAuthTokenResponse> ExchangeCodeAsync(OAuthCodeExchangeContext context) =>
         base.ExchangeCodeAsync(new OAuthCodeExchangeContext(context.Properties, context.Code, Callback(context.RedirectUri)));
 
-    private string Callback(string redirectUri)
+    private string Callback(string redirectUri) => Callback(Options.PublicCallback, redirectUri);
+
+    internal static string Callback(string publicCallback, string redirectUri)
     {
-        if (Options.PublicCallback != null)
-            return Options.PublicCallback;
+        if (publicCallback != null)
+        {
+            return publicCallback;
+        }
 
         var local = new Uri(redirectUri);
         if (!local.IsLoopback || local.Scheme != Uri.UriSchemeHttps)

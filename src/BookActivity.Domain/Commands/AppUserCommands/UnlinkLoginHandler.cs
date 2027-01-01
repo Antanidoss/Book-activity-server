@@ -58,7 +58,8 @@ internal sealed class UnlinkLoginHandler(IDbContext db, UserManager<AppUser> use
 
     private bool Enabled(string provider) => provider switch
     {
-        "Telegram" => !string.IsNullOrWhiteSpace(configuration["Telegram:BotToken"]),
+        "Telegram" => !string.IsNullOrWhiteSpace(configuration["Telegram:BotToken"]) ||
+            !string.IsNullOrWhiteSpace(configuration["Authentication:Telegram:ClientId"]),
         "Google" or "Yandex" => !string.IsNullOrWhiteSpace(configuration[$"Authentication:{provider}:ClientId"]),
         _ => false
     };

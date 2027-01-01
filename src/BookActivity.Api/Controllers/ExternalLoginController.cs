@@ -13,7 +13,8 @@ namespace BookActivity.Api.Controllers;
 
 [Route("user/external")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ExternalLoginController(IAuthenticationSchemeProvider schemes) : ControllerBase
+public sealed class ExternalLoginController(IAuthenticationSchemeProvider schemes, IConfiguration configuration)
+    : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Providers() => Ok(await GetEnabledProvidersAsync());
@@ -33,17 +34,16 @@ public sealed class ExternalLoginController(IAuthenticationSchemeProvider scheme
 
     private async Task<string[]> GetEnabledProvidersAsync() =>
         (await schemes.GetAllSchemesAsync())
-            .Where(scheme => scheme.HandlerType == typeof(PublicOAuthHandler))
+            .Where(scheme => scheme.HandlerType == typeof(PublicOAuthHandler) ||
+                scheme.Name == ExternalAuthentication.Telegram)
             .Select(scheme => scheme.Name)
             .ToArray();
 
     [HttpPost("{provider}/telegram")]
     [EnableRateLimiting(ApiConstants.AccountRateLimit)]
-    public Task<IActionResult> Telegram(string provider, [FromForm] string request,
-        [FromServices] IConfiguration configuration)
+    public Task<IActionResult> Telegram(string provider, [FromForm] string request)
     {
-        if (!string.Equals(Request.Headers.Origin, TrustedOriginMiddleware.GetOrigin(configuration),
-            StringComparison.OrdinalIgnoreCase))
+        if (!FromReaderApp())
         {
             return Task.FromResult<IActionResult>(Forbid());
         }
@@ -103,9 +103,34 @@ public sealed class ExternalLoginController(IAuthenticationSchemeProvider scheme
         return Start(provider, properties);
     }
 
+    private bool FromReaderApp() => string.Equals(Request.Headers.Origin,
+        TrustedOriginMiddleware.GetOrigin(configuration), StringComparison.OrdinalIgnoreCase);
+
     private async Task<IActionResult> Start(string provider, AuthenticationProperties properties)
     {
         var scheme = await schemes.GetSchemeAsync(provider);
+        if (scheme?.Name == ExternalAuthentication.Telegram)
+        {
+            if (properties.Items.ContainsKey(ExternalAuthentication.TelegramRequest))
+            {
+                return NotFound();
+            }
+
+            if (!FromReaderApp())
+            {
+                return Forbid();
+            }
+
+            // The SPA starts sign-in with a credentialed POST, then navigates in the same tab.
+            await HttpContext.ChallengeAsync(scheme.Name, properties);
+            var url = Response.Headers.Location.ToString();
+            Response.Headers.Remove("Location");
+            return Ok(new
+            {
+                url
+            });
+        }
+
         return scheme?.HandlerType == typeof(PublicOAuthHandler) ? Challenge(properties, scheme.Name) : NotFound();
     }
 }
