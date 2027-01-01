@@ -45,10 +45,13 @@ public static class LoginSession
             ? DateTimeOffset.ParseExact(start, "O", CultureInfo.InvariantCulture)
             : properties?.IssuedUtc;
 
+    public static bool IsTelegram(AuthenticationProperties properties) =>
+        properties?.Items.ContainsKey(TelegramStart) == true;
+
     public static void ValidateTelegram(CookieValidatePrincipalContext context)
     {
         var properties = context.Properties;
-        var miniApp = properties.Items.ContainsKey(TelegramStart);
+        var miniApp = IsTelegram(properties);
         if ((miniApp || properties.Items.ContainsKey(TelegramWeb)) &&
             context.Principal.IsInRole(RoleNamesConstants.Admin))
         {
