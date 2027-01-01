@@ -21,7 +21,7 @@ internal sealed class MarkFeedViewsHandler(IDbContext db) : IRequestHandler<Mark
         var ids = request.Items.Select(item => item.Id).Distinct().ToArray();
         var posts = await db.Posts.Where(p => ids.Contains(p.Id) && p.UserId != request.UserId)
             .Select(p => p.Id).ToArrayAsync(ct);
-        var reviews = await db.BookOpinions.Where(p => ids.Contains(p.Id) && p.UserId != request.UserId)
+        var reviews = await FeedPresentation.Reviews(db).Where(p => ids.Contains(p.Id) && p.UserId != request.UserId)
             .Select(p => p.Id).ToArrayAsync(ct);
         var quotes = await db.BookNotes.Where(p => p.IsQuote &&
                 ids.Contains(p.Id) && p.ActiveBook.UserId != request.UserId)
