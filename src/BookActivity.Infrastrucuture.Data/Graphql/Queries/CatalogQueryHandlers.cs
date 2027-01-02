@@ -23,6 +23,7 @@ internal sealed class CatalogQueryHandlers(BookActivityContext context) : IReque
         books.Select(b => new Book(b.Id)
         {
             Title = b.Title,
+            PublicEditionId = b.PublicEditionId,
             Description = b.Description,
             Isbn = b.Isbn,
             IsDescriptionMachineTranslated = b.IsDescriptionMachineTranslated,

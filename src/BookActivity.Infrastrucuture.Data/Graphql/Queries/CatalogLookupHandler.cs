@@ -92,6 +92,7 @@ internal sealed class CatalogLookupHandler(BookActivityContext db, CatalogCache 
                 .Select(b => new Book(b.Id)
                 {
                     Title = b.Title,
+                    PublicEditionId = b.PublicEditionId,
                     Description = b.Description,
                     Isbn = b.Isbn,
                     IsDescriptionMachineTranslated = b.IsDescriptionMachineTranslated,

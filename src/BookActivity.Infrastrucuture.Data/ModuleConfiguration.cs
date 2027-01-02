@@ -39,6 +39,7 @@ namespace BookActivity.Infrastructure.Data
                 .PersistKeysToDbContext<BookActivityContext>();
             services.AddHostedService<Outbox.OutboxWorker>();
             services.AddScoped<IDbContext>(provider => provider.GetRequiredService<BookActivityContext>());
+            services.AddScoped<IRequestHandler<CreatePublicBook, ReaderFileResult>, ReaderFileHandler>();
             services.AddScoped<IRequestHandler<CreateReaderBook, ReaderFileResult>, ReaderFileHandler>();
             services.AddScoped<IRequestHandler<CreatePaperBook, ReaderFileResult>, ReaderFileHandler>();
             services.AddScoped<IRequestHandler<CreateCompletedBook, ReaderFileResult>, ReaderFileHandler>();

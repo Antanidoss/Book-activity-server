@@ -31,6 +31,7 @@ public enum ApiErrorCode
     PaperBookConflict = 4102,
     PaperBookNotFound = 4103,
     ReadingProgressConflict = 4104,
+    PublicEditionNotFound = 4105,
     InvalidBookRequest = 4020,
     BookRequestClosed = 4021,
     RequestedBookMissing = 4022,

@@ -26,6 +26,22 @@ public sealed class ReaderFileController(ISender mediator, CurrentUser currentUs
         }) : Error(result);
     }
 
+    [HttpPost("/api/reader/public")]
+    public async Task<IActionResult> CreatePublic(
+        [FromBody] Guid bookId, CancellationToken ct, [FromQuery] Guid[] shelfIds = null)
+    {
+        var result = await mediator.Send(new CreatePublicBook(bookId, currentUser.Id, shelfIds), ct);
+
+        return result.Status switch
+        {
+            ReaderFileStatus.Ok => Ok(new { result.ActiveBookId }),
+            ReaderFileStatus.NotFound => NotFound(new { errorCode = (int)ApiErrorCode.PublicEditionNotFound }),
+            ReaderFileStatus.Conflict => Conflict(new { errorCode = (int)ApiErrorCode.ReadingConflict }),
+            ReaderFileStatus.MissingShelf => NotFound(new { errorCode = (int)ApiErrorCode.MissingShelf }),
+            _ => BadRequest(new { errorCode = (int)ApiErrorCode.ReadingConflict })
+        };
+    }
+
     [HttpPost("/api/reader/completed")]
     public async Task<IActionResult> CreateCompleted(
         [FromBody] Guid bookId, CancellationToken cancellationToken, [FromQuery] Guid[] shelfIds = null)

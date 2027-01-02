@@ -418,6 +418,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Property<int?>("OpenLibraryCoverId")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("PublicEditionId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("TimeOfCreation")
                         .HasColumnType("timestamp with time zone");
 
@@ -435,6 +438,9 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .HasComputedColumnSql("upper(\"Title\" COLLATE \"pg_c_utf8\")", true);
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PublicEditionId")
+                        .IsUnique();
 
                     b.HasIndex("Title")
                         .IsUnique();
@@ -1254,6 +1260,25 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.ToTable("post_likes");
                 });
 
+            modelBuilder.Entity("BookActivity.Domain.Models.PublicEdition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("public_editions");
+                });
+
             modelBuilder.Entity("BookActivity.Domain.Models.ReaderFile", b =>
                 {
                     b.Property<Guid>("ActiveBookId")
@@ -1282,10 +1307,15 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PublicEditionId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("Version")
                         .HasColumnType("uuid");
 
                     b.HasKey("ActiveBookId");
+
+                    b.HasIndex("PublicEditionId");
 
                     b.ToTable("reader_files");
                 });
@@ -1740,6 +1770,14 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BookActivity.Domain.Models.Book", b =>
+                {
+                    b.HasOne("BookActivity.Domain.Models.PublicEdition", null)
+                        .WithOne()
+                        .HasForeignKey("BookActivity.Domain.Models.Book", "PublicEditionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("BookActivity.Domain.Models.BookAuthor", b =>
                 {
                     b.HasOne("BookActivity.Domain.Models.Author", "Author")
@@ -2099,6 +2137,11 @@ namespace BookActivity.Infrastructure.Data.EF.Migrations
                         .HasForeignKey("BookActivity.Domain.Models.ReaderFile", "ActiveBookId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("BookActivity.Domain.Models.PublicEdition", null)
+                        .WithMany()
+                        .HasForeignKey("PublicEditionId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("ActiveBook");
                 });

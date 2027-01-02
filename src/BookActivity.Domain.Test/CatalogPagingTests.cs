@@ -22,6 +22,27 @@ public class CatalogPagingTests : BaseTest
     }
 
     [Test]
+    public Task OnlyPublishedEditionsMatchTheReadableFilter() =>
+        WithServicesAsync(async (services, db) =>
+        {
+            var edition = new PublicEdition { Id = Guid.NewGuid(), Content = [1], Source = "test" };
+            var book = new Book("Shared", "", [], []) { PublicEditionId = edition.Id };
+            db.PublicEditions.Add(edition);
+            db.Books.AddRange(book, new Book("Unavailable", "", [], []));
+            await db.SaveChangesAsync();
+
+            var page = await Query(services, """
+                { books(where: { publicEditionId: { neq: null } }) { totalCount items { publicEditionId title } } }
+                """);
+            Assert.That((int)page["totalCount"], Is.EqualTo(1));
+            Assert.That((string)page["items"][0]["title"], Is.EqualTo("Shared"));
+            var details = await Query(services, $$"""
+                { bookDetails(bookId: "{{book.Id}}") { publicEditionId } }
+                """);
+            Assert.That(Guid.Parse((string)details[0]["publicEditionId"]), Is.EqualTo(edition.Id));
+        });
+
+    [Test]
     public Task CountsRespectNestedVariablesAndAliasesAndAreOptional() =>
         WithServicesAsync(async (services, db) =>
         {

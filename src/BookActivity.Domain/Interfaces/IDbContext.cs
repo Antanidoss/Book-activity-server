@@ -192,6 +192,11 @@ namespace BookActivity.Domain.Interfaces
         {
             get; set;
         }
+        DbSet<PublicEdition> PublicEditions
+        {
+            get; set;
+        }
+
         DbSet<ReaderFile> ReaderFiles
         {
             get; set;

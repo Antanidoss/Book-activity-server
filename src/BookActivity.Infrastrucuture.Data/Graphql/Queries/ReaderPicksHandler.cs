@@ -130,6 +130,7 @@ internal sealed class ReaderPicksHandler(BookActivityContext db) : IRequestHandl
             : titles.Select(b => new Book(b.Id)
             {
                 Title = b.Title,
+                PublicEditionId = b.PublicEditionId,
                 Isbn = b.Isbn,
                 IsDescriptionMachineTranslated = b.IsDescriptionMachineTranslated,
                 LastEditedByAdminId = b.LastEditedByAdminId,
