@@ -157,6 +157,11 @@ namespace BookActivity.Infrastructure.Data.EF
         {
             get; set;
         }
+        public DbSet<PublicEdition> PublicEditions
+        {
+            get; set;
+        }
+
         public DbSet<ReaderFile> ReaderFiles
         {
             get; set;
@@ -478,6 +483,12 @@ namespace BookActivity.Infrastructure.Data.EF
             builder.Entity<ReaderFile>().Property(f => f.PositionVersion).IsConcurrencyToken();
             builder.Entity<ReaderFile>().Property(f => f.Position).HasMaxLength(2048);
             builder.Entity<BookNote>().Property(n => n.QuoteLocation).HasMaxLength(2048);
+            builder.Entity<PublicEdition>().Property(e => e.Content).IsRequired();
+            builder.Entity<PublicEdition>().Property(e => e.Source).IsRequired();
+            builder.Entity<Book>().HasOne<PublicEdition>().WithOne()
+                .HasForeignKey<Book>(b => b.PublicEditionId).OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<ReaderFile>().HasOne<PublicEdition>().WithMany()
+                .HasForeignKey(f => f.PublicEditionId).OnDelete(DeleteBehavior.Restrict);
             builder.Entity<ReaderFile>().HasKey(f => f.ActiveBookId);
             builder.Entity<ReaderFile>().HasOne(f => f.ActiveBook).WithOne()
                 .HasForeignKey<ReaderFile>(f => f.ActiveBookId).OnDelete(DeleteBehavior.Cascade);

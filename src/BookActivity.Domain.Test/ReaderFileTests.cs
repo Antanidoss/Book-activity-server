@@ -24,6 +24,73 @@ public class ReaderFileTests : BaseTest
     }
 
     [Test]
+    public async Task AttachingToFinishedBookKeepsItsProgress()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var sender = services.GetRequiredService<MediatR.ISender>();
+            var edition = new PublicEdition { Id = Guid.NewGuid(), Source = "test", Content = [1] };
+            db.PublicEditions.Add(edition);
+            book.PublicEditionId = edition.Id;
+            await db.SaveChangesAsync();
+            var completed = await sender.Send(new CreateCompletedBook(book.Id, _currentUser.Id));
+            var opened = await sender.Send(new CreatePublicBook(book.Id, _currentUser.Id));
+            Assert.That(opened.Status, Is.EqualTo(ReaderFileStatus.Ok));
+            Assert.That(opened.ActiveBookId, Is.EqualTo(completed.ActiveBookId));
+            Assert.That((await db.ActiveBooks.AsNoTracking().SingleAsync()).ReadingFraction, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task PublicEditionIsSharedButReadingStateAndReplacementArePrivate()
+    {
+        await WithServicesAsync(async (services, db) =>
+        {
+            var book = await DbDataCreator.CreateBookAsync(db);
+            var sender = services.GetRequiredService<MediatR.ISender>();
+            var start = new CreatePublicBook(book.Id, _currentUser.Id);
+            Assert.That((await sender.Send(start)).Status, Is.EqualTo(ReaderFileStatus.NotFound));
+            var edition = new PublicEdition { Id = Guid.NewGuid(), Source = "test", Content = [1, 2, 3, 4] };
+            db.PublicEditions.Add(edition);
+            book.PublicEditionId = edition.Id;
+            await db.SaveChangesAsync();
+
+            var missingShelf = await sender.Send(start with
+            {
+                ShelfIds = [Guid.NewGuid()]
+            });
+            Assert.That(missingShelf.Status, Is.EqualTo(ReaderFileStatus.MissingShelf));
+            Assert.That(await db.ReaderFiles.AnyAsync(), Is.False);
+            var created = await sender.Send(start);
+            Assert.That(created.Status, Is.EqualTo(ReaderFileStatus.Ok));
+            Assert.That((await sender.Send(start)).ActiveBookId, Is.EqualTo(created.ActiveBookId));
+            var file = await db.ReaderFiles.AsNoTracking().SingleAsync();
+            Assert.That(file.Content, Is.Empty);
+            var download = new DownloadReaderFile(created.ActiveBookId, _currentUser.Id, file.Version);
+            Assert.That((await sender.Send(download)).File.Content, Is.EqualTo(edition.Content));
+            Assert.That((await sender.Send(download with
+            {
+                Range = (1, 2)
+            })).File.Content, Is.EqualTo(new byte[] { 2, 3 }));
+            Assert.That((await sender.Send(download with
+            {
+                UserId = Guid.NewGuid()
+            })).Status,
+                Is.EqualTo(ReaderFileStatus.NotFound));
+
+            var controller = new ReaderFileController(sender, _currentUser);
+            Assert.That(await controller.Upload(created.ActiveBookId, Pdf("valid"), default), Is.TypeOf<OkObjectResult>());
+            Assert.That((await sender.Send(start)).Status, Is.EqualTo(ReaderFileStatus.Conflict));
+            Assert.That((await sender.Send(download with
+            {
+                Version = null
+            })).File.Content, Is.Not.EqualTo(edition.Content));
+            Assert.That((await db.PublicEditions.AsNoTracking().SingleAsync()).Content, Is.EqualTo(edition.Content));
+        });
+    }
+
+    [Test]
     public async Task UploadRequiresExactDeclaredLengthAndRetryComparesAllBytes()
     {
         await WithServicesAsync(async (services, db) =>

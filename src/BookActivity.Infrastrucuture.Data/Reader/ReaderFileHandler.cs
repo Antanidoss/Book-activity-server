@@ -19,6 +19,7 @@ namespace BookActivity.Infrastructure.Data.Reader;
 
 internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator) :
     IRequestHandler<CreateReaderBook, ReaderFileResult>, IRequestHandler<CreateCompletedBook, ReaderFileResult>,
+    IRequestHandler<CreatePublicBook, ReaderFileResult>,
     IRequestHandler<CreatePaperBook, ReaderFileResult>,
     IRequestHandler<UploadReaderFile, ReaderFileResult>,
     IRequestHandler<DownloadReaderFile, ReaderFileResult>, IRequestHandler<DeleteReaderFile, ReaderFileResult>
@@ -84,22 +85,29 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         return offset == content.Length;
     }
 
+    public Task<ReaderFileResult> Handle(CreatePublicBook request, CancellationToken ct) =>
+        CreateWithoutUpload(request.BookId, request.UserId, null, 0, request.ShelfIds, ct, usePublicEdition: true);
+
     public Task<ReaderFileResult> Handle(CreateCompletedBook request, CancellationToken ct) =>
-        CreateWithoutFile(request.BookId, request.UserId, null, 0, request.ShelfIds, ct);
+        CreateWithoutUpload(request.BookId, request.UserId, null, 0, request.ShelfIds, ct);
 
     public Task<ReaderFileResult> Handle(CreatePaperBook request, CancellationToken ct) =>
-        CreateWithoutFile(request.BookId, request.UserId, request.TotalPages, request.CurrentPage, request.ShelfIds, ct);
+        CreateWithoutUpload(request.BookId, request.UserId, request.TotalPages, request.CurrentPage, request.ShelfIds, ct);
 
-    private async Task<ReaderFileResult> CreateWithoutFile(Guid bookId, Guid userId, int? totalPages,
-        int currentPage, Guid[] shelfIds, CancellationToken ct)
+    private async Task<ReaderFileResult> CreateWithoutUpload(Guid bookId, Guid userId, int? totalPages,
+        int currentPage, Guid[] shelfIds, CancellationToken ct, bool usePublicEdition = false)
     {
         if (totalPages.HasValue && (totalPages <= 0 || currentPage < 0 || currentPage > totalPages))
         {
             return new(ReaderFileStatus.Invalid);
         }
 
-        if (!await db.Books.AnyAsync(book => book.Id == bookId, ct))
+        var catalog = await db.Books.Where(book => book.Id == bookId)
+            .Select(book => new { book.PublicEditionId }).SingleOrDefaultAsync(ct);
+        if (catalog == null || usePublicEdition && catalog.PublicEditionId == null)
+        {
             return new(ReaderFileStatus.NotFound);
+        }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.AcquireLockAsync($"reader-create:{userId}:{bookId}", ct);
@@ -108,11 +116,26 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
             .Select(book => new { book.Id, book.ReadingFraction, book.PaperPageCount }).FirstOrDefaultAsync(ct);
         if (existing != null)
         {
+            if (usePublicEdition && existing.PaperPageCount == null)
+            {
+                var file = await db.ReaderFiles.Where(f => f.ActiveBookId == existing.Id)
+                    .Select(f => new { f.PublicEditionId }).SingleOrDefaultAsync(ct);
+                if (file == null)
+                {
+                    return await AttachEdition(existing.Id);
+                }
+
+                if (file.PublicEditionId == catalog.PublicEditionId)
+                {
+                    return await FinishStart(transaction, userId, bookId, existing.Id, shelfIds, ct);
+                }
+            }
+
             var sameBook = totalPages.HasValue
                 ? existing.PaperPageCount == totalPages &&
                     existing.ReadingFraction >= (double)currentPage / totalPages.Value
                 : existing.ReadingFraction >= 1;
-            if (!sameBook)
+            if (usePublicEdition || !sameBook)
             {
                 return new(ReaderFileStatus.Conflict, "The book is already active.");
             }
@@ -124,7 +147,7 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         {
             BookId = bookId,
             UserId = userId,
-            Completed = !totalPages.HasValue,
+            Completed = !usePublicEdition && !totalPages.HasValue,
             PaperPageCount = totalPages,
             StartingPage = currentPage
         };
@@ -132,7 +155,33 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         if (!result.IsValid)
             return new(ReaderFileStatus.Invalid, Errors: result.Errors.Select(error => error.ErrorMessage).ToArray());
 
-        return await FinishStart(transaction, userId, bookId, command.Id, shelfIds, ct);
+        return usePublicEdition
+            ? await AttachEdition(command.Id)
+            : await FinishStart(transaction, userId, bookId, command.Id, shelfIds, ct);
+
+        async Task<ReaderFileResult> AttachEdition(Guid activeBookId)
+        {
+            db.ReaderFiles.Add(new ReaderFile
+            {
+                ActiveBookId = activeBookId,
+                PublicEditionId = catalog.PublicEditionId,
+                FileName = "book.epub",
+                Content = [],
+                Version = Guid.NewGuid(),
+                PositionVersion = Guid.NewGuid()
+            });
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is
+                PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                return new(ReaderFileStatus.Conflict);
+            }
+
+            return await FinishStart(transaction, userId, bookId, activeBookId, shelfIds, ct);
+        }
     }
 
     private async Task<ReaderFileResult> FinishStart(
@@ -239,6 +288,7 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
                 && f.PositionVersion == existing.PositionVersion)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(f => f.FileName, name)
                     .SetProperty(f => f.Content, content)
+                    .SetProperty(f => f.PublicEditionId, (Guid?)null)
                     .SetProperty(f => f.Version, version)
                     .SetProperty(f => f.PositionVersion, positionVersion)
                     .SetProperty(f => f.PageCount, totalPages)
@@ -289,14 +339,17 @@ internal sealed class ReaderFileHandler(IDbContext db, IMediatorHandler mediator
         var file = request.Range is { } range
             ? await db.Database.SqlQuery<ReaderFileData>($"""
                 SELECT f."Version", f."FileName", f."PageCount" AS "TotalNumberPages",
-                    substring(f."Content" FROM {range.Offset + 1} FOR {range.Count}) AS "Content",
-                    octet_length(f."Content") AS "FileLength"
+                    substring(coalesce(e."Content", f."Content") FROM {range.Offset + 1} FOR {range.Count}) AS "Content",
+                    octet_length(coalesce(e."Content", f."Content")) AS "FileLength"
                 FROM reader_files f JOIN active_books b ON b."Id" = f."ActiveBookId"
+                LEFT JOIN public_editions e ON e."Id" = f."PublicEditionId"
                 WHERE f."ActiveBookId" = {request.ActiveBookId} AND b."UserId" = {request.UserId}
                 """).SingleOrDefaultAsync(ct)
             : await db.ReaderFiles.Where(f => f.ActiveBookId == request.ActiveBookId &&
                     f.ActiveBook.UserId == request.UserId)
-                .Select(f => new ReaderFileData(f.Version, f.FileName, f.PageCount, f.Content, null))
+                .Select(f => new ReaderFileData(f.Version, f.FileName, f.PageCount,
+                    f.PublicEditionId == null ? f.Content :
+                        db.PublicEditions.Where(e => e.Id == f.PublicEditionId).Select(e => e.Content).Single(), null))
                 .SingleOrDefaultAsync(ct);
 
         if (file == null)

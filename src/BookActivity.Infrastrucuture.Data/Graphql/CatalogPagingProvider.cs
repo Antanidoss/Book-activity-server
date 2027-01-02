@@ -62,7 +62,7 @@ internal sealed class CatalogPagingProvider : QueryableOffsetPagingProvider
             ListValueNode list => list.Items.All(IsCatalogFilter),
             ObjectValueNode obj => obj.Fields.All(f => (f.Name.Value is
                 "and" or "or" or "id" or "title" or "bookAuthors" or "bookCategories" or "some" or "author" or
-                "category" or "eq" or "neq" or "in" or "contains") && IsCatalogFilter(f.Value)),
+                "category" or "publicEditionId" or "eq" or "neq" or "in" or "contains") && IsCatalogFilter(f.Value)),
             _ => true
         };
     }

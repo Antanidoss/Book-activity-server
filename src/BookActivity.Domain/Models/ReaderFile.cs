@@ -4,6 +4,11 @@ namespace BookActivity.Domain.Models;
 
 public sealed class ReaderFile
 {
+    public Guid? PublicEditionId
+    {
+        get; set;
+    }
+
     public int? PageCount
     {
         get; set;
